@@ -1423,8 +1423,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
           Cancel
         </VBtn>
         <VBtn
-          v-if="isDebitNote"
-          variant="outlined"
+          variant="tonal"
           color="primary"
           :loading="manualPrinting"
           @click="saveManualOnly"
@@ -1485,22 +1484,18 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
 }
 
 .invoice-manual-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.invoice-lines {
   flex: 1 1 auto;
-  min-height: 16rem;
-  margin-top: 16px;
+  min-height: 0;
   overflow: auto;
 }
 
-.invoice-remark {
-  flex: 0 0 auto;
+.invoice-lines {
   margin-top: 16px;
+  overflow-x: auto;
+}
+
+.invoice-remark {
+  margin-top: 12px;
 }
 
 .invoice-remark :deep(.v-field),
