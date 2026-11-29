@@ -110,7 +110,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | Endpoint | 所需權限 |
 | ---------- | ---------- |
 | `POST /api/auth/register` | 無（一律 **403** — 使用 User Management） |
-| `POST /api/auth/login`, `/refresh` | 無 |
+| `POST /api/auth/login`, `/refresh` | 無。HttpOnly `attendance_refresh` 只在真正的 HTTPS（或 `X-Forwarded-Proto: https`）先加 Secure。HTTP 正式機不會因為 30 分鐘 access token 過期而登出 |
 | `GET /api/auth/me` | Bearer |
 | `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。現在密碼不對回 400，畫面留在改密碼視窗，不會登出。任何登入角色都可以，不能改別人 |
 | `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留）；`superadmin` 管理全部帳號 |
@@ -1043,7 +1043,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 - **位置**：`apps/web/src/utils/attendanceSession.ts`
 - **問題**：Web 用 `useCookie('refreshToken')`（JS 可讀），大型模板依賴樹增加 XSS 面。Mobile 用 SecureStore 已 OK。
-- **建議**：改後端設 HttpOnly + Secure + SameSite cookie。
+- **建議**：HttpOnly cookie 已有。Secure 跟這次請求是不是 HTTPS，不要因為 `ENV=production` 就加。JS 可讀的 `refreshToken` 仍然留住。
 
 #### #M7 CORS 設定過寬
 

@@ -11,6 +11,14 @@
 
 ## 29/11/2026
 
+### 登入
+
+**CPA** <http://35.73.36.116/attendance/login>
+
+**補習社** <http://57.180.114.85/attendance/login>
+
+- 用緊大約 30 分鐘不會再被彈去登入頁。補習社同 CPA 都係咁
+
 ### 改登入密碼
 
 **CPA** <http://35.73.36.116/attendance/users>
