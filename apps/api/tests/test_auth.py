@@ -85,7 +85,7 @@ async def test_change_own_password(client: AsyncClient):
         json={"current_password": "nope", "new_password": "newpass123"},
         headers=headers,
     )
-    assert wrong.status_code == 401
+    assert wrong.status_code == 400
 
     short = await client.post(
         "/api/auth/change-password",

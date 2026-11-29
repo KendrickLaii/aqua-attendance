@@ -40,6 +40,7 @@ function isAttendanceAuthRequestUrl(request: Parameters<typeof ofetch>[0]): bool
     s.includes('/auth/login')
     || s.includes('/auth/register')
     || s.includes('/auth/refresh')
+    || s.includes('/auth/change-password')
     || s.includes('/auth/logout')
   )
 }

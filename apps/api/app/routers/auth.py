@@ -108,7 +108,7 @@ async def logout(request: Request, response: Response, db: DB, body: TokenRefres
 @limiter.limit("5/minute")
 async def change_password(request: Request, body: ChangePassword, user: CurrentUser, db: DB) -> None:
     if not verify_password(body.current_password, user.hashed_password):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is wrong")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is wrong")
     user.hashed_password = hash_password(body.new_password)
     await db.commit()
     await audit_svc.log_audit(
