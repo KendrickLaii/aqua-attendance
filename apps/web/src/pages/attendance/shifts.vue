@@ -86,7 +86,8 @@ const isThisWeek = computed(() => weekStart.value === thisWeek)
 const locationName = (l: LocationItem) => [l.name_en, l.name_zh].filter(Boolean).join(' · ')
 const locationById = computed(() => new Map(locations.value.map(l => [l.id, l])))
 const locationOptions = computed(() => locations.value.map(l => ({ value: l.id, title: locationName(l) })))
-const { t } = useBranding()
+const { t, brand } = useBranding()
+const isCpa = computed(() => brand.value.key === 'cpa')
 const locationFilterItems = computed(() => [{ value: null, title: t('All locations') }, ...locationOptions.value])
 
 const locationLabel = computed(() => {
@@ -624,6 +625,10 @@ function exportCsv() {
                 · {{ locationById.get(request.location_id)?.name_zh || locationById.get(request.location_id)?.name_en }}
               </template>
             </span>
+            <span
+              v-if="isCpa && request.notes"
+              class="request-notes"
+            >{{ request.notes }}</span>
             <em>{{ request.unit_code }}</em>
           </div>
           <div class="request-actions">
@@ -813,6 +818,7 @@ function exportCsv() {
           :overlap-ids="overlapIds"
           :location-by-id="locationById"
           :show-location="!locationId"
+          :show-notes="isCpa"
           :today="today"
           @add="onCellAdd"
           @edit="openEdit"
@@ -1065,6 +1071,13 @@ function exportCsv() {
   font-style: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.request-copy span.request-notes {
+  overflow: visible;
+  color: rgba(var(--v-theme-on-surface), 0.8);
+  text-overflow: unset;
+  white-space: pre-wrap;
 }
 
 .request-actions {

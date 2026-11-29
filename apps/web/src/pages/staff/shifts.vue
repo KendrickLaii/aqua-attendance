@@ -14,6 +14,7 @@ import {
   logoutStaffShift,
   useStaffShiftToken,
 } from '@/api/attendance/staffShifts'
+import { useBranding } from '@/composables/useBranding'
 import { formatApiError } from '@/utils/formatApiDetail'
 import {
   STAFF_SHIFT_LOGIN_HINT,
@@ -41,6 +42,8 @@ definePage({
   },
 })
 
+const { brand } = useBranding()
+const isCpa = computed(() => brand.value.key === 'cpa')
 const token = useStaffShiftToken()
 const me = ref<StaffShiftMe | null>(null)
 const loginForm = reactive({ code: '', pin: '' })
@@ -401,6 +404,10 @@ async function cancelRequest(id: string) {
                   class="shift-title"
                 >{{ shift.title }}</span>
                 <span
+                  v-if="isCpa && shift.notes"
+                  class="shift-notes"
+                >{{ shift.notes }}</span>
+                <span
                   class="shift-sub"
                   :title="locationFull(shift.location_id)"
                 >{{ locationShort(shift.location_id) }}</span>
@@ -421,6 +428,10 @@ async function cancelRequest(id: string) {
                   class="shift-sub"
                   :title="locationFull(request.location_id)"
                 >{{ locationShort(request.location_id) }}</span>
+                <span
+                  v-if="isCpa && request.notes"
+                  class="shift-notes"
+                >{{ request.notes }}</span>
                 <span class="shift-sub">Pending</span>
                 <VBtn
                   size="x-small"
@@ -433,7 +444,7 @@ async function cancelRequest(id: string) {
                 </VBtn>
               </div>
 
-              <p
+              <div
                 v-for="request in itemsOn(date).rejected"
                 :key="request.id"
                 class="rejected"
@@ -442,7 +453,20 @@ async function cancelRequest(id: string) {
                 <template v-if="request.reject_reason">
                   · {{ request.reject_reason }}
                 </template>
-              </p>
+                <div v-if="isCpa && request.notes">
+                  {{ request.notes }}
+                </div>
+                <VBtn
+                  v-if="isCpa"
+                  size="x-small"
+                  variant="text"
+                  color="error"
+                  class="px-0"
+                  @click="cancelRequest(request.id)"
+                >
+                  Delete
+                </VBtn>
+              </div>
 
               <VBtn
                 v-if="date >= today"
@@ -620,6 +644,12 @@ async function cancelRequest(id: string) {
 
 .shift-sub {
   opacity: 0.85;
+}
+
+.shift-notes {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: pre-wrap;
 }
 
 .shift-pending {

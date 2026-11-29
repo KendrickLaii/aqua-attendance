@@ -186,8 +186,9 @@ async def cancel_request(request_id: uuid.UUID, staff: CurrentStaff, db: DB) -> 
     row, unit = await _load_request(db, request_id)
     if row.unit_id != staff.id:
         raise HTTPException(status_code=404, detail="Shift request not found")
-    if row.status != ShiftRequestStatus.pending.value:
-        raise HTTPException(status_code=409, detail="Only a pending request can be cancelled")
+    if row.status not in (ShiftRequestStatus.pending.value, ShiftRequestStatus.rejected.value):
+        raise HTTPException(status_code=409, detail="Only a pending or rejected request can be removed")
+    previous = row.status
     row.status = ShiftRequestStatus.cancelled.value
     await db.commit()
     await db.refresh(row)
@@ -197,9 +198,9 @@ async def cancel_request(request_id: uuid.UUID, staff: CurrentStaff, db: DB) -> 
         action="UPDATE",
         table_name="shift_requests",
         record_id=request_id,
-        old_values={"status": ShiftRequestStatus.pending.value},
+        old_values={"status": previous},
         new_values={"status": row.status},
-        description=f"Staff {staff.code} ({staff.full_name}) cancelled shift request {request_id}",
+        description=f"Staff {staff.code} ({staff.full_name}) removed shift request {request_id}",
     )
     return _request_out(row, unit)
 

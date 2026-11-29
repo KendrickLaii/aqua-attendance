@@ -21,6 +21,7 @@ const props = defineProps<{
   overlapIds: Set<string>
   locationById: Map<string, LocationItem>
   showLocation: boolean
+  showNotes: boolean
   today: string
 }>()
 
@@ -250,6 +251,10 @@ function shiftLabel(s: Shift, unit: Unit) {
                   v-if="s.title"
                   class="shift-title"
                 >{{ s.title }}</span>
+                <span
+                  v-if="showNotes && s.notes"
+                  class="shift-notes"
+                >{{ s.notes }}</span>
                 <span
                   v-if="showLocation && locationById.get(s.location_id)"
                   class="shift-sub"
@@ -496,6 +501,13 @@ thead .staff-col {
   font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.shift-notes {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  opacity: 0.9;
+  white-space: pre-wrap;
 }
 
 .shift-sub {
