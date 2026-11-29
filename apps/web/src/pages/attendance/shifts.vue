@@ -86,8 +86,7 @@ const isThisWeek = computed(() => weekStart.value === thisWeek)
 const locationName = (l: LocationItem) => [l.name_en, l.name_zh].filter(Boolean).join(' · ')
 const locationById = computed(() => new Map(locations.value.map(l => [l.id, l])))
 const locationOptions = computed(() => locations.value.map(l => ({ value: l.id, title: locationName(l) })))
-const { t, brand } = useBranding()
-const isCpa = computed(() => brand.value.key === 'cpa')
+const { t } = useBranding()
 const locationFilterItems = computed(() => [{ value: null, title: t('All locations') }, ...locationOptions.value])
 
 const locationLabel = computed(() => {
@@ -626,7 +625,7 @@ function exportCsv() {
               </template>
             </span>
             <span
-              v-if="isCpa && request.notes"
+              v-if="request.notes"
               class="request-notes"
             >{{ request.notes }}</span>
             <em>{{ request.unit_code }}</em>
@@ -818,7 +817,7 @@ function exportCsv() {
           :overlap-ids="overlapIds"
           :location-by-id="locationById"
           :show-location="!locationId"
-          :show-notes="isCpa"
+          :show-notes="true"
           :today="today"
           @add="onCellAdd"
           @edit="openEdit"

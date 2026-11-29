@@ -14,7 +14,6 @@ import {
   logoutStaffShift,
   useStaffShiftToken,
 } from '@/api/attendance/staffShifts'
-import { useBranding } from '@/composables/useBranding'
 import { formatApiError } from '@/utils/formatApiDetail'
 import {
   STAFF_SHIFT_LOGIN_HINT,
@@ -42,8 +41,6 @@ definePage({
   },
 })
 
-const { brand } = useBranding()
-const isCpa = computed(() => brand.value.key === 'cpa')
 const token = useStaffShiftToken()
 const me = ref<StaffShiftMe | null>(null)
 const loginForm = reactive({ code: '', pin: '' })
@@ -404,7 +401,7 @@ async function cancelRequest(id: string) {
                   class="shift-title"
                 >{{ shift.title }}</span>
                 <span
-                  v-if="isCpa && shift.notes"
+                  v-if="shift.notes"
                   class="shift-notes"
                 >{{ shift.notes }}</span>
                 <span
@@ -429,7 +426,7 @@ async function cancelRequest(id: string) {
                   :title="locationFull(request.location_id)"
                 >{{ locationShort(request.location_id) }}</span>
                 <span
-                  v-if="isCpa && request.notes"
+                  v-if="request.notes"
                   class="shift-notes"
                 >{{ request.notes }}</span>
                 <span class="shift-sub">Pending</span>
@@ -453,11 +450,10 @@ async function cancelRequest(id: string) {
                 <template v-if="request.reject_reason">
                   · {{ request.reject_reason }}
                 </template>
-                <div v-if="isCpa && request.notes">
+                <div v-if="request.notes">
                   {{ request.notes }}
                 </div>
                 <VBtn
-                  v-if="isCpa"
                   size="x-small"
                   variant="text"
                   color="error"
