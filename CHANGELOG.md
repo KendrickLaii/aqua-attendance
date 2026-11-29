@@ -16,8 +16,14 @@
 - **CPA 學費發票**：品牌 registry 加 `manualInvoiceDefaultLines`、`manualInvoiceMaxLines`、`invoicePrintTemplate`。手動發票開單行數跟品牌（aqua 仍然 1 行、最多 5 行；cpa 1 行、最多 100 行）。`APP_BRAND=cpa` 時手打發票編號上限由 999999 放到 PostgreSQL INTEGER 上限 2147483647，可以入 `202611001` 呢類 YYYYMM####；aqua 上限不變。cpa 列印改用 DRJ debit note（信頭同頁尾係 SVG）；aqua 列印模板不變。退款單兩邊都用原本版面。
 - **Per-server 品牌（runtime theming）**：API 新增 env `APP_BRAND`（預設 `aqua`）與公開端點 `GET /api/branding` → `{"brand": "<key>"}`；web 新增 `src/config/brands.ts` registry（`title`／`loginTitle`／`footerName`／`logo`／`primaryColor`／`hiddenRoutes`／`terms`／`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`／`invoicePrintTemplate`）同 `useBranding` composable（fetch 一次、失敗落返 `aqua`），套用至分頁標題、navbar 標題／logo、登入頁標題、頁尾名、可選 primary 色覆寫、`hiddenRoutes` 側欄過濾＋router guard 導 dashboard。`aqua` 品牌所有覆寫係 no-op，畫面同之前完全一樣；demo 機設 `APP_BRAND=cpa`（內容暫為 placeholder）。
 
+### 修正
+
+- 改自己的密碼時，現在的密碼不對會留在視窗並顯示錯誤，不會登出。兩個品牌都是這樣。
+
 ### 變更
 
+- CPA 更表：批核前看得到申請 Notes；批准後更表和員工頁看得到 Notes。被拒的申請由員工自己刪走。Aqua 更表不變。
+- CPA 手動發票：Esc 關閉視窗；Add Item 的堂費顯示 One-off；價錢欄加闊；可以只 Save，不必列印；Remark 2 貼在明細下面。發票列表第二行顯示開單日期，補單標籤在狀態下面一行。Aqua 不變。
 - CPA 手動發票可以拖行或用上下箭嘴改次序。Job 可以留空，空白不彈建議；打字才列出已有名稱，新字只留在該行。視窗全螢幕，明細佔中間空白，Job 顯示完整名稱，明細欄自動換行，最長 255 字。價錢和數量可以是 0。負數銀碼改為括號，例如 `(HK$800.00)`。Aqua 維持原本發票視窗和減號。
 - 員工申請更可以填 Notes，兩個品牌都有。CPA 的堂費顯示改為「One-off (一次性)」，包括清單、下拉和提示。Aqua 仍然顯示堂費。
 - 用報名編號或員工編號直接讀寫時，也會檢查 Team。不屬於自己 Team 的報名和員工薪資回 403。

@@ -112,7 +112,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `POST /api/auth/register` | 無（一律 **403** — 使用 User Management） |
 | `POST /api/auth/login`, `/refresh` | 無 |
 | `GET /api/auth/me` | Bearer |
-| `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。任何登入角色都可以，不能改別人 |
+| `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。現在密碼不對回 400，畫面留在改密碼視窗，不會登出。任何登入角色都可以，不能改別人 |
 | `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留）；`superadmin` 管理全部帳號 |
 | `DELETE /api/users/:id` | **Superadmin** |
 | `GET/POST/PATCH/DELETE /api/units` | Admin |
@@ -265,7 +265,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 - `DELETE /tuition-invoices/{id}`：只准 `void`；有 posted receipt 連結 → 409；否則刪非 posted 連結再刪單，編號釋放。
 - `DELETE /tuition-receipts/{id}`：只准 voided receipt；posted → 422。Void 後 Remove 先可以重用收條編號。
 - 兩人同時 Generate 撞唯一約束回 **409**（不是 500）。
-- **堂費** = `enrollment_purchases` 中 `billed_invoice_line_id` 為空（或所連行屬 void/本期重產）且 `purchased_at <=` 月末的購買，每條一行、行與 purchase 連結防止重複收費；月費每 enrollment 一行，數量 1。年費同樣一行數量 1，只在開始月份（冇開始日就 1 月）出。CPA 手動發票行的第一欄係 JOB，可以留空。空白不會彈出建議；開始打字才列出這個 Team 已有的名稱。打新字只留在這一行，不會加入清單。清單仍然可以刪除，舊單保留已寫低的字（`invoice_job_options` 每個 Team 一份），Aqua 仍然係月份。服務和更表模板同樣每個 Team 一份。CPA 收條列印用 debit note 同一版面，標題係 OFFICIAL RECEIPT。
+- **堂費** = `enrollment_purchases` 中 `billed_invoice_line_id` 為空（或所連行屬 void/本期重產）且 `purchased_at <=` 月末的購買，每條一行、行與 purchase 連結防止重複收費；月費每 enrollment 一行，數量 1。年費同樣一行數量 1，只在開始月份（冇開始日就 1 月）出。CPA 手動發票行的第一欄係 JOB，可以留空。空白不會彈出建議；開始打字才列出這個 Team 已有的名稱。打新字只留在這一行，不會加入清單。清單仍然可以刪除，舊單保留已寫低的字（`invoice_job_options` 每個 Team 一份），Aqua 仍然係月份。CPA 手動發票 Esc 關閉並放棄未儲存內容；可以只 Save，不必開列印版本。Remark 2 貼在明細下面。價錢欄夠放負號加 6 位數字。Add Item 的堂費顯示 One-off。發票列表第二行顯示開單日期（`issue_date`，沒有就用 `period_start`），補單標籤在狀態下面一行。Aqua 列表仍顯示計費期間。服務和更表模板同樣每個 Team 一份。CPA 收條列印用 debit note 同一版面，標題係 OFFICIAL RECEIPT。
 - 發票編號：Issue 或 Manual 建立時按 `location_id` 從 `invoice_counters` 取下一號。`invoice_no` 係字串，但純數字會當整數推進該中心 counter，自動派號跳過已佔用號碼。上限按 `APP_BRAND`：`aqua` 維持 **1–999999**；`cpa` 放到 PostgreSQL INTEGER 上限 **2147483647**，所以可以手打 `202611001` 呢類 YYYYMM####（`2026110001` 都入到）。唔用 9999999999，因為 `invoice_counters.next_no` 係 INTEGER，超過 2147483647 要改欄位。帶字母或斜線嘅編號（例如 `KYS003/0404/26`）唔當數字，唔會推進 counter。手打一個大數字之後，下一張自動編號會跟住嗰個數，唔會自己變返下一個月份。
 - Web：`/attendance/invoices` 只顯示收費單（`total >= 0`）；`/attendance/credit-notes` 只顯示退款單（`total < 0`）。兩邊共用 `InvoiceListPage`。收費單：選月份 → Generate → Issue / Mark paid / Edit / Void。退款單：Manual credit note、列印退款單（REFUND REQUEST + REFUND ACKNOWLEDGEMENT）。Issue 後自動開列印；手動發票可選學生並一鍵加入其未出單堂費 package。Courses 名冊掣名 **Join class / Leave class / Back in class / Remove record**；hint 同確認框用粵語。
 
@@ -324,7 +324,8 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 - 員工申請：唔可以係過去日期（香港日）；地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。
 - 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
 - **Mobile 員工掃碼**（Migration **050**）：同一個 staff token 可以登入 mobile app。`staff_profiles.can_take_attendance`（預設 true，舊員工 migration 後都係 true）決定員工可唔可以用 app 掃其他人嘅 QR 打卡；Admin 喺員工資料嘅「Can take attendance (mobile scanner)」checkbox 取消。被停權員工 `/api/staff-shifts/attendance/*` 全部 403。掃碼地點必須係**該員工**嘅註冊／可打卡地點（`allowed_location_ids`，403「Location not allowed for this staff」），之後仍過被掃 unit 自己嘅 scan_locations 檢查。員工掃嘅事件記 `attendance_events.recorded_by_unit_id`（`recorded_by_user_id` 為空），CSV export 多一欄。`GET /api/staff-shifts/attendance` 只回**今日（香港日）由該員工掃**嘅紀錄，冇手動更正／作廢權限。
-- 批准：`POST /api/shift-requests/{id}/approve` 複製一行入 `shifts`，`created_by_id` 係批核嘅 admin。拒絕可填原因，員工喺自己頁睇到。
+- 批准：`POST /api/shift-requests/{id}/approve` 複製一行入 `shifts`（連 `notes`），`created_by_id` 係批核嘅 admin。拒絕可填原因，員工喺自己頁睇到。CPA：批核前申請清單顯示 Notes；批准後更表同員工頁都顯示 Notes。被拒的申請員工可以刪走，批核清單只保留 pending。Aqua 更表不顯示這些。
+- 員工 `DELETE /api/staff-shifts/requests/{id}`：pending 取消，rejected 也可以刪走。其他狀態回 409。
 - `GET /api/shifts?start=&end=` 包頭包尾，最多 62 日；`location_id` 只篩更嘅分店。
 - `POST /api/shifts/copy-week`：`source_week_start`、`target_week_start` 必須係星期一；目標週已有「同人同分店同日同時間」嘅更、或員工已 inactive → 跳過；回 `{created, skipped}`，重複撳唔會抄多份。
 
