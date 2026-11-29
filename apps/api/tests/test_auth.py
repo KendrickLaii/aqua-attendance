@@ -164,6 +164,34 @@ async def test_create_user_email_stored_lowercase(client: AsyncClient) -> None:
     assert resp.json()["email"] == f"mixedcase@{base}.test.com"
 
 
+def _refresh_set_cookie(response) -> str:
+    cookies = response.headers.get_list("set-cookie")
+    return next(cookie for cookie in cookies if cookie.startswith("attendance_refresh="))
+
+
+@pytest.mark.asyncio
+async def test_refresh_cookie_is_secure_only_on_https(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    uname = f"user_{uuid.uuid4().hex[:8]}"
+    await _insert_test_user(username=uname, email=f"{uname}@test.com", password="testpass123")
+
+    http_login = await client.post("/api/auth/login", json={"username": uname, "password": "testpass123"})
+    assert http_login.status_code == 200
+    http_cookie = _refresh_set_cookie(http_login)
+    assert "HttpOnly" in http_cookie
+    assert "Secure" not in http_cookie
+
+    https_login = await client.post(
+        "/api/auth/login",
+        json={"username": uname, "password": "testpass123"},
+        headers={"x-forwarded-proto": "https"},
+    )
+    assert https_login.status_code == 200
+    assert "Secure" in _refresh_set_cookie(https_login)
+
+
 @pytest.mark.asyncio
 async def test_refresh_token(client: AsyncClient):
     uname = f"user_{uuid.uuid4().hex[:8]}"

@@ -49,7 +49,7 @@ async def login(request: Request, response: Response, body: UserLogin, db: DB) -
 
     await revoke_all_refresh_tokens_for_user(db, user_id=user.id)
     tokens = await issue_token_pair(db, user_id=user.id, role=user.role)
-    set_auth_cookies(response, tokens)
+    set_auth_cookies(response, tokens, request=request)
     return tokens
 
 
@@ -79,7 +79,7 @@ async def refresh(request: Request, response: Response, db: DB, body: TokenRefre
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or revoked refresh token")
 
     tokens = await issue_token_pair(db, user_id=user_id, role=user.role)
-    set_auth_cookies(response, tokens)
+    set_auth_cookies(response, tokens, request=request)
     return tokens
 
 
@@ -101,7 +101,7 @@ async def logout(request: Request, response: Response, db: DB, body: TokenRefres
                 await revoke_refresh_token(db, jti=jti)
         except jwt.PyJWTError:
             pass  # expired / invalid token — nothing to revoke
-    clear_auth_cookies(response)
+    clear_auth_cookies(response, request=request)
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)

@@ -73,7 +73,7 @@ async def staff_login(request: Request, response: Response, body: StaffShiftLogi
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
 
     token = create_staff_shift_token(str(unit.id))
-    set_staff_shift_cookie(response, token)
+    set_staff_shift_cookie(response, token, request=request)
     return StaffShiftLoginOut(
         access_token=token,
         unit=StaffShiftMe(
@@ -86,8 +86,8 @@ async def staff_login(request: Request, response: Response, body: StaffShiftLogi
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def staff_logout(response: Response) -> None:
-    clear_staff_shift_cookie(response)
+async def staff_logout(request: Request, response: Response) -> None:
+    clear_staff_shift_cookie(response, request=request)
 
 
 @router.get("/me", response_model=StaffShiftMe)

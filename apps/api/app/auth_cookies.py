@@ -1,6 +1,6 @@
 """HttpOnly auth cookies for the web app. Mobile still uses JSON body tokens."""
 
-from fastapi import Response
+from fastapi import Request, Response
 
 from app.config import settings
 
@@ -11,12 +11,20 @@ STAFF_SHIFT_COOKIE_MAX_AGE = 12 * 60 * 60
 _COOKIE_PATH = "/api"
 
 
-def _cookie_secure() -> bool:
-    return settings.ENV.strip().lower() in ("production", "prod")
+def request_is_https(request: Request) -> bool:
+    """Secure cookies are dropped by browsers on plain HTTP.
+
+    Production hosts here are often HTTP. Trust the request the browser made,
+    including the scheme Caddy forwards, not the ENV name.
+    """
+    if request.url.scheme == "https":
+        return True
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    return forwarded.split(",")[0].strip().lower() == "https"
 
 
-def set_auth_cookies(response: Response, tokens: dict) -> None:
-    secure = _cookie_secure()
+def set_auth_cookies(response: Response, tokens: dict, *, request: Request) -> None:
+    secure = request_is_https(request)
     response.set_cookie(
         key=ACCESS_COOKIE,
         value=tokens["access_token"],
@@ -37,22 +45,29 @@ def set_auth_cookies(response: Response, tokens: dict) -> None:
     )
 
 
-def clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie(ACCESS_COOKIE, path=_COOKIE_PATH)
-    response.delete_cookie(REFRESH_COOKIE, path=_COOKIE_PATH)
+def clear_auth_cookies(response: Response, *, request: Request) -> None:
+    secure = request_is_https(request)
+    response.delete_cookie(ACCESS_COOKIE, path=_COOKIE_PATH, secure=secure, httponly=True, samesite="lax")
+    response.delete_cookie(REFRESH_COOKIE, path=_COOKIE_PATH, secure=secure, httponly=True, samesite="lax")
 
 
-def set_staff_shift_cookie(response: Response, token: str) -> None:
+def set_staff_shift_cookie(response: Response, token: str, *, request: Request) -> None:
     response.set_cookie(
         key=STAFF_SHIFT_COOKIE,
         value=token,
         httponly=True,
-        secure=_cookie_secure(),
+        secure=request_is_https(request),
         samesite="lax",
         max_age=STAFF_SHIFT_COOKIE_MAX_AGE,
         path=_COOKIE_PATH,
     )
 
 
-def clear_staff_shift_cookie(response: Response) -> None:
-    response.delete_cookie(STAFF_SHIFT_COOKIE, path=_COOKIE_PATH)
+def clear_staff_shift_cookie(response: Response, *, request: Request) -> None:
+    response.delete_cookie(
+        STAFF_SHIFT_COOKIE,
+        path=_COOKIE_PATH,
+        secure=request_is_https(request),
+        httponly=True,
+        samesite="lax",
+    )

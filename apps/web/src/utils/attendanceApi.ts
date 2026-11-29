@@ -78,7 +78,9 @@ function refreshAttendanceTokens(): Promise<boolean> {
       clearAttendanceSessionCookies()
       redirectToLogin()
 
-      return false
+      // Stay pending so every in-flight request waits for the navigation
+      // instead of each one surfacing its own session error.
+      return new Promise<boolean>(() => {})
     }
   })()
 
