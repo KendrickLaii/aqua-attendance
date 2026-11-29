@@ -72,7 +72,12 @@ const emit = defineEmits<{
   sort: [key: InvoiceSortKey]
 }>()
 
-const { t } = useBranding()
+const { t, brand } = useBranding()
+const isCpa = computed(() => brand.value.key === 'cpa')
+
+function invoiceListWhen(invoice: TuitionInvoice) {
+  return invoice.issue_date || invoice.period_start
+}
 </script>
 
 <template>
@@ -325,7 +330,7 @@ const { t } = useBranding()
                     {{ classPreview(invoice) }}
                   </div>
                   <div class="text-caption text-medium-emphasis text-truncate">
-                    {{ invoicePeriodLabel(invoice) }}
+                    {{ isCpa ? invoiceListWhen(invoice) : invoicePeriodLabel(invoice) }}
                     · {{ invoice.lines.length }} line{{ invoice.lines.length === 1 ? '' : 's' }}
                     <VIcon
                       size="14"
@@ -337,6 +342,7 @@ const { t } = useBranding()
                   </div>
                 </td>
                 <td class="col-status">
+                  <div :class="isCpa ? 'd-flex flex-column align-start gap-1' : undefined">
                   <VChip
                     size="x-small"
                     label
@@ -350,7 +356,7 @@ const { t } = useBranding()
                     label
                     color="info"
                     variant="tonal"
-                    class="ms-1"
+                    :class="isCpa ? undefined : 'ms-1'"
                   >
                     <VTooltip
                       activator="parent"
@@ -359,6 +365,7 @@ const { t } = useBranding()
                     />
                     補單 · Supplement
                   </VChip>
+                  </div>
                 </td>
                 <td class="col-total text-end font-weight-medium tabular-nums">
                   {{ formatInvoiceMoney(Number(invoice.total), invoice.currency) }}

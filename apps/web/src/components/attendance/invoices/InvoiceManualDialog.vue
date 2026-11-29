@@ -500,7 +500,7 @@ const manualClassOptions = computed(() =>
     .map(k => ({
       ...k,
       title: `${k.code} · ${k.name_zh}`,
-      subtitle: `${k.billing_unit === 'per_session' ? `Per ${t('class')}` : k.billing_unit === 'yearly' ? 'Yearly' : 'Monthly'}${k.price != null ? ` · HK$${Number(k.price).toFixed(2)}` : ''}`,
+      subtitle: `${k.billing_unit === 'per_session' ? (isDebitNote.value ? 'One-off' : `Per ${t('class')}`) : k.billing_unit === 'yearly' ? 'Yearly' : 'Monthly'}${k.price != null ? ` · HK$${Number(k.price).toFixed(2)}` : ''}`,
     })),
 )
 
@@ -816,6 +816,43 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
   }
 }
 
+async function persistManualInvoice(draft: ManualInvoiceDraft) {
+  const currency = isDebitNote.value ? manualForm.value.currency : undefined
+  const topNotes = isDebitNote.value ? ((manualForm.value.topRemark ?? '').trim() || null) : undefined
+  const notes = (manualForm.value.remark ?? '').trim() || null
+
+  if (isEdit.value && props.editingInvoice) {
+    return await updateTuitionInvoice(props.editingInvoice.id, {
+      staff_name: (manualForm.value.staff ?? '').trim() || null,
+      tutor_unit_id: manualTutorUnitId.value,
+      payable_to_name: (manualForm.value.payableTo ?? '').trim() || null,
+      payee_name: (manualForm.value.payeeName ?? '').trim() || null,
+      currency,
+      top_notes: topNotes,
+      notes,
+      ...(showPeriod.value && manualForm.value.period ? { period: manualForm.value.period } : {}),
+      lines: draft.lines,
+    })
+  }
+
+  return await createManualTuitionInvoice({
+    date: manualForm.value.date,
+    period: showPeriod.value ? manualForm.value.period || undefined : undefined,
+    location_id: draft.locationId,
+    unit_id: draft.unitId,
+    manual_student_name: draft.unitId ? null : ((manualForm.value.studentName ?? '').trim() || null),
+    staff_name: (manualForm.value.staff ?? '').trim() || null,
+    tutor_unit_id: manualTutorUnitId.value,
+    payable_to_name: (manualForm.value.payableTo ?? '').trim() || null,
+    payee_name: (manualForm.value.payeeName ?? '').trim() || null,
+    invoice_no: manualNoEdited.value ? (manualForm.value.invoiceNo ?? '').trim() || undefined : undefined,
+    currency,
+    top_notes: topNotes,
+    notes,
+    lines: draft.lines,
+  })
+}
+
 async function saveAndPrintManualInvoice(
   draft: ManualInvoiceDraft,
   printVersion?: TuitionInvoicePrintVersion,
@@ -837,37 +874,7 @@ async function saveAndPrintManualInvoice(
       }
     }
 
-    const currency = isDebitNote.value ? manualForm.value.currency : undefined
-    const topNotes = isDebitNote.value ? ((manualForm.value.topRemark ?? '').trim() || null) : undefined
-
-    const saved = isEdit.value && props.editingInvoice
-      ? await updateTuitionInvoice(props.editingInvoice.id, {
-        staff_name: (manualForm.value.staff ?? '').trim() || null,
-        tutor_unit_id: manualTutorUnitId.value,
-        payable_to_name: (manualForm.value.payableTo ?? '').trim() || null,
-        payee_name: (manualForm.value.payeeName ?? '').trim() || null,
-        currency,
-        top_notes: topNotes,
-        notes: (manualForm.value.remark ?? '').trim() || null,
-        ...(showPeriod.value && manualForm.value.period ? { period: manualForm.value.period } : {}),
-        lines: draft.lines,
-      })
-      : await createManualTuitionInvoice({
-        date: manualForm.value.date,
-        period: showPeriod.value ? manualForm.value.period || undefined : undefined,
-        location_id: draft.locationId,
-        unit_id: draft.unitId,
-        manual_student_name: draft.unitId ? null : ((manualForm.value.studentName ?? '').trim() || null),
-        staff_name: (manualForm.value.staff ?? '').trim() || null,
-        tutor_unit_id: manualTutorUnitId.value,
-        payable_to_name: (manualForm.value.payableTo ?? '').trim() || null,
-        payee_name: (manualForm.value.payeeName ?? '').trim() || null,
-        invoice_no: manualNoEdited.value ? (manualForm.value.invoiceNo ?? '').trim() || undefined : undefined,
-        currency,
-        top_notes: topNotes,
-        notes: (manualForm.value.remark ?? '').trim() || null,
-        lines: draft.lines,
-      })
+    const saved = await persistManualInvoice(draft)
 
     if (!printWindow) {
       try {
@@ -891,6 +898,26 @@ async function saveAndPrintManualInvoice(
   catch (e) {
     printWindow?.close()
     manualError.value = formatApiError(e, 'Could not create or print manual invoice.')
+  }
+  finally {
+    manualPrinting.value = false
+  }
+}
+
+async function saveManualOnly() {
+  const draft = validateManualInvoice()
+  if (!draft)
+    return
+
+  manualPrinting.value = true
+  manualError.value = ''
+  try {
+    await persistManualInvoice(draft)
+    open.value = false
+    emit('created')
+  }
+  catch (e) {
+    manualError.value = formatApiError(e, 'Could not save the invoice.')
   }
   finally {
     manualPrinting.value = false
@@ -941,7 +968,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
     v-model="open"
     :fullscreen="isDebitNote"
     :max-width="isDebitNote ? undefined : 960"
-    persistent
+    :persistent="!isDebitNote"
   >
     <VCard :class="isDebitNote ? 'invoice-manual-card d-flex flex-column' : undefined">
       <VCardTitle class="text-h6 py-4 d-flex align-center">
@@ -1171,7 +1198,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
                 {{ isDebitNote ? 'Job' : t('Month') }}
               </th>
               <th>{{ t('Class') }}</th>
-              <th style="width: 110px;">
+              <th :style="isDebitNote ? { width: '10rem', minWidth: '10rem' } : { width: '110px' }">
                 Price
               </th>
               <th style="width: 90px;">
@@ -1298,11 +1325,11 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
                     variant="tonal"
                     class="ms-1 flex-shrink-0"
                   >
-                    Per {{ t('class') }}
+                    {{ isDebitNote ? 'One-off' : `Per ${t('class')}` }}
                   </VChip>
                 </div>
               </td>
-              <td>
+              <td :style="isDebitNote ? { minWidth: '10rem' } : undefined">
                 <VTextField
                   v-model="row.fee"
                   density="compact"
@@ -1381,7 +1408,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
           v-model="manualForm.remark"
           :label="isDebitNote ? 'Remark 2' : 'Remark'"
           density="compact"
-          class="mt-3"
+          :class="isDebitNote ? 'invoice-remark' : 'mt-3'"
           :placeholder="isCredit ? 'Optional — printed on the credit note' : 'Optional — printed on the invoice'"
           clearable
         />
@@ -1394,6 +1421,15 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
           @click="open = false"
         >
           Cancel
+        </VBtn>
+        <VBtn
+          v-if="isDebitNote"
+          variant="outlined"
+          color="primary"
+          :loading="manualPrinting"
+          @click="saveManualOnly"
+        >
+          Save
         </VBtn>
         <VBtn
           variant="flat"
@@ -1460,6 +1496,17 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
   min-height: 16rem;
   margin-top: 16px;
   overflow: auto;
+}
+
+.invoice-remark {
+  flex: 0 0 auto;
+  margin-top: 16px;
+}
+
+.invoice-remark :deep(.v-field),
+.invoice-remark :deep(.v-field__field),
+.invoice-remark :deep(input) {
+  align-items: flex-start;
 }
 
 .invoice-job-col {
