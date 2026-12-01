@@ -7,6 +7,17 @@ import { getAttendanceRole, isAttendanceLoggedIn } from '@/utils/attendanceSessi
 
 const ATTENDANCE_PUBLIC_ROUTE_NAMES = new Set(['attendance-login', 'attendance'])
 
+// Vuexy demo pages are still on disk but are not part of the product.
+const APP_PATH_PREFIXES = ['/attendance', '/staff/']
+const APP_ROUTE_NAMES = new Set(['index', 'login', 'not-authorized', '$error'])
+
+function isAppRoute(to: { path: string; name?: unknown }) {
+  if (typeof to.name === 'string' && APP_ROUTE_NAMES.has(to.name))
+    return true
+
+  return APP_PATH_PREFIXES.some(prefix => to.path.startsWith(prefix))
+}
+
 function resolveAttendanceRedirectTarget(to: { query: Record<string, unknown>; fullPath: string }) {
   const raw = to.query.to
 
@@ -32,6 +43,9 @@ export const setupGuards = (router: _RouterTyped<RouteNamedMap & { [key: string]
   const { brand } = useBranding()
 
   router.beforeEach(async to => {
+    if (!isAppRoute(to))
+      return { name: 'attendance-dashboard' }
+
     if (to.meta.public)
       return
 
