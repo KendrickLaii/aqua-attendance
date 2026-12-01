@@ -11,6 +11,35 @@
 
 ## 01/12/2026
 
+### 客戶匯入
+
+**CPA** http://35.73.36.116/attendance/clients
+
+- Client Management 可以上傳 DRJ 的客戶 Excel
+- 新客戶的 Team 是 DRJ，掃描地點是 DRJA 和 DRJ
+- 已經有同一個客戶編號就更新名稱、電話、地址；有聯絡人才改備註
+- 公司名如果在第 39 個字被切斷，預覽會標出來，仍然匯入
+- 舊名單的結餘不會匯進來
+
+### 手機 App
+
+**CPA** <http://35.73.36.116>
+
+**補習社** <http://57.180.114.85>
+
+- 手機 App 分兩個，可以同時安裝。CPA 叫 AQUA ERP，補習社叫 AQUA Attendance
+- 說明頁的版本會寫 CPA 或補習社
+
+### 地點相片
+
+**CPA** <http://35.73.36.116/attendance/locations>
+
+**補習社** <http://57.180.114.85/attendance/locations>
+
+- 編輯視窗的 Photos：圖會置中，可以拖圖上去。點圖或按 Preview 可以放大看
+- superadmin 的 Attachments 同樣可以點圖放大，再下載
+- CPA 這一頁叫 Team Management，做法一樣
+
 ### 標誌
 
 **CPA** <http://35.73.36.116>

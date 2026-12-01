@@ -12,6 +12,7 @@
 
 ### 新增
 
+- **CPA 客戶匯入**：Client Management 可上傳 DRJ 客戶名單 `.xlsx`。先預覽再寫入。新客戶登記 Team 是 DRJ，掃描地點是 DRJA 和 DRJ。同一客戶編號更新名稱、電話、地址；有聯絡人才改備註。結餘不匯入。名稱在第 39 字被切斷會標警告，仍然匯入。Aqua 沒有這個功能。
 - 登入帳號可以改自己的密碼。右上角帳號選單，以及 User Management 的「Change my password」。要先輸入現在的密碼。`user` 仍然不能打開 User Management，也不能改別人的密碼。
 - **Team 權限**（Migration **058**）：登入角色加 `user`（一般員工）。`user_locations` 記錄店長（`admin`）和一般員工可以開哪些 Team。GM（`superadmin`）不用指派，看全部。沒有指派的店長和一般員工登入後每頁顯示「未指派 Team，請聯絡 superadmin」（Aqua 顯示地點），API 不返回其他 Team 的資料。一般員工可以在被指派的 Team 開、改、作廢、刪除客戶、出席、QR、發票、收據；看不到薪資、時薪、分成、更表管理、帳號和 Audit Logs。店長在被指派的 Team 另外可以計薪、刪自己 Team 的薪資紀錄、批更、改更、重設 PIN，以及建立和修改自己 Team 的 `user` 帳號。刪 Team、刪帳號、看 Audit Logs 只限 `superadmin`。服務（`course_spus.location_id`）、line item（`course_skus.location_id` 必填）、發票 Job、更表模板改成每個 Team 一份。舊資料會複製到每一個現有 Team，新 Team 從空白開始。列印圖樣這次不拆。
 - **年費**：`course_skus.billing_unit` 加 `yearly`。服務可以揀 Yearly (年費)。Generate 每年只在報名開始月份出一行（冇開始日就 1 月），其他月份跳過。
@@ -34,6 +35,8 @@
 
 ### 變更
 
+- Mobile 拆成兩套可同時安裝的 APK。`preview`／`production` 連補習社（`57.180.114.85`，名稱 AQUA Attendance）；既有的 `preview-uat`／`production-uat` 改連 CPA（`35.73.36.116`，名稱 AQUA ERP，套件 `com.aqua.erp`）。說明頁環境字改為 CPA 或補習社。
+- Location / Team 編輯視窗加寬。Photos 的 Icon 與 Main photo 並排，圖片置中，可拖放上傳；按 Preview 或點圖開大圖。Attachments 同樣以完整縮圖顯示，可點開預覽再下載。Inventory 貨品圖沿用同一個上傳格，也有預覽。
 - CORS 只允許 GET／POST／PUT／PATCH／DELETE／OPTIONS 和 `Authorization`、`Content-Type`、`Accept`、`Accept-Language`、`X-Request-ID` header（#M7）。
 - Web router guard 只放行 `/attendance*`、`/staff/*`、`/login`、`/not-authorized`、根目錄和 404；其他 Vuexy 模板網址（landing、pricing、`/pages/authentication/*` 等，之前不用登入也打得開）導去 Dashboard。模板檔案未刪（#L3）。
 - `apps/web/src/api/attendance/staffShifts.ts` 改用 `FetchOptions<'json'>`，`npm run typecheck` 零錯誤。CI 的 Web job 和 `docker-publish.yml` 加 `npm run typecheck`，Web image 要 typecheck 通過才推。

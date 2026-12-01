@@ -116,6 +116,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留）；`superadmin` 管理全部帳號 |
 | `DELETE /api/users/:id` | **Superadmin** |
 | `GET/POST/PATCH/DELETE /api/units` | Admin |
+| `POST /api/units/client-import/preview`、`POST /api/units/client-import` | 辦公室帳號；只限 `APP_BRAND=cpa`（否則 **404**）。上傳 DRJ 客戶名單 `.xlsx`（標題列要有 Customer ID、Customer Name、Contact、Telephone 1、Bill To Address 1、Bill To Address 2）。新客戶登記 Team 固定為名稱或 code 是 `DRJ` 的地點，掃描地點是 `DRJA` 和 `DRJ`；對不到、多過一個、或未啟用回 **422**。呼叫者必須有這兩個 Team。同一客戶編號已存在就更新名稱、電話、地址；聯絡人有字先覆寫備註。Type 和 Balance 不寫入。名稱剛好 39 字而且停在半個字，預覽標警告仍匯入。客戶編號不是一般編號、或電話是科學記號，標錯誤仍匯入。空白列略過。檔內重複編號、缺編號或名稱、超出欄位長度、編號屬於員工，該列不匯。檔案大於 10 MB 回 **422**。aqua 沒有這個按鈕 |
 | `GET/POST/PATCH/DELETE /api/locations` | Admin |
 | `GET/POST /api/qr/token/...` | Admin |
 | `POST /api/attendance/scan` | Admin |
@@ -1466,8 +1467,9 @@ apps/mobile/
 │   └── utils/               # 工具函式
 ├── assets/                  # 靜態資源
 ├── scripts/                 # 輔助腳本
-├── eas.json                 # EAS Build 配置
-├── app.json                 # Expo 配置
+├── eas.json                 # EAS Build 配置（補習社 preview/production；CPA preview-uat/production-uat）
+├── app.json                 # Expo 靜態配置
+├── app.config.js            # 依 EXPO_PUBLIC_APP_VARIANT 覆寫名稱同套件 id
 └── package.json
 ```
 
@@ -1516,10 +1518,12 @@ apps/mobile/
 - [ ] HTTPS only
 - [ ] `CORS_ORIGINS` 包含 web origin
 
-設定 EAS / build env：
-```bash
-EXPO_PUBLIC_API_URL=https://your-api.example.com/api
-```
+兩套 APK，套件 id 不同，可以同時安裝。說明頁環境字：`35.73.36.116` 顯示 **CPA**，`57.180.114.85` 顯示 **補習社**。舊 UAT host `3.114.114.143` 仍顯示 UAT。
+
+| Profile | 版本 | `EXPO_PUBLIC_API_URL` | `EXPO_PUBLIC_APP_VARIANT` | 名稱 / 套件 |
+| --------- | ------ | ---------------------- | --------------------------- | ------------- |
+| `preview`、`production` | 補習社 | `http://57.180.114.85/api` | `aqua` | AQUA Attendance / `com.aqua.attendance` |
+| `preview-uat`、`production-uat` | CPA | `http://35.73.36.116/api` | `cpa` | AQUA ERP / `com.aqua.erp` |
 
 #### Build 配置
 - [ ] `apps/mobile/package.json` → `"main": "expo/AppEntry.js"`
@@ -1531,6 +1535,7 @@ EXPO_PUBLIC_API_URL=https://your-api.example.com/api
 ```bash
 cd apps/mobile
 eas build --platform android --profile preview
+eas build --platform android --profile preview-uat
 eas build --platform ios --profile preview
 ```
 
@@ -1604,7 +1609,7 @@ Locations 仍只存 **image URL 字串**（資料庫不存圖檔）。Admin 在 
 **Admin 怎麼傳**
 
 1. Location Management → 編輯／新增 → **Photos**。
-2. Icon / Main photo / Detail 每一格按 **Upload**（或點虛線框）選 JPEG / PNG / WebP / GIF。
+2. Icon / Main photo / Detail 每一格按 **Upload**（或點虛線框、拖圖上去）選 JPEG / PNG / WebP / GIF。圖會置中顯示；按 **Preview** 或點圖會開大圖，不改已存的 URL。
 3. 瀏覽器立刻 `POST /api/uploads`（需登入 admin；`multipart/form-data` 帶檔，不是 JSON base64）。
 4. API 檢查副檔名與 magic bytes、大小上限（預設 5MB），寫入硬碟：  
    `{UPLOAD_DIR}/{yyyy}/{mm}/{uuid}.png`  
