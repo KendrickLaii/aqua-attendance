@@ -37,9 +37,9 @@ const outcomeStats = computed(() => {
     return []
 
   return [
-    { label: 'New', value: result.created },
-    { label: 'Updated', value: result.updated },
-    { label: 'Skipped', value: result.skipped },
+    { label: 'New clients', hint: 'Not in the system yet', value: result.created },
+    { label: 'Updated', hint: 'Same customer ID, details replaced', value: result.updated },
+    { label: 'Skipped', hint: 'Not imported', value: result.skipped },
   ]
 })
 
@@ -47,7 +47,7 @@ const filterOptions = computed(() => {
   const result = preview.value
 
   return [
-    { value: 'all' as const, label: 'All', count: issueRows.value.length, color: 'primary' },
+    { value: 'all' as const, label: 'All issues', count: issueRows.value.length, color: 'primary' },
     { value: 'error' as const, label: 'Errors', count: result?.errors ?? 0, color: 'error' },
     { value: 'warning' as const, label: 'Warnings', count: result?.warnings ?? 0, color: 'warning' },
   ]
@@ -193,6 +193,9 @@ async function runCommit() {
               <div class="text-caption text-medium-emphasis">
                 {{ stat.label }}
               </div>
+              <div class="text-caption text-medium-emphasis">
+                {{ stat.hint }}
+              </div>
             </div>
           </div>
           <div
@@ -212,6 +215,10 @@ async function runCommit() {
               {{ option.count }}
             </VBtn>
           </div>
+          <p class="text-caption text-medium-emphasis mb-3">
+            All issues counts problem rows, not clients. Warnings are names cut off at 39 characters.
+            Errors are a customer ID or telephone that looks wrong. Those rows are still imported.
+          </p>
           <VDataTable
             v-if="filteredIssues.length"
             v-model:page="tablePage"
