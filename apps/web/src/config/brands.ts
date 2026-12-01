@@ -5,9 +5,8 @@ import aquaLogo from '@images/logos/aqua-logo.png'
  *
  * The API serves `GET /api/branding` → `{ brand: <key> }` (env `APP_BRAND`),
  * letting the SAME web image present a different brand per server.
- * `aqua` is the production look and must stay identical to before this
- * mechanism existed; `cpa` is a placeholder for the demo server — real
- * logo / wordings come later from the client.
+ * `aqua` is the production look; its brand overrides are no-ops.
+ * `cpa` differs in titles, terms, and colour. Both brands share the same logo.
  */
 /** Which tuition-invoice print layout this brand uses. Credit notes stay on the shared layout. */
 export type InvoicePrintTemplate = 'aqua' | 'debit-note'
@@ -45,7 +44,6 @@ export const brands: Record<string, Brand> = {
     loginTitle: 'AQUA ERP',
     footerName: 'AQUA ERP',
 
-    // TODO: replace with the real CPA logo once the client provides assets
     logo: aquaLogo,
     primaryColor: '#1565C0', // placeholder until the client confirms a palette
     hiddenRoutes: ['attendance-units', 'attendance-inventory'],

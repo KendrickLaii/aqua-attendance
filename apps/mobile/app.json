@@ -9,7 +9,7 @@
     "splash": {
       "image": "./assets/logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#160D47"
+      "backgroundColor": "#292459"
     },
     "plugins": [
       [
@@ -45,7 +45,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#160D47"
+        "backgroundColor": "#292459"
       },
       "package": "com.aqua.attendance",
       "versionCode": 4,
