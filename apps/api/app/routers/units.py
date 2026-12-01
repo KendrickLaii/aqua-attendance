@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
@@ -14,7 +14,10 @@ from app.models.tuition_invoice import TuitionInvoice
 from app.models.unit import Unit
 from app.models.staff_profile import StaffProfile
 from app.models.student_profile import StudentProfile
+from app.config import settings
+from app.schemas.client_import import ClientImportIssue, ClientImportResult
 from app.schemas.unit import UnitCreate, UnitOut, UnitUpdate
+from app.services import client_import as client_import_svc
 from app.services import unit as unit_svc
 from app.services import audit_log as audit_svc
 from app.utils.search import ilike_contains
@@ -187,6 +190,62 @@ async def create_unit(
     loaded = await unit_svc.load_unit_with_locations(db, unit.id)
     assert loaded is not None
     return _present(loaded, admin)
+
+
+_CLIENT_IMPORT_MAX_BYTES = 10 * 1024 * 1024
+
+
+def _client_import_result(plan: client_import_svc.ImportPlan, *, committed: bool) -> ClientImportResult:
+    issues = [issue for row in plan.rows for issue in row.issues]
+    return ClientImportResult(
+        registered_location_id=plan.registered.id,
+        scan_location_ids=[location.id for location in plan.scan_locations],
+        created=plan.created,
+        updated=plan.updated,
+        skipped=plan.skipped,
+        warnings=sum(1 for issue in issues if issue.level == "warning"),
+        errors=sum(1 for issue in issues if issue.level == "error"),
+        issues=[ClientImportIssue.model_validate(issue, from_attributes=True) for issue in issues],
+        committed=committed,
+    )
+
+
+async def _read_client_import(file: UploadFile, admin, db: DB, *, commit: bool) -> ClientImportResult:
+    if settings.APP_BRAND != "cpa":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    payload = await file.read()
+    if len(payload) > _CLIENT_IMPORT_MAX_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The file is larger than 10 MB",
+        )
+    plan = await client_import_svc.build_import_plan(db, payload)
+    await require_team(db, admin, plan.registered.id)
+    for location in plan.scan_locations:
+        await require_team(db, admin, location.id)
+    if commit:
+        await client_import_svc.apply_import_plan(db, plan)
+        await db.commit()
+        await audit_svc.log_audit(
+            db,
+            user_id=admin.id,
+            action="CREATE",
+            table_name="units",
+            description=f"Imported clients: created {plan.created}, updated {plan.updated}",
+            batch_operation=True,
+            new_values={"created": plan.created, "updated": plan.updated, "skipped": plan.skipped},
+        )
+    return _client_import_result(plan, committed=commit)
+
+
+@router.post("/client-import/preview", response_model=ClientImportResult)
+async def preview_client_import(file: UploadFile, admin: OfficeOnly, db: DB) -> ClientImportResult:
+    return await _read_client_import(file, admin, db, commit=False)
+
+
+@router.post("/client-import", response_model=ClientImportResult)
+async def commit_client_import(file: UploadFile, admin: OfficeOnly, db: DB) -> ClientImportResult:
+    return await _read_client_import(file, admin, db, commit=True)
 
 
 @router.get("/{unit_id}", response_model=UnitOut)

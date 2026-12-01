@@ -39,6 +39,7 @@ declare module 'vue' {
     ChangePasswordDialog: typeof import('./src/components/attendance/ChangePasswordDialog.vue')['default']
     ClientAssignmentDialog: typeof import('./src/components/dialogs/tax/ClientAssignmentDialog.vue')['default']
     ClientDialog: typeof import('./src/components/dialogs/tax/ClientDialog.vue')['default']
+    ClientImportDialog: typeof import('./src/components/attendance/units/ClientImportDialog.vue')['default']
     ComSecTiptapEditor: typeof import('./src/@core/components/ComSecTiptapEditor.vue')['default']
     ConfirmDialog: typeof import('./src/components/dialogs/ConfirmDialog.vue')['default']
     CourseCatalogPanels: typeof import('./src/components/attendance/courses/CourseCatalogPanels.vue')['default']

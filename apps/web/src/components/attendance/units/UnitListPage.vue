@@ -4,6 +4,7 @@ import type { Unit } from '@/api/attendance/units'
 import { listLocations } from '@/api/attendance/locations'
 import type { LocationItem } from '@/api/attendance/locations'
 import UnitQrDialogs from '@/components/attendance/UnitQrDialogs.vue'
+import ClientImportDialog from '@/components/attendance/units/ClientImportDialog.vue'
 import UnitFormDialog from '@/components/attendance/units/UnitFormDialog.vue'
 import { formatLastAttendance } from '@/utils/attendanceDisplay'
 import { formatApiError } from '@/utils/formatApiDetail'
@@ -14,7 +15,10 @@ const props = defineProps<{
   fixedType?: 'student' | 'staff'
 }>()
 
-const { t } = useBranding()
+const { brand, t } = useBranding()
+
+const showClientImport = computed(() => props.fixedType === 'student' && brand.value.key === 'cpa')
+const importDialogOpen = ref(false)
 
 const pageTitle = computed(() => {
   if (props.fixedType === 'student')
@@ -386,6 +390,15 @@ function rowStatusChip(p: Unit) {
           Refresh
         </VBtn>
         <VBtn
+          v-if="showClientImport"
+          variant="outlined"
+          color="primary"
+          prepend-icon="ri-upload-2-line"
+          @click="importDialogOpen = true"
+        >
+          Import
+        </VBtn>
+        <VBtn
           color="primary"
           prepend-icon="ri-add-line"
           @click="openCreate"
@@ -701,6 +714,12 @@ function rowStatusChip(p: Unit) {
         Swipe sideways to see more columns. Phone and school are hidden on small screens.
       </div>
     </VCard>
+
+    <ClientImportDialog
+      v-if="showClientImport"
+      v-model="importDialogOpen"
+      @imported="loadUnits(true)"
+    />
 
     <UnitFormDialog
       v-model="dialogOpen"
