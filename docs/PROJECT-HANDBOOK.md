@@ -1467,7 +1467,7 @@ apps/mobile/
 │   └── utils/               # 工具函式
 ├── assets/                  # 靜態資源
 ├── scripts/                 # 輔助腳本
-├── eas.json                 # EAS Build 配置（補習社 preview/production；CPA preview-uat/production-uat）
+├── eas.json                 # EAS Build 配置（補習社 preview/production；CPA preview-cpa/production-cpa）
 ├── app.json                 # Expo 靜態配置
 ├── app.config.js            # 依 EXPO_PUBLIC_APP_VARIANT 覆寫名稱同套件 id
 └── package.json
@@ -1523,7 +1523,7 @@ apps/mobile/
 | Profile | 版本 | `EXPO_PUBLIC_API_URL` | `EXPO_PUBLIC_APP_VARIANT` | 名稱 / 套件 |
 | --------- | ------ | ---------------------- | --------------------------- | ------------- |
 | `preview`、`production` | 補習社 | `http://57.180.114.85/api` | `aqua` | AQUA Attendance / `com.aqua.attendance` |
-| `preview-uat`、`production-uat` | CPA | `http://35.73.36.116/api` | `cpa` | AQUA ERP / `com.aqua.erp` |
+| `preview-cpa`、`production-cpa` | CPA | `http://35.73.36.116/api` | `cpa` | AQUA ERP / `com.aqua.erp` |
 
 #### Build 配置
 - [ ] `apps/mobile/package.json` → `"main": "expo/AppEntry.js"`
@@ -1534,8 +1534,8 @@ apps/mobile/
 建議指令：
 ```bash
 cd apps/mobile
-eas build --platform android --profile preview
-eas build --platform android --profile preview-uat
+eas build --platform android --profile production
+eas build --platform android --profile production-cpa
 eas build --platform ios --profile preview
 ```
 

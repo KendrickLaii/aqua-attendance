@@ -36,7 +36,7 @@
 
 ### 變更
 
-- Mobile 拆成兩套可同時安裝的 APK。`preview`／`production` 連補習社（`57.180.114.85`，名稱 AQUA Attendance）；既有的 `preview-uat`／`production-uat` 改連 CPA（`35.73.36.116`，名稱 AQUA ERP，套件 `com.aqua.erp`）。說明頁環境字改為 CPA 或補習社。
+- Mobile 拆成兩套可同時安裝的 APK。`preview`／`production` 連補習社（`57.180.114.85`，名稱 AQUA Attendance）；`preview-cpa`／`production-cpa` 連 CPA（`35.73.36.116`，名稱 AQUA ERP，套件 `com.aqua.erp`）。說明頁環境字改為 CPA 或補習社。
 - Location / Team 編輯視窗加寬。Photos 的 Icon 與 Main photo 並排，圖片置中，可拖放上傳；按 Preview 或點圖開大圖。Attachments 同樣以完整縮圖顯示，可點開預覽再下載。Inventory 貨品圖沿用同一個上傳格，也有預覽。
 - CORS 只允許 GET／POST／PUT／PATCH／DELETE／OPTIONS 和 `Authorization`、`Content-Type`、`Accept`、`Accept-Language`、`X-Request-ID` header（#M7）。
 - Web router guard 只放行 `/attendance*`、`/staff/*`、`/login`、`/not-authorized`、根目錄和 404；其他 Vuexy 模板網址（landing、pricing、`/pages/authentication/*` 等，之前不用登入也打得開）導去 Dashboard。模板檔案未刪（#L3）。

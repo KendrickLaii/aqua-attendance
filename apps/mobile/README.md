@@ -107,12 +107,12 @@ app/index.tsx           # Expo Router stub（非 attendance app）
 | Profile | 版本 | API | App 名稱 | Android 套件 |
 |---------|------|-----|----------|----------------|
 | `preview` / `production` | 補習社 | `http://57.180.114.85/api` | AQUA Attendance | `com.aqua.attendance` |
-| `preview-uat` / `production-uat` | CPA | `http://35.73.36.116/api` | AQUA ERP | `com.aqua.erp` |
+| `production-cpa` / `preview-cpa` | CPA | `http://35.73.36.116/api` | AQUA ERP | `com.aqua.erp` |
 
 ```bash
 cd apps/mobile
-eas build --platform android --profile preview
-eas build --platform android --profile preview-uat
+eas build --platform android --profile production
+eas build --platform android --profile production-cpa
 ```
 
 遵循 [docs/PROJECT-HANDBOOK.md](../../docs/PROJECT-HANDBOOK.md) 中的發布檢查清單。
