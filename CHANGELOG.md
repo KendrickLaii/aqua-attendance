@@ -23,6 +23,8 @@
 
 ### 變更
 
+- 側欄、載入畫面、瀏覽器分頁圖示同手機 App 圖示改用新的 E 標誌。Aqua（補習社）同 CPA 共用。借項通知單的 DRJ 信頭不變。
+- CPA 發票列表統計卡改為 Bills、Invoice amount、Paid、To collect。Invoice amount 是未取消單的合計。Aqua 仍然是 To collect、Paid、Drafts、Bills。
 - 更表：批核前看得到申請 Notes；批准後更表和員工頁看得到 Notes。被拒的申請由員工自己刪走。補習社同 CPA 都是這樣。
 - 手動發票可以只 Save（淺紫色），不必列印。補習社同 CPA 都有。列印版本只問 CPA；補習社的 Save & print 直接列印。
 - CPA 手動發票：Esc 關閉視窗；Add Item 的堂費顯示 One-off；價錢欄加闊。Remark 1、明細、Remark 2 貼在一起，明細變多時 Remark 2 才向下移。發票列表第二行顯示開單日期，補單標籤在狀態下面一行。Aqua 的視窗和列表不變。

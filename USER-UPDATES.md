@@ -9,6 +9,26 @@
 
 ---
 
+## 01/12/2026
+
+### 標誌
+
+**CPA** <http://35.73.36.116>
+
+**補習社** <http://57.180.114.85>
+
+- 瀏覽器分頁圖示同側欄標誌改成新的 E 標誌。補習社同 CPA 都係咁
+
+### 發票
+
+**CPA** <http://35.73.36.116/attendance/invoices>
+
+- 只限 CPA。上面四格改成 Bills、Invoice amount、Paid、To collect
+- Invoice amount 是這個月未取消的發票合計。取消的單不計入
+- 補習社仍然是 To collect、Paid、Drafts、Bills
+
+---
+
 ## 29/11/2026
 
 ### 登入
