@@ -1625,6 +1625,7 @@ Locations 仍只存 **image URL 字串**（資料庫不存圖檔）。Admin 在 
 - 本機 Vite（5173）與 API 不同 origin 時，前端 `resolveMediaUrl()` 會補上 `VITE_ATTENDANCE_API_URL` 的 host。
 - 生產 Caddy 已把 `/api/*` 轉去 API，相對路徑即可。
 - 發票 logo = 該 invoice 所屬中心的 `icon_url`，沒有才用 `main_photo_url`。沒圖就不印 logo 格。
+- 列表卡片封面先用 `main_photo_url`。這條網址載入失敗時改顯示 `icon_url`，兩邊都失敗才顯示地圖針。封面已經是 icon 時，不再在名稱旁重複小圖。
 
 **限制**：不上 S3/R2。換圖不刪舊檔。Production 必須掛 `uploads` volume，否則下次佈署圖會消失。
 
