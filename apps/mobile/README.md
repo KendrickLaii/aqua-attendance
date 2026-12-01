@@ -102,8 +102,19 @@ app/index.tsx           # Expo Router stub（非 attendance app）
 
 ## 生產建置
 
-1. 將 `EXPO_PUBLIC_API_URL` 設為生產 API，例如 `https://api.yourdomain.com/api`
-2. 使用 EAS 或 `expo prebuild` + native toolchain 建置
-3. 遵循 [docs/PROJECT-HANDBOOK.md](../../docs/PROJECT-HANDBOOK.md) 中的發布檢查清單
+兩套可以同時裝在同一部電話。`EXPO_PUBLIC_APP_VARIANT` 決定名稱同套件 id；說明頁的環境字跟 API host（CPA 寫 `CPA`，補習社寫 `補習社`）。
+
+| Profile | 版本 | API | App 名稱 | Android 套件 |
+|---------|------|-----|----------|----------------|
+| `preview` / `production` | 補習社 | `http://57.180.114.85/api` | AQUA Attendance | `com.aqua.attendance` |
+| `preview-uat` / `production-uat` | CPA | `http://35.73.36.116/api` | AQUA ERP | `com.aqua.erp` |
+
+```bash
+cd apps/mobile
+eas build --platform android --profile preview
+eas build --platform android --profile preview-uat
+```
+
+遵循 [docs/PROJECT-HANDBOOK.md](../../docs/PROJECT-HANDBOOK.md) 中的發布檢查清單。
 
 詳見根目錄 [README.md](../../README.md) 與 [docs/PROJECT-HANDBOOK.md](../../docs/PROJECT-HANDBOOK.md)。

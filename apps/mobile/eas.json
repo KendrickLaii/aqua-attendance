@@ -9,7 +9,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://57.180.114.85/api"
+        "EXPO_PUBLIC_API_URL": "http://57.180.114.85/api",
+        "EXPO_PUBLIC_APP_VARIANT": "aqua"
       }
     },
     "production": {
@@ -18,7 +19,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://57.180.114.85/api"
+        "EXPO_PUBLIC_API_URL": "http://57.180.114.85/api",
+        "EXPO_PUBLIC_APP_VARIANT": "aqua"
       }
     },
     "preview-uat": {
@@ -27,7 +29,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://3.114.114.143/api"
+        "EXPO_PUBLIC_API_URL": "http://35.73.36.116/api",
+        "EXPO_PUBLIC_APP_VARIANT": "cpa"
       }
     },
     "production-uat": {
@@ -36,7 +39,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://3.114.114.143/api"
+        "EXPO_PUBLIC_API_URL": "http://35.73.36.116/api",
+        "EXPO_PUBLIC_APP_VARIANT": "cpa"
       }
     }
   }

@@ -18,6 +18,7 @@ import Field from '../components/ui/Field';
 import { useI18n } from '../i18n/I18nContext';
 import { login, loginStaff, type Session } from '../services/auth';
 import { colors, layout, radius, spacing, typography } from '../theme';
+import { appDisplayName, appVariant } from '../utils/deploymentLabel';
 
 interface Props {
   onLoginSuccess: (session: Session) => void;
@@ -27,6 +28,7 @@ type LoginMode = 'admin' | 'staff';
 
 export default function LoginScreen({ onLoginSuccess }: Props) {
   const { t } = useI18n();
+  const brandTitle = appDisplayName(appVariant()) ?? t('login.title');
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<TextInput>(null);
   const [mode, setMode] = useState<LoginMode>('admin');
@@ -86,9 +88,9 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
           source={require('../../assets/logo.png')}
           style={styles.logo}
           resizeMode="contain"
-          accessibilityLabel={t('login.title')}
+          accessibilityLabel={brandTitle}
         />
-        <Text style={styles.heroTitle}>{t('login.title')}</Text>
+        <Text style={styles.heroTitle}>{brandTitle}</Text>
         <Text style={styles.heroSubtitle}>{t('login.subtitle')}</Text>
       </View>
 

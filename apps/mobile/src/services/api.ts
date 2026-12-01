@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { appVariant, deploymentLabel } from '../utils/deploymentLabel';
 import { deleteItemAsync, getItemAsync, setItemAsync } from './storage';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000/api').trim();
@@ -16,7 +17,7 @@ const apiHost = (() => {
 const APP_DIAGNOSTICS = {
   version: Constants.expoConfig?.version || 'unknown',
   build: String(Constants.expoConfig?.android?.versionCode || Constants.expoConfig?.ios?.buildNumber || 'dev'),
-  environment: API_URL.includes('3.114.114.143') ? 'UAT' : API_URL.includes('57.180.114.85') ? 'Production' : 'Development',
+  environment: deploymentLabel(API_URL, appVariant()),
   apiHost,
 };
 
