@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { LocationItem } from '@/api/attendance/locations'
 import { useAuthenticatedMediaSrc } from '@/composables/useAuthenticatedMediaSrc'
-import { cardCoverUrl, formatCardBusinessHours, showCardIcon } from '@/utils/locationHours'
+import { formatCardBusinessHours, showCardIcon } from '@/utils/locationHours'
 
 const props = defineProps<{
   location: LocationItem
@@ -12,8 +12,41 @@ const emit = defineEmits<{
   delete: []
 }>()
 
-const coverSrc = useAuthenticatedMediaSrc(() => cardCoverUrl(props.location))
+const mainSrc = useAuthenticatedMediaSrc(() => props.location.main_photo_url)
 const iconSrc = useAuthenticatedMediaSrc(() => props.location.icon_url)
+const mainFailed = ref(false)
+const iconFailed = ref(false)
+
+watch(() => props.location.main_photo_url, () => {
+  mainFailed.value = false
+})
+watch(() => props.location.icon_url, () => {
+  iconFailed.value = false
+})
+
+const coverSrc = computed(() => {
+  if (props.location.main_photo_url && mainSrc.value && !mainFailed.value)
+    return mainSrc.value
+  if (props.location.icon_url && iconSrc.value && !iconFailed.value)
+    return iconSrc.value
+
+  return ''
+})
+
+const showAvatar = computed(() =>
+  showCardIcon(props.location)
+  && Boolean(props.location.main_photo_url)
+  && !mainFailed.value
+  && Boolean(iconSrc.value)
+  && !iconFailed.value,
+)
+
+function onCoverError() {
+  if (props.location.main_photo_url && !mainFailed.value)
+    mainFailed.value = true
+  else
+    iconFailed.value = true
+}
 </script>
 
 <template>
@@ -25,10 +58,11 @@ const iconSrc = useAuthenticatedMediaSrc(() => props.location.icon_url)
   >
     <div class="location-card__cover">
       <img
-        v-if="cardCoverUrl(location)"
+        v-if="coverSrc"
         :src="coverSrc"
         alt=""
         class="location-card__cover-img"
+        @error="onCoverError"
       >
       <div
         v-else
@@ -75,15 +109,17 @@ const iconSrc = useAuthenticatedMediaSrc(() => props.location.icon_url)
           </div>
         </div>
         <VAvatar
-          v-if="showCardIcon(location)"
+          v-if="showAvatar"
           size="36"
           rounded="lg"
           class="location-card__avatar flex-shrink-0"
         >
-          <VImg
+          <img
             :src="iconSrc"
-            cover
-          />
+            alt=""
+            class="location-card__avatar-img"
+            @error="iconFailed = true"
+          >
         </VAvatar>
       </div>
 
@@ -239,7 +275,15 @@ const iconSrc = useAuthenticatedMediaSrc(() => props.location.icon_url)
   }
 
   &__avatar {
+    overflow: hidden;
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+
+  &__avatar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
   }
 
   &__chips {
