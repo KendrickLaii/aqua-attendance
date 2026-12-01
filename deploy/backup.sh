@@ -26,6 +26,13 @@ docker compose -f docker-compose.prod.yml exec -T db \
 
 echo "Backup completed: $BACKUP_FILE"
 
-# Keep only last 14 backups
+UPLOADS_FILE="$BACKUP_DIR/uploads_${TIMESTAMP}.tar.gz"
+echo "==> Backing up uploaded files to $UPLOADS_FILE"
+docker compose -f docker-compose.prod.yml exec -T api \
+  tar czf - -C /data/uploads . > "$UPLOADS_FILE"
+echo "Uploads backup completed: $UPLOADS_FILE"
+
+# Keep only last 14 backups of each kind
 ls -1t "$BACKUP_DIR"/*.sql.gz 2>/dev/null | tail -n +15 | xargs rm -f 2>/dev/null || true
+ls -1t "$BACKUP_DIR"/uploads_*.tar.gz 2>/dev/null | tail -n +15 | xargs rm -f 2>/dev/null || true
 echo "Old backups pruned (kept last 14)."

@@ -6,6 +6,7 @@ dist/
 *.db
 .venv/
 .pytest_cache/
+*.log
 
 # Node
 node_modules/

@@ -35,7 +35,7 @@ jobs:
         run: python -m pytest -q
 
   web-build:
-    name: Web (Vite build)
+    name: Web (typecheck + Vite build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -49,8 +49,14 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
 
-      - name: Install and build
-        run: npm ci && npm run build
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
         env:
           # Sensible defaults so attendance bundles do not point at localhost in CI artifacts.
           VITE_ATTENDANCE_API_URL: https://api.example.com/api

@@ -1,4 +1,5 @@
 import { ofetch } from 'ofetch'
+import type { FetchOptions } from 'ofetch'
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
 
 const TOKEN_COOKIE = 'staffShiftToken'
@@ -11,7 +12,7 @@ export function useStaffShiftToken() {
   return useCookie<string | null>(TOKEN_COOKIE, { maxAge: 12 * 60 * 60 })
 }
 
-async function staffFetch<T>(path: string, options?: Parameters<typeof ofetch>[1]): Promise<T> {
+async function staffFetch<T>(path: string, options?: FetchOptions<'json'>): Promise<T> {
   const token = useStaffShiftToken().value
 
   return await ofetch<T>(path, {
