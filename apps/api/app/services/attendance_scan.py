@@ -1,6 +1,7 @@
 """Shared QR scan helpers used by both the admin attendance router and the
 staff mobile scanner router."""
 
+import logging
 import uuid
 
 import jwt
@@ -20,6 +21,8 @@ from app.schemas.attendance import (
 )
 from app.services.qr import verify_qr_token
 from app.services.unit import ensure_attendance_eligible
+
+logger = logging.getLogger(__name__)
 
 
 def event_to_out(event: AttendanceEvent) -> AttendanceOut:
@@ -100,7 +103,8 @@ async def resolve_unit_for_scan(
     try:
         payload = verify_qr_token(qr_token)
     except jwt.PyJWTError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid QR: {e}")
+        logger.info("QR token rejected: %s", type(e).__name__)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid QR")
 
     try:
         target_unit_id = uuid.UUID(payload["sub"])

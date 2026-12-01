@@ -30,6 +30,16 @@ def _flex_email(value: object) -> str:
     return normalized.lower()
 
 
+BCRYPT_MAX_BYTES = 72
+
+
+def check_password_bytes(value: str | None) -> str | None:
+    """bcrypt ignores everything after 72 bytes, so reject longer new passwords."""
+    if value is not None and len(value.encode("utf-8")) > BCRYPT_MAX_BYTES:
+        raise ValueError(f"password must be at most {BCRYPT_MAX_BYTES} bytes")
+    return value
+
+
 class UserCreate(BaseModel):
     username: str = Field(min_length=1, max_length=100)
 
@@ -53,6 +63,11 @@ class UserCreate(BaseModel):
     role: Role = Role.admin
     location_ids: list[uuid.UUID] = Field(default_factory=list)
 
+    @field_validator('password')
+    @classmethod
+    def password_fits_bcrypt(cls, v: str) -> str:
+        return check_password_bytes(v)
+
 
 class UserUpdate(BaseModel):
     email: str | None = Field(default=None, min_length=3, max_length=255)
@@ -72,6 +87,11 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     location_ids: list[uuid.UUID] | None = None
 
+    @field_validator('password')
+    @classmethod
+    def password_fits_bcrypt(cls, v: str | None) -> str | None:
+        return check_password_bytes(v)
+
 
 class UserOut(BaseModel):
     id: uuid.UUID
@@ -89,8 +109,8 @@ class UserOut(BaseModel):
 
 
 class UserLogin(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=128)
 
     @field_validator('username', mode='before')
     @classmethod

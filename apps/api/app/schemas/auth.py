@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.user import check_password_bytes
 
 
 class TokenPair(BaseModel):
@@ -12,8 +14,13 @@ class TokenRefresh(BaseModel):
 
 
 class ChangePassword(BaseModel):
-    current_password: str
+    current_password: str = Field(max_length=128)
     new_password: str = Field(min_length=6, max_length=128)
+
+    @field_validator('new_password')
+    @classmethod
+    def password_fits_bcrypt(cls, v: str) -> str:
+        return check_password_bytes(v)
 
 
 class QRPayload(BaseModel):

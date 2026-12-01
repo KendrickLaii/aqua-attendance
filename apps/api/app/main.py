@@ -113,8 +113,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Accept-Language", "X-Request-ID"],
 )
 
 app.include_router(auth.router, prefix="/api")
@@ -157,9 +157,10 @@ async def health(db: AsyncSession = Depends(get_db)) -> dict:
     try:
         await db.execute(text("SELECT 1"))
     except Exception as exc:
+        logger.exception("Health check: database unavailable")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database unavailable: {exc}",
+            detail="Database unavailable",
         ) from exc
     return {"status": "ok", "database": "ok", "version": settings.APP_VERSION}
 

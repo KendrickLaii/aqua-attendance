@@ -94,6 +94,13 @@ async def test_change_own_password(client: AsyncClient):
     )
     assert short.status_code == 422
 
+    too_long = await client.post(
+        "/api/auth/change-password",
+        json={"current_password": "testpass123", "new_password": "密" * 25},
+        headers=headers,
+    )
+    assert too_long.status_code == 422
+
     ok = await client.post(
         "/api/auth/change-password",
         json={"current_password": "testpass123", "new_password": "newpass123"},
