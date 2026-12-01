@@ -165,6 +165,16 @@ const collectibleTotal = computed(
   () => mergeCurrencyTotals(statusTotals.value.draft.amount, statusTotals.value.issued.amount),
 )
 
+const invoiceAmountTotal = computed(
+  () => mergeCurrencyTotals(
+    statusTotals.value.draft.amount,
+    statusTotals.value.issued.amount,
+    statusTotals.value.paid.amount,
+  ),
+)
+
+const isDebitNote = computed(() => brand.value.invoicePrintTemplate === 'debit-note')
+
 const refundTotal = computed(
   () => mergeCurrencyTotals(
     statusTotals.value.draft.amount,
@@ -338,40 +348,77 @@ const statCards = computed(() => isCreditPage.value
         color: 'info',
       },
     ]
-  : [
-      {
-        label: 'To collect',
-        value: formatMoneyByCurrency(collectibleTotal.value),
-        hint: `${statusTotals.value.draft.count} draft · ${statusTotals.value.issued.count} issued`,
-        icon: 'ri-wallet-3-line',
-        color: 'primary',
-      },
-      {
-        label: 'Paid',
-        value: formatMoneyByCurrency(statusTotals.value.paid.amount),
-        hint: parsedYearMonth.value
-          ? `${statusTotals.value.paid.count} paid this month`
-          : `${statusTotals.value.paid.count} paid`,
-        icon: 'ri-checkbox-circle-line',
-        color: 'success',
-      },
-      {
-        label: 'Drafts',
-        value: String(statusTotals.value.draft.count),
-        hint: formatMoneyByCurrency(statusTotals.value.draft.amount),
-        icon: 'ri-draft-line',
-        color: 'warning',
-      },
-      {
-        label: 'Bills',
-        value: String(scopedInvoices.value.length),
-        hint: statusTotals.value.void.count
-          ? `${statusTotals.value.void.count} cancelled — not in to collect`
-          : scopeLabel.value,
-        icon: 'ri-file-list-3-line',
-        color: 'info',
-      },
-    ])
+  : isDebitNote.value
+    ? [
+        {
+          label: 'Bills',
+          value: String(scopedInvoices.value.length),
+          hint: statusTotals.value.void.count
+            ? `${statusTotals.value.void.count} cancelled`
+            : scopeLabel.value,
+          icon: 'ri-file-list-3-line',
+          color: 'info',
+        },
+        {
+          label: 'Invoice amount',
+          value: formatMoneyByCurrency(invoiceAmountTotal.value),
+          hint: statusTotals.value.void.count
+            ? `${statusTotals.value.void.count} cancelled excluded`
+            : scopeLabel.value,
+          icon: 'ri-money-dollar-circle-line',
+          color: 'secondary',
+        },
+        {
+          label: 'Paid',
+          value: formatMoneyByCurrency(statusTotals.value.paid.amount),
+          hint: parsedYearMonth.value
+            ? `${statusTotals.value.paid.count} paid this month`
+            : `${statusTotals.value.paid.count} paid`,
+          icon: 'ri-checkbox-circle-line',
+          color: 'success',
+        },
+        {
+          label: 'To collect',
+          value: formatMoneyByCurrency(collectibleTotal.value),
+          hint: `${statusTotals.value.draft.count} draft · ${statusTotals.value.issued.count} issued`,
+          icon: 'ri-wallet-3-line',
+          color: 'primary',
+        },
+      ]
+    : [
+        {
+          label: 'To collect',
+          value: formatMoneyByCurrency(collectibleTotal.value),
+          hint: `${statusTotals.value.draft.count} draft · ${statusTotals.value.issued.count} issued`,
+          icon: 'ri-wallet-3-line',
+          color: 'primary',
+        },
+        {
+          label: 'Paid',
+          value: formatMoneyByCurrency(statusTotals.value.paid.amount),
+          hint: parsedYearMonth.value
+            ? `${statusTotals.value.paid.count} paid this month`
+            : `${statusTotals.value.paid.count} paid`,
+          icon: 'ri-checkbox-circle-line',
+          color: 'success',
+        },
+        {
+          label: 'Drafts',
+          value: String(statusTotals.value.draft.count),
+          hint: formatMoneyByCurrency(statusTotals.value.draft.amount),
+          icon: 'ri-draft-line',
+          color: 'warning',
+        },
+        {
+          label: 'Bills',
+          value: String(scopedInvoices.value.length),
+          hint: statusTotals.value.void.count
+            ? `${statusTotals.value.void.count} cancelled — not in to collect`
+            : scopeLabel.value,
+          icon: 'ri-file-list-3-line',
+          color: 'info',
+        },
+      ])
 
 async function loadInvoices() {
   loading.value = true
