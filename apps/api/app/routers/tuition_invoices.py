@@ -29,6 +29,7 @@ from app.schemas.tuition_invoice import (
     TuitionInvoiceUpdate,
 )
 from app.services import audit_log as audit_log_svc
+from app.services.generate_lock import acquire_generate_lock
 from app.services.tuition_invoice_generator import generate_monthly_tuition_invoices
 
 router = APIRouter(prefix="/tuition-invoices", tags=["tuition-invoices"])
@@ -171,6 +172,7 @@ async def generate_tuition_invoices(
         if location_ids is not None and not location_ids:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not assigned to this team")
 
+    await acquire_generate_lock(db, "tuition")
     try:
         result = await generate_monthly_tuition_invoices(
             db,

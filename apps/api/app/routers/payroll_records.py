@@ -24,6 +24,7 @@ from app.services.payroll_generator import (
     detect_stale_summary_units,
     generate_monthly_payroll,
 )
+from app.services.generate_lock import acquire_generate_lock
 from app.services.payroll_status import can_transition_payroll_status
 from app.services.team_access import assigned_team_ids, require_team, team_filter
 
@@ -454,6 +455,7 @@ async def generate_payroll_records(
         if not unit_ids:
             return {"created": 0, "updated": 0, "skipped": 0}
 
+    await acquire_generate_lock(db, "payroll")
     stale = await detect_stale_summary_units(
         db, year=year, month=month, unit_type=unit_type, unit_ids=unit_ids
     )
