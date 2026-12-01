@@ -1,10 +1,10 @@
 import uuid
-from datetime import date
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 
+from app.attendance_tz import attendance_today
 from tests.conftest import TestSessionLocal, _insert_test_user
 
 pytestmark = pytest.mark.asyncio
@@ -709,7 +709,7 @@ async def test_grn_confirm_movement_effective_date_filters_and_reports(
     manual = await _move(client, admin_token, item["id"], sample_location["id"], "in", 1)
     assert manual["effective_date"] is None
 
-    today = date.today().isoformat()
+    today = attendance_today().isoformat()
     base = f"/api/inventory/movements?item_id={item['id']}"
     resp = await client.get(base, headers=_h(admin_token))
     grn_rows = [m for m in resp.json() if m["reference"] and m["reference"].startswith("GRN:")]

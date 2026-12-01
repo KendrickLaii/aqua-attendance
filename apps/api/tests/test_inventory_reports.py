@@ -1,17 +1,18 @@
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 
+from app.attendance_tz import attendance_today
 from app.config import settings
 from app.models.notification import Notification
 from tests.conftest import TestSessionLocal, _insert_test_user
 
 pytestmark = pytest.mark.asyncio
 
-TODAY = date.today()
+TODAY = attendance_today()
 
 
 def _h(token: str) -> dict:

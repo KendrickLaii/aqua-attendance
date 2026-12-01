@@ -1,9 +1,10 @@
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import func, select
 
+from app.attendance_tz import attendance_day_bounds
 from app.config import settings
 from app.deps import AdminOnly, DB
 from app.models.inventory import InventoryItem, InventoryMovement, InventoryStock, InventoryWarehouse
@@ -53,11 +54,14 @@ def _to_float(value) -> float:
 
 
 def _dt_range(field, date_from: date | None, date_to: date | None):
+    """Hong Kong calendar bounds, same instants as the movement list."""
     clauses = []
     if date_from is not None:
-        clauses.append(field >= datetime.combine(date_from, time.min, tzinfo=timezone.utc))
+        start, _end = attendance_day_bounds(date_from)
+        clauses.append(field >= start)
     if date_to is not None:
-        clauses.append(field < datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=timezone.utc))
+        _start, end = attendance_day_bounds(date_to)
+        clauses.append(field <= end)
     return clauses
 
 
