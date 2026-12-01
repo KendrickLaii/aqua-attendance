@@ -36,6 +36,7 @@ from app.services.auto_checkout import (
 )
 
 from app.services.overtime import calculate_workday
+from app.services.team_access import team_filter
 
 
 def _as_utc(dt: datetime) -> datetime:
@@ -230,8 +231,12 @@ async def generate_monthly_summaries(
     db: AsyncSession,
     year: int,
     month: int,
+    team_ids: set[uuid.UUID] | None = None,
 ) -> dict:
     """Generate attendance summaries for every unit for the given month.
+
+    ``team_ids`` limits both generation and orphan cleanup to units registered
+    in those teams. None means every team.
 
     Returns:
         dict with counts: {"created": int, "updated": int, "total_days": int,
@@ -244,9 +249,11 @@ async def generate_monthly_summaries(
     start_dt = datetime.combine(first_day, datetime.min.time(), tzinfo=ATTENDANCE_TZ)
     end_dt = datetime.combine(last_day, datetime.max.time(), tzinfo=ATTENDANCE_TZ)
     today = attendance_today()
+    limited = team_filter(Unit.registered_location_id, team_ids)
+    team_units = select(Unit.id).where(limited) if limited is not None else None
 
     # Fetch all non-voided events in range with unit & location
-    result = await db.execute(
+    events_q = (
         select(AttendanceEvent)
         .options(
             selectinload(AttendanceEvent.unit).selectinload(Unit.registered_location),
@@ -257,6 +264,9 @@ async def generate_monthly_summaries(
         .where(AttendanceEvent.voided_at.is_(None))
         .order_by(AttendanceEvent.recorded_at)
     )
+    if team_units is not None:
+        events_q = events_q.where(AttendanceEvent.unit_id.in_(team_units))
+    result = await db.execute(events_q)
     events = result.scalars().all()
 
     # Group by (unit_id, attendance-local date) so HKT day-boundary outs stay on that day
@@ -289,12 +299,13 @@ async def generate_monthly_summaries(
         kept_keys.add((unit_id, event_date))
 
     # Remove event-less month rows, but keep seed demo data (calculation_method=seed)
-    existing_summaries = await db.execute(
-        select(AttendanceSummary).where(
-            AttendanceSummary.summary_date >= first_day,
-            AttendanceSummary.summary_date <= last_day,
-        )
+    existing_q = select(AttendanceSummary).where(
+        AttendanceSummary.summary_date >= first_day,
+        AttendanceSummary.summary_date <= last_day,
     )
+    if team_units is not None:
+        existing_q = existing_q.where(AttendanceSummary.unit_id.in_(team_units))
+    existing_summaries = await db.execute(existing_q)
     orphan_ids = [
         row.id
         for row in existing_summaries.scalars().all()

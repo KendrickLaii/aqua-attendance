@@ -31,6 +31,7 @@ from app.config import settings
 from app.models.attendance import AttendanceEvent, EventSource, EventType
 from app.models.unit import AttendanceStatus, Unit
 from app.services.attendance import recompute_unit_attendance_status
+from app.services.team_access import team_filter
 
 # Re-export for callers / tests that import from this module.
 __all__ = [
@@ -124,6 +125,7 @@ async def auto_checkout_for_date(
     db: AsyncSession,
     target_date: date | None = None,
     unit_ids: list[uuid.UUID] | None = None,
+    team_ids: set[uuid.UUID] | None = None,
 ) -> list[AttendanceEvent]:
     """Create auto-checkout events for units still checked-in at 23:59.
 
@@ -135,6 +137,7 @@ async def auto_checkout_for_date(
             why they never scanned out. When ``None`` all still-checked-in
             units are processed (intended scheduled-job behaviour once
             a cron exists; today only the manual API uses this path).
+        team_ids: only units registered in these teams. None means every team.
 
     Returns:
         list of created auto-checkout events
@@ -155,6 +158,9 @@ async def auto_checkout_for_date(
         if not unit_ids:
             return []
         query = query.where(Unit.id.in_(unit_ids))
+    limited = team_filter(Unit.registered_location_id, team_ids)
+    if limited is not None:
+        query = query.where(limited)
 
     result = await db.execute(query)
     units = list(result.scalars().all())
@@ -195,14 +201,20 @@ async def auto_checkout_for_date(
     return created_events
 
 
-async def get_still_checked_in_count(db: AsyncSession) -> int:
+async def get_still_checked_in_count(
+    db: AsyncSession, team_ids: set[uuid.UUID] | None = None
+) -> int:
     """Return the number of units currently checked in."""
     from sqlalchemy import func
 
-    result = await db.execute(
+    query = (
         select(func.count())
         .select_from(Unit)
         .where(Unit.attendance_status == AttendanceStatus.checked_in.value)
         .where(Unit.is_active.is_(True))
     )
+    limited = team_filter(Unit.registered_location_id, team_ids)
+    if limited is not None:
+        query = query.where(limited)
+    result = await db.execute(query)
     return result.scalar_one()

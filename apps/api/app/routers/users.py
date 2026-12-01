@@ -115,9 +115,26 @@ async def list_users(
     if clauses:
         q = q.where(*clauses)
     q = q.order_by(User.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    result = await db.execute(q)
+    users = list((await db.execute(q)).scalars().all())
     response.headers["X-Total-Count"] = str(total)
-    return [await _to_out(db, user) for user in result.scalars().all()]
+
+    links: dict[uuid.UUID, list[uuid.UUID]] = {user.id: [] for user in users}
+    if links:
+        rows = await db.execute(
+            select(UserLocation.user_id, UserLocation.location_id).where(
+                UserLocation.user_id.in_(links)
+            )
+        )
+        for user_id, location_id in rows.all():
+            links[user_id].append(location_id)
+
+    out = []
+    for user in users:
+        item = UserOut.model_validate(user)
+        item.sees_all_teams = user.role == Role.superadmin.value
+        item.location_ids = links[user.id]
+        out.append(item)
+    return out
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)

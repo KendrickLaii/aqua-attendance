@@ -261,6 +261,95 @@ async def test_other_team_enrollment_and_staff_pay_are_blocked(client: AsyncClie
     assert own_only.json()["created"] == 0
 
 
+async def _manager_with_two_teams(client: AsyncClient, label: str) -> tuple[str, str, str, str]:
+    gm = await _login(client, "superadmin")
+    manager = await _login(client, "admin")
+    mine = (await client.post("/api/locations", json={"name_en": f"{label} Mine"}, headers=_h(gm))).json()["id"]
+    other = (await client.post("/api/locations", json={"name_en": f"{label} Other"}, headers=_h(gm))).json()["id"]
+    manager_id = (await client.get("/api/auth/me", headers=_h(manager))).json()["id"]
+    assert (await client.patch(
+        f"/api/users/{manager_id}",
+        json={"location_ids": [mine]},
+        headers=_h(gm),
+    )).status_code == 200
+    return gm, manager, mine, other
+
+
+async def _unit_in(client: AsyncClient, gm: str, location_id: str, unit_type: str) -> str:
+    created = await client.post(
+        "/api/units",
+        json={
+            "code": f"U-{uuid.uuid4().hex[:6]}",
+            "full_name": "Scoped Unit",
+            "unit_type": unit_type,
+            "registered_location_id": location_id,
+            "scan_location_ids": [location_id],
+        },
+        headers=_h(gm),
+    )
+    assert created.status_code == 201, created.text
+    return created.json()["id"]
+
+
+async def _work_day(client: AsyncClient, gm: str, unit_id: str, location_id: str) -> None:
+    for event_type, hour in (("check_in", 1), ("check_out", 9)):
+        resp = await client.post(
+            "/api/attendance/manual",
+            json={
+                "unit_id": unit_id,
+                "event_type": event_type,
+                "location_id": location_id,
+                "recorded_at": f"2026-03-10T{hour:02d}:00:00+00:00",
+            },
+            headers=_h(gm),
+        )
+        assert resp.status_code == 201, resp.text
+
+
+async def test_other_team_student_profile_is_blocked(client: AsyncClient) -> None:
+    gm, manager, mine, other = await _manager_with_two_teams(client, "Profile")
+    foreign = await _unit_in(client, gm, other, "student")
+    own = await _unit_in(client, gm, mine, "student")
+
+    created = await client.post(f"/api/student-profiles/{foreign}", json={}, headers=_h(gm))
+    assert created.status_code == 201, created.text
+    assert (await client.get(f"/api/student-profiles/{foreign}", headers=_h(manager))).status_code == 403
+    assert (await client.patch(
+        f"/api/student-profiles/{foreign}", json={}, headers=_h(manager)
+    )).status_code == 403
+    assert (await client.delete(f"/api/student-profiles/{foreign}", headers=_h(manager))).status_code == 403
+    assert (await client.post(f"/api/student-profiles/{own}", json={}, headers=_h(manager))).status_code == 201
+
+
+async def test_summaries_stay_inside_own_team(client: AsyncClient) -> None:
+    gm, manager, mine, other = await _manager_with_two_teams(client, "Summary")
+    own = await _unit_in(client, gm, mine, "staff")
+    foreign = await _unit_in(client, gm, other, "staff")
+    await _work_day(client, gm, own, mine)
+    await _work_day(client, gm, foreign, other)
+
+    rows = await client.get(f"/api/attendance-summaries?unit_id={foreign}", headers=_h(gm))
+    assert rows.status_code == 200, rows.text
+    foreign_summary = rows.json()[0]["id"]
+    assert (await client.get(
+        f"/api/attendance-summaries/{foreign_summary}", headers=_h(manager)
+    )).status_code == 403
+
+    generated = await client.post("/api/attendance-summaries/generate?year=2026&month=3", headers=_h(manager))
+    assert generated.status_code == 200, generated.text
+    assert generated.json()["total_days"] == 1
+
+    stats = await client.get(
+        "/api/attendance-summaries/overview/stats?date_from=2026-03-01&date_to=2026-03-31",
+        headers=_h(manager),
+    )
+    assert stats.status_code == 200, stats.text
+    assert stats.json()["people"] == 1
+
+    still_there = await client.get(f"/api/attendance-summaries?unit_id={foreign}", headers=_h(gm))
+    assert [row["id"] for row in still_there.json()] == [foreign_summary]
+
+
 async def test_staff_web_account_cannot_open_payroll(client: AsyncClient) -> None:
     token = await _login(client, "user")
     resp = await client.get("/api/payroll-records", headers=_h(token))

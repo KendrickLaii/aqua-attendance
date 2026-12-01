@@ -6,7 +6,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.deps import DB, OfficeOnly
-from app.services.team_access import assigned_team_ids, team_filter
+from app.services.team_access import assigned_team_ids, require_team, team_filter
 from app.models.attendance_summary import AttendanceSummary
 from app.models.unit import Unit
 from app.schemas.attendance_summary import (
@@ -16,6 +16,7 @@ from app.schemas.attendance_summary import (
     AttendanceSummaryOverviewStatsOut,
 )
 from app.services import audit_log as audit_log_svc
+from app.services.generate_lock import acquire_generate_lock
 from app.services.summary_generator import generate_monthly_summaries
 from app.utils.search import ilike_contains
 
@@ -196,6 +197,9 @@ async def attendance_summary_overview_stats(
         AttendanceSummary.summary_date >= date_from,
         AttendanceSummary.summary_date <= date_to,
     ]
+    limited = team_filter(Unit.registered_location_id, await assigned_team_ids(db, _admin))
+    if limited is not None:
+        clauses.append(limited)
     if unit_type:
         clauses.append(Unit.unit_type == unit_type)
     if search:
@@ -271,6 +275,7 @@ async def get_attendance_summary(
     summary = result.scalar_one_or_none()
     if not summary:
         raise HTTPException(status_code=404, detail="Attendance summary not found")
+    await require_team(db, _admin, summary.unit.registered_location_id if summary.unit else None)
     return _summary_to_out(summary)
 
 
@@ -289,7 +294,9 @@ async def generate_summaries(
     if not (1 <= month <= 12):
         raise HTTPException(status_code=422, detail="month must be 1-12")
 
-    result = await generate_monthly_summaries(db, year=year, month=month)
+    team_ids = await assigned_team_ids(db, admin)
+    await acquire_generate_lock(db, "summaries")
+    result = await generate_monthly_summaries(db, year=year, month=month, team_ids=team_ids)
 
     await audit_log_svc.log_audit(
         db,

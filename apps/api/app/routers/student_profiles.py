@@ -9,6 +9,7 @@ from app.models.unit import Unit
 from app.models.student_profile import StudentProfile
 from app.schemas.student_profile import StudentProfileCreate, StudentProfileOut, StudentProfileUpdate
 from app.services import audit_log as audit_log_svc
+from app.services.team_access import require_team
 
 router = APIRouter(prefix="/student-profiles", tags=["student-profiles"])
 
@@ -23,6 +24,7 @@ async def get_student_profile(unit_id: uuid.UUID, _admin: AdminOnly, db: DB) -> 
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found")
+    await require_team(db, _admin, profile.unit.registered_location_id if profile.unit else None)
     return StudentProfileOut.model_validate(profile)
 
 
@@ -39,6 +41,7 @@ async def create_student_profile(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Unit must be of type 'student'",
         )
+    await require_team(db, _admin, unit.registered_location_id)
 
     existing = await db.execute(select(StudentProfile).where(StudentProfile.id == unit_id))
     if existing.scalar_one_or_none():
@@ -68,6 +71,8 @@ async def update_student_profile(
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found")
+    unit = await db.get(Unit, unit_id)
+    await require_team(db, _admin, unit.registered_location_id if unit else None)
 
     update_data = body.model_dump(exclude_unset=True)
     old_values = {field: getattr(profile, field) for field in update_data}
@@ -94,6 +99,8 @@ async def delete_student_profile(unit_id: uuid.UUID, _admin: AdminOnly, db: DB) 
     profile = result.scalar_one_or_none()
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found")
+    unit = await db.get(Unit, unit_id)
+    await require_team(db, _admin, unit.registered_location_id if unit else None)
     await db.delete(profile)
     await db.commit()
     await audit_log_svc.log_audit(

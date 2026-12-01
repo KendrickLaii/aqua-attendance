@@ -11,6 +11,7 @@ from app.services.auto_checkout import (
     get_still_checked_in_count,
     is_auto_checkout_enabled,
 )
+from app.services.team_access import assigned_team_ids
 
 router = APIRouter(prefix="/auto-checkout", tags=["auto-checkout"])
 
@@ -56,10 +57,13 @@ async def trigger_auto_checkout(
             ),
         }
 
+    teams = await assigned_team_ids(db, admin)
     events = await auto_checkout_for_date(
-        db, target_date=payload.target_date, unit_ids=payload.unit_ids
+        db, target_date=payload.target_date, unit_ids=payload.unit_ids, team_ids=teams
     )
-    summaries = await generate_monthly_summaries(db, year=target.year, month=target.month)
+    summaries = await generate_monthly_summaries(
+        db, year=target.year, month=target.month, team_ids=teams
+    )
     return {
         "target_date": str(target),
         "created_events": len(events),
@@ -76,7 +80,7 @@ async def trigger_auto_checkout(
 @router.get("/status")
 async def auto_checkout_status(_admin: AdminOnly, db: DB) -> dict:
     """Return the number of units still checked in (pending auto-checkout)."""
-    count = await get_still_checked_in_count(db)
+    count = await get_still_checked_in_count(db, team_ids=await assigned_team_ids(db, _admin))
     return {
         "still_checked_in_count": count,
         "enabled": is_auto_checkout_enabled(),
