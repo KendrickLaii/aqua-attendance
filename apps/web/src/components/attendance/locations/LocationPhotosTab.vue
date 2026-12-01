@@ -13,24 +13,29 @@ const mainPreviewError = defineModel<boolean>('mainPreviewError', { required: tr
 
 <template>
   <VRow class="mt-1">
-    <VCol cols="12">
+    <VCol
+      cols="12"
+      md="5"
+    >
       <LocationPhotoSlot
         v-model:url="iconUrl"
         v-model:preview-error="iconPreviewError"
         title="Icon"
         hint="small image for lists"
-        :preview-max-height="100"
+        :preview-max-height="160"
       />
     </VCol>
 
-    <VCol cols="12">
-      <VDivider class="mb-3" />
+    <VCol
+      cols="12"
+      md="7"
+    >
       <LocationPhotoSlot
         v-model:url="mainPhotoUrl"
         v-model:preview-error="mainPreviewError"
         title="Main photo"
         hint="cover / hero image"
-        :preview-max-height="200"
+        :preview-max-height="160"
       />
     </VCol>
 
@@ -57,7 +62,7 @@ const mainPreviewError = defineModel<boolean>('mainPreviewError', { required: tr
             v-model:url="row.url"
             v-model:preview-error="row.previewError"
             :title="`Photo ${index + 1}`"
-            :preview-max-height="120"
+            :preview-max-height="220"
           />
           <VTextField
             v-model="row.caption"

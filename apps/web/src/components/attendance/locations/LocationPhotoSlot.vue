@@ -4,9 +4,6 @@ import { useToast } from '@/composables/useToast'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { useAuthenticatedMediaSrc } from '@/composables/useAuthenticatedMediaSrc'
 
-const url = defineModel<string>('url', { required: true })
-const previewError = defineModel<boolean>('previewError', { required: true })
-
 const props = withDefaults(defineProps<{
   title: string
   hint?: string
@@ -16,25 +13,35 @@ const props = withDefaults(defineProps<{
   previewMaxHeight: 160,
 })
 
+const url = defineModel<string>('url', { required: true })
+const previewError = defineModel<boolean>('previewError', { required: true })
+
 const { show: showToast } = useToast()
 const uploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const showUrlField = ref(false)
+const previewOpen = ref(false)
+const dragOver = ref(false)
 
 const previewSrc = useAuthenticatedMediaSrc(url)
+
+const canPreview = computed(() => Boolean(url.value.trim()) && !previewError.value && Boolean(previewSrc.value))
+
+watch(url, value => {
+  if (!value.trim())
+    previewOpen.value = false
+})
 
 function openPicker() {
   fileInput.value?.click()
 }
 
-async function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+function openPreview() {
+  if (canPreview.value)
+    previewOpen.value = true
+}
 
-  input.value = ''
-  if (!file)
-    return
-
+async function uploadFile(file: File) {
   if (!file.type.startsWith('image/')) {
     showToast('Please choose a JPEG, PNG, WebP, or GIF image', 'error')
 
@@ -56,9 +63,43 @@ async function onFileChange(event: Event) {
   }
 }
 
+async function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+
+  input.value = ''
+  if (!file)
+    return
+
+  await uploadFile(file)
+}
+
+function onDragOver(event: DragEvent) {
+  if (uploading.value)
+    return
+  event.preventDefault()
+  dragOver.value = true
+}
+
+function onDragLeave() {
+  dragOver.value = false
+}
+
+async function onDrop(event: DragEvent) {
+  event.preventDefault()
+  dragOver.value = false
+  if (uploading.value)
+    return
+  const file = event.dataTransfer?.files?.[0]
+
+  if (file)
+    await uploadFile(file)
+}
+
 function clearPhoto() {
   url.value = ''
   previewError.value = false
+  previewOpen.value = false
 }
 </script>
 
@@ -68,7 +109,7 @@ function clearPhoto() {
       {{ props.title }}
       <span
         v-if="props.hint"
-        class="text-caption text-medium-emphasis ml-1"
+        class="text-caption text-medium-emphasis ms-1"
       >— {{ props.hint }}</span>
     </div>
 
@@ -77,22 +118,52 @@ function clearPhoto() {
       type="file"
       accept="image/jpeg,image/png,image/webp,image/gif"
       class="d-none"
+      :aria-label="`Upload ${props.title}`"
       @change="onFileChange"
     >
 
     <div
       class="photo-slot rounded-lg border"
-      :class="{ 'photo-slot--empty': !url.trim() }"
+      :class="{
+        'photo-slot--empty': !url.trim(),
+        'photo-slot--drag': dragOver,
+      }"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="onDrop"
     >
-      <div
-        v-if="url.trim() && !previewError"
+      <button
+        v-if="canPreview"
+        type="button"
         class="photo-slot__preview"
+        :style="{ minHeight: `${props.previewMaxHeight}px` }"
+        :aria-label="`Preview ${props.title}`"
+        @click="openPreview"
       >
-        <VImg
+        <img
           :src="previewSrc"
-          :max-height="props.previewMaxHeight"
+          :alt="props.title"
           class="photo-slot__img"
+          :style="{ maxHeight: `${props.previewMaxHeight - 16}px` }"
           @error="previewError = true"
+        >
+        <span class="photo-slot__zoom">
+          <VIcon
+            icon="ri-zoom-in-line"
+            size="16"
+          />
+          Preview
+        </span>
+      </button>
+      <div
+        v-else-if="url.trim() && !previewError && !previewSrc"
+        class="photo-slot__drop"
+        :style="{ minHeight: `${props.previewMaxHeight}px` }"
+      >
+        <VProgressCircular
+          indeterminate
+          size="28"
+          width="3"
         />
       </div>
       <div
@@ -109,6 +180,7 @@ function clearPhoto() {
         v-else
         type="button"
         class="photo-slot__drop"
+        :style="{ minHeight: `${props.previewMaxHeight}px` }"
         :disabled="uploading"
         @click="openPicker"
       >
@@ -118,7 +190,7 @@ function clearPhoto() {
           class="mb-1"
         />
         <span class="text-body-2">Click to upload</span>
-        <span class="text-caption text-medium-emphasis">JPEG, PNG, WebP, GIF</span>
+        <span class="text-caption text-medium-emphasis">or drop an image · JPEG, PNG, WebP, GIF</span>
       </button>
 
       <div
@@ -142,6 +214,15 @@ function clearPhoto() {
         @click="openPicker"
       >
         {{ url.trim() ? 'Replace' : 'Upload' }}
+      </VBtn>
+      <VBtn
+        v-if="canPreview"
+        size="small"
+        variant="text"
+        prepend-icon="ri-zoom-in-line"
+        @click="openPreview"
+      >
+        Preview
       </VBtn>
       <VBtn
         v-if="url.trim()"
@@ -173,6 +254,32 @@ function clearPhoto() {
       hide-details
       @update:model-value="previewError = false"
     />
+
+    <VDialog
+      v-model="previewOpen"
+      max-width="920"
+    >
+      <VCard>
+        <VCardTitle class="d-flex align-center py-3">
+          <span class="text-truncate">{{ props.title }}</span>
+          <VSpacer />
+          <VBtn
+            icon="ri-close-line"
+            variant="text"
+            aria-label="Close preview"
+            @click="previewOpen = false"
+          />
+        </VCardTitle>
+        <VDivider />
+        <VCardText class="preview-dialog__body">
+          <img
+            :src="previewSrc"
+            :alt="props.title"
+            class="preview-dialog__img"
+          >
+        </VCardText>
+      </VCard>
+    </VDialog>
   </div>
 </template>
 
@@ -180,22 +287,50 @@ function clearPhoto() {
 .photo-slot {
   position: relative;
   overflow: hidden;
-  min-height: 88px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
 }
 
 .photo-slot--empty {
   border-style: dashed;
 }
 
+.photo-slot--drag {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}
+
 .photo-slot__preview {
   display: flex;
-  justify-content: flex-start;
-  background: rgba(var(--v-theme-on-surface), 0.04);
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  position: relative;
 }
 
 .photo-slot__img {
+  display: block;
   width: auto;
   max-width: 100%;
+  object-fit: contain;
+}
+
+.photo-slot__zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-surface), 0.92);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 12px;
+  line-height: 20px;
 }
 
 .photo-slot__drop {
@@ -205,7 +340,6 @@ function clearPhoto() {
   justify-content: center;
   gap: 2px;
   width: 100%;
-  min-height: 96px;
   padding: 16px;
   border: 0;
   background: transparent;
@@ -225,5 +359,19 @@ function clearPhoto() {
   align-items: center;
   justify-content: center;
   background: rgba(var(--v-theme-surface), 0.72);
+}
+
+.preview-dialog__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.preview-dialog__img {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
 }
 </style>

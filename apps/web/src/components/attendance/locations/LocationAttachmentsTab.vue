@@ -31,6 +31,7 @@ const captions = reactive<Record<number, string>>({})
 const fileInput = ref<HTMLInputElement | null>(null)
 const deleteTarget = ref<LocationAttachment | null>(null)
 const deleting = ref(false)
+const previewTarget = ref<LocationAttachment | null>(null)
 const thumbs = reactive<Record<string, string>>({})
 
 const perMonth = computed(() => data.value?.per_month ?? 2)
@@ -142,12 +143,31 @@ function pickFile(slotIndex: number) {
   fileInput.value?.click()
 }
 
-async function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+function openPreview(item: LocationAttachment) {
+  if (thumbs[item.id])
+    previewTarget.value = item
+}
 
-  input.value = ''
-  if (!file || !props.locationId)
+function onEmptyDragOver(event: DragEvent) {
+  if (uploading.value)
+    return
+  event.preventDefault()
+}
+
+async function onEmptyDrop(event: DragEvent, slotIndex: number) {
+  event.preventDefault()
+
+  const file = event.dataTransfer?.files?.[0]
+
+  if (!file || uploading.value || !props.locationId)
+    return
+
+  uploadingSlot.value = slotIndex
+  await storeFile(file)
+}
+
+async function storeFile(file: File) {
+  if (!props.locationId)
     return
   if (!file.type.startsWith('image/')) {
     showToast('Please choose a JPEG, PNG, WebP, or GIF image', 'error')
@@ -170,6 +190,16 @@ async function onFileChange(event: Event) {
   }
 }
 
+async function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+
+  input.value = ''
+  if (!file || !props.locationId)
+    return
+  await storeFile(file)
+}
+
 async function onDownload(item: LocationAttachment) {
   if (!props.locationId)
     return
@@ -187,6 +217,8 @@ async function confirmDelete() {
   deleting.value = true
   try {
     await deleteLocationAttachment(props.locationId, deleteTarget.value.id)
+    if (previewTarget.value?.id === deleteTarget.value.id)
+      previewTarget.value = null
     dropThumb(deleteTarget.value.id)
     deleteTarget.value = null
     showToast('Attachment deleted')
@@ -274,18 +306,36 @@ async function confirmDelete() {
             class="attachment-slot"
           >
             <template v-if="item">
-              <VImg
-                :src="thumbs[item.id]"
-                height="140"
-                cover
-                class="bg-grey-lighten-4"
+              <button
+                type="button"
+                class="attachment-slot__frame"
+                :disabled="!thumbs[item.id]"
+                :aria-label="`Preview ${item.original_name}`"
+                @click="openPreview(item)"
               >
-                <template #placeholder>
-                  <div class="d-flex align-center justify-center fill-height">
-                    <VIcon icon="ri-image-line" />
-                  </div>
-                </template>
-              </VImg>
+                <img
+                  v-if="thumbs[item.id]"
+                  :src="thumbs[item.id]"
+                  :alt="item.original_name"
+                  class="attachment-slot__img"
+                >
+                <VProgressCircular
+                  v-else
+                  indeterminate
+                  size="28"
+                  width="3"
+                />
+                <span
+                  v-if="thumbs[item.id]"
+                  class="attachment-slot__zoom"
+                >
+                  <VIcon
+                    icon="ri-zoom-in-line"
+                    size="16"
+                  />
+                  Preview
+                </span>
+              </button>
               <div class="pa-3">
                 <div class="text-body-2 text-truncate">
                   {{ item.original_name }}
@@ -293,10 +343,19 @@ async function confirmDelete() {
                 <div class="text-caption text-medium-emphasis text-truncate">
                   {{ formatSize(item.size) }}{{ item.caption ? ` · ${item.caption}` : '' }}
                 </div>
-                <div class="d-flex mt-2 gap-1">
+                <div class="d-flex flex-wrap mt-2 gap-1">
                   <VBtn
                     size="small"
                     variant="tonal"
+                    prepend-icon="ri-zoom-in-line"
+                    :disabled="!thumbs[item.id]"
+                    @click="openPreview(item)"
+                  >
+                    Preview
+                  </VBtn>
+                  <VBtn
+                    size="small"
+                    variant="text"
                     prepend-icon="ri-download-2-line"
                     @click="onDownload(item)"
                   >
@@ -318,6 +377,8 @@ async function confirmDelete() {
             <div
               v-else
               class="attachment-slot__empty"
+              @dragover="onEmptyDragOver"
+              @drop="onEmptyDrop($event, index)"
             >
               <VTextField
                 v-model="captions[index]"
@@ -340,6 +401,7 @@ async function confirmDelete() {
               </VBtn>
               <div class="text-caption text-medium-emphasis text-center mt-2">
                 Slot {{ index + 1 }} of {{ perMonth }} · {{ month }}
+                <div>or drop an image here</div>
               </div>
             </div>
           </VCard>
@@ -371,6 +433,54 @@ async function confirmDelete() {
         Visible to superadmin only. Files older than {{ RETENTION_MONTHS }} months are removed automatically.
       </div>
     </template>
+
+    <VDialog
+      :model-value="!!previewTarget"
+      max-width="920"
+      @update:model-value="previewTarget = null"
+    >
+      <VCard v-if="previewTarget">
+        <VCardTitle class="d-flex align-center py-3">
+          <span class="text-truncate">{{ previewTarget.original_name }}</span>
+          <VSpacer />
+          <VBtn
+            icon="ri-close-line"
+            variant="text"
+            aria-label="Close preview"
+            @click="previewTarget = null"
+          />
+        </VCardTitle>
+        <VDivider />
+        <VCardText class="attachment-preview__body">
+          <img
+            v-if="thumbs[previewTarget.id]"
+            :src="thumbs[previewTarget.id]"
+            :alt="previewTarget.original_name"
+            class="attachment-preview__img"
+          >
+          <div class="text-caption text-medium-emphasis mt-3">
+            {{ formatSize(previewTarget.size) }}<span v-if="previewTarget.caption"> · {{ previewTarget.caption }}</span>
+          </div>
+        </VCardText>
+        <VDivider />
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            prepend-icon="ri-download-2-line"
+            @click="onDownload(previewTarget)"
+          >
+            Download
+          </VBtn>
+          <VBtn
+            variant="text"
+            @click="previewTarget = null"
+          >
+            Close
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
 
     <VDialog
       :model-value="!!deleteTarget"
@@ -407,7 +517,62 @@ async function confirmDelete() {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 200px;
+  min-height: 220px;
+  margin: 12px;
   padding: 16px;
+  border: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+}
+
+.attachment-slot__frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 200px;
+  padding: 8px;
+  border: 0;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  cursor: zoom-in;
+}
+
+.attachment-slot__frame:disabled {
+  cursor: wait;
+}
+
+.attachment-slot__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.attachment-slot__zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-surface), 0.92);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.attachment-preview__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.attachment-preview__img {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
 }
 </style>

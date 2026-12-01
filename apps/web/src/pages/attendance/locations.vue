@@ -530,7 +530,7 @@ function displayName(l: LocationItem) {
 
     <AttendanceFormDialog
       v-model="dialogOpen"
-      :max-width="760"
+      :max-width="880"
       :title="editing ? `Edit — ${editing.name_en || editing.name_zh}` : t('Create Location')"
       :icon="editing ? 'ri-edit-line' : 'ri-map-pin-add-line'"
       :saving="saving"
