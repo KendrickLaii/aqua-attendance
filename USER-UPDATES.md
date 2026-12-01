@@ -27,6 +27,24 @@
 - Invoice amount 是這個月未取消的發票合計。取消的單不計入
 - 補習社仍然是 To collect、Paid、Drafts、Bills
 
+### 出勤彙總
+
+**CPA** <http://35.73.36.116/attendance/summaries>
+
+**補習社** <http://57.180.114.85/attendance/summaries>
+
+- 店長按 Generate 只會重算自己 Team 的人，不會再改到其他 Team
+- 上面的合計只計自己 Team。superadmin 照舊看全部
+- 兩個人同時按 Generate，後按的會見到「Another Generate is already running」，等一陣再按。薪資同發票的 Generate 都係咁
+
+### 改登入密碼
+
+**CPA** <http://35.73.36.116/attendance/users>
+
+**補習社** <http://57.180.114.85/attendance/users>
+
+- 新密碼太長（大約超過 72 個英文字，或 24 個中文字）會叫你改短啲
+
 ---
 
 ## 29/11/2026

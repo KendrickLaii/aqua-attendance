@@ -112,7 +112,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `POST /api/auth/register` | 無（一律 **403** — 使用 User Management） |
 | `POST /api/auth/login`, `/refresh` | 無。HttpOnly `attendance_refresh` 只在真正的 HTTPS（或 `X-Forwarded-Proto: https`）先加 Secure。HTTP 正式機不會因為 30 分鐘 access token 過期而登出 |
 | `GET /api/auth/me` | Bearer |
-| `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。現在密碼不對回 400，畫面留在改密碼視窗，不會登出。任何登入角色都可以，不能改別人 |
+| `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。現在密碼不對回 400，畫面留在改密碼視窗，不會登出。任何登入角色都可以，不能改別人。新密碼 6–128 字、UTF-8 最多 72 bytes（bcrypt 上限），超過回 422；建立／修改帳號密碼同一規則 |
 | `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留）；`superadmin` 管理全部帳號 |
 | `DELETE /api/users/:id` | **Superadmin** |
 | `GET/POST/PATCH/DELETE /api/units` | Admin |
@@ -125,27 +125,27 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `POST /api/attendance/{id}/void` | Admin |
 | `GET /api/attendance/export/csv` | Admin |
 | `GET /api/attendance/stats` | Admin |
-| `GET /api/attendance-summaries` | Admin |
-| `GET /api/attendance-summaries/overview` | Admin |
-| `POST /api/attendance-summaries/generate` | Admin |
+| `GET /api/attendance-summaries`、`/{id}` | 辦公室帳號；只限自己 Team（其他 Team 的單筆回 403） |
+| `GET /api/attendance-summaries/overview`、`/overview/stats` | 辦公室帳號；只計自己 Team |
+| `POST /api/attendance-summaries/generate` | 辦公室帳號；只重算和清理自己 Team 的 unit。同時有另一個 Generate 在跑回 **409** |
 | `GET/POST/PATCH /api/payroll-records` | Admin |
 | `DELETE /api/payroll-records/:id` | `admin` 只可刪自己 Team 的紀錄；`superadmin` 可刪任何 Team |
-| `POST /api/payroll-records/generate` | Admin |
+| `POST /api/payroll-records/generate` | Admin；同時有另一個 Generate 在跑回 **409** |
 | `GET/PATCH /api/notifications` | Admin |
 | `GET /api/audit-logs` | Superadmin |
-| `POST /api/auto-checkout/run` | Admin（**手動** Day-end；尚無 23:59 cron） |
-| `GET /api/auto-checkout/status` | Admin |
+| `POST /api/auto-checkout/run` | Admin（**手動** Day-end，不加 23:59 cron）；只簽退自己 Team 的 unit |
+| `GET /api/auto-checkout/status` | Admin；只計自己 Team |
 | `GET/POST/PATCH /api/staff-profiles` | Admin；只限自己 Team（含用員工編號直接讀寫薪資） |
 | `POST /api/staff-shifts/attendance/scan` | Staff PIN + `can_take_attendance` |
 | `POST /api/staff-shifts/attendance/scan/preview` | Staff PIN + `can_take_attendance` |
 | `GET /api/staff-shifts/attendance` | Staff PIN + `can_take_attendance` |
-| `GET/POST/PATCH /api/student-profiles` | Admin |
+| `GET/POST/PATCH/DELETE /api/student-profiles` | Admin；只限自己 Team（用學生 unit 的登記 Team 檢查，其他 Team 回 403） |
 | `GET/POST/PATCH/DELETE /api/course-spus` | Admin |
 | `GET/POST/PATCH/DELETE /api/course-skus` | Admin |
 | `GET/POST/PATCH/DELETE /api/course-enrollments` | 辦公室帳號；只限自己 Team（含用報名編號直接讀寫） |
 | `GET/POST /api/course-enrollments/{id}/purchases` | 辦公室帳號、自己 Team（堂費 top-up） |
 | `GET/PATCH /api/tuition-invoices` | Admin |
-| `POST /api/tuition-invoices/generate` | Admin |
+| `POST /api/tuition-invoices/generate` | Admin；同時有另一個 Generate 在跑回 **409** |
 | `POST /api/tuition-invoices/manual` | Admin（手動發票，建立即 issued） |
 | `GET /api/tuition-invoices/next-no?location_id=` | Admin（預覽下一編號） |
 | `POST /api/tuition-invoices/allocate-no` | Admin（實際取號） |
@@ -155,7 +155,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `DELETE /api/tuition-receipts/{id}` | Admin（只准 voided） |
 | `POST /api/uploads` | Admin |
 | `GET /api/uploads/{key}` | 無（UUID 路徑；上傳仍要 admin） |
-| `GET /api/health` | 無 |
+| `GET /api/health` | 無。DB 連不上回 503 `Database unavailable`（細節只寫 log） |
 | `GET /api/features` | 無（feature flags；`{"inventory": bool}`） |
 | `GET /api/branding` | 無（per-server 品牌；`{"brand": "aqua"}`，見 §1.15） |
 | `GET/POST /api/invoice-jobs`、`DELETE /api/invoice-jobs/{id}` | Admin。CPA 發票行 JOB 下拉。同名（不分大小寫）POST 回已有列；刪除只移走選項，已印發票的字保留 |
@@ -989,28 +989,30 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 建議下一件產品工作：**#M24 發送**。
 
-### 🔴 High
+### ⏸ 暫緩（用戶決定暫不做）
 
 #### #H6 午休（break）未從工時扣除
 
 - **位置**：`apps/api/app/services/overtime.py:calculate_workday`、`apps/api/app/services/summary_generator.py`
-- **問題**：`calculate_workday` 只計算 `first_check_in → last_check_out` 總時長，**未扣除午休**；`summary_generator` 雖有 `lunch_minutes` 參數但**從未使用**，`total_break_minutes` 永遠寫入 `0`。
-- **影響**：9:00–18:00 出勤會被算成 9 小時 regular（含午休），staff 薪資會**多算**。
-- **建議**：在 `calculate_workday` 加入 break 扣除邏輯（例如超過 X 小時自動扣 60 分鐘，或依 `location` 設定），並寫入 `total_break_minutes`。上線前必修。
+- **問題**：`calculate_workday` 只計算 `first_check_in → last_check_out` 總時長，**未扣除午休**。`total_break_minutes` 欄位已在 migration 029 移除。
+- **影響**：9:00–18:00 出勤會被算成 9 小時 regular（含午休），有時薪的 staff 薪資會**多算**。
+- **現況**：2026-12-01 用戶決定暫時不做。要做時先定規則（全公司固定扣、超過幾小時才扣、每個 Team 各自設定，或跟更表），每個 Team 設定要新 migration。
 
 ### 🟡 Medium — 部署與維運
 
-#### #M1 Compose 無 API/Web healthcheck
+#### #M1 Caddy 未等 api/web healthy 先啟動
 
 - **位置**：`deploy/docker-compose.prod.yml`
-- **問題**：僅 `db` 有 healthcheck；`/api/health` 已存在但未使用。
-- **建議**：為 api/web 加 healthcheck，Caddy `depends_on` 改 `condition: service_healthy`。
+- **現況**：API image（`apps/api/Dockerfile`）和 Web image（`apps/web/prod.Dockerfile`）已有 `HEALTHCHECK`，`docker ps` 看得到 healthy／unhealthy。正式機 compose 是手動複製的，所以 healthcheck 放 image 入面，不用改 compose。
+- **問題**：Caddy `depends_on` 仍然只等容器啟動，未用 `condition: service_healthy`。
+- **建議**：如果要改，要知道 API 不 healthy 時 `docker compose up` 會連 Caddy 都不啟動，Web 也打不開。
 
-#### #M2 API Dockerfile 以 root 執行、無 HEALTHCHECK
+#### #M2 API 容器以 root 執行
 
 - **位置**：`apps/api/Dockerfile`
-- **問題**：無 `USER`、無 `HEALTHCHECK`。
-- **建議**：加非 root user 與 `HEALTHCHECK` curl `/api/health`。
+- **問題**：無 `USER`。
+- **注意**：兩台機現有 `uploads` volume 內的檔案都是 root 擁有。直接加 `USER` 會令上傳失敗。
+- **建議**：加非 root user 時，部署前先在每台機跑一次 `docker compose -f docker-compose.prod.yml exec api chown -R <uid>:<gid> /data/uploads`，再拉新 image。
 
 #### #M3 無日誌 / 監控 / 追蹤
 
@@ -1024,11 +1026,11 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **現況**：已改善（分頁讀取 + 上限 `CSV_EXPORT_MAX_ROWS`），但 `StringIO` 仍會佔用與資料量成正比的記憶體。
 - **建議**：改為逐頁 yield 寫入 generator，真正串流。
 
-#### #M25 上傳圖片未納入備份
+#### #M27 換圖／Remove 唔會刪舊上傳檔
 
-- **位置**：`deploy/backup.sh`、Docker volume `uploads`（container `/data/uploads`）
-- **問題**：`backup.sh` 只做 `pg_dump`。Location 照片、商品主圖／副圖等上傳檔案只存喺 `uploads` volume，**唔喺備份入面**。伺服器重建或 volume 被刪（例如 `down -v`）之後，DB 還原返嚟網址仲喺，但圖片會全部唔見。另外換圖／Remove 唔會刪舊檔，硬碟會慢慢累積。
-- **建議**：`backup.sh` 同時打包 `uploads` volume（例如 `docker run --rm -v <project>_uploads:/data -v "$PWD/backups":/out alpine tar czf /out/uploads_<timestamp>.tar.gz -C /data .`），沿用 14 份輪替；`restore.sh` 加對應還原步驟。（2026-10-27 記錄，待做）
+- **位置**：`apps/api/app/routers/uploads.py`、Docker volume `uploads`
+- **問題**：換 Location 照片或商品圖、或者按 Remove，舊檔仍然留喺 `uploads` volume，硬碟同備份（`uploads_*.tar.gz`）會慢慢變大。
+- **建議**：定期掃描 DB 未引用嘅 key 再刪；或者換圖時刪舊檔。
 
 #### #M26 Inventory 已搬去 `aqua-erp-suite`，本 repo 待移除
 
@@ -1045,21 +1047,9 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **問題**：Web 用 `useCookie('refreshToken')`（JS 可讀），大型模板依賴樹增加 XSS 面。Mobile 用 SecureStore 已 OK。
 - **建議**：HttpOnly cookie 已有。Secure 跟這次請求是不是 HTTPS，不要因為 `ENV=production` 就加。JS 可讀的 `refreshToken` 仍然留住。
 
-#### #M7 CORS 設定過寬
-
-- **位置**：`apps/api/app/main.py`
-- **問題**：`allow_methods=["*"], allow_headers=["*"]`。
-- **建議**：生產環境收斂為白名單。
-
-#### #M8 bcrypt 72-byte 截斷
-
-- **位置**：`apps/api/app/services/auth.py`
-- **問題**：passlib bcrypt 對 >72 bytes 靜默截斷。
-- **建議**：在 schema 加密碼長度上限驗證。
-
 #### #M9 測試覆蓋缺口
 
-- **問題**：RBAC 僅部分覆蓋；無 refresh 競態測試；Web/Mobile 零測試（僅 typecheck）。
+- **問題**：RBAC 僅部分覆蓋（`tests/test_team_scope.py` 已有跨 Team 403 案例：報名、員工薪資、學生 profile、出勤彙總、發票 Generate、薪資刪除）；無 refresh 競態測試；Generate advisory lock 只在 PostgreSQL 生效，SQLite 測試測不到；Web 只有 `src/utils/*.test.ts`（`node:test`，未接 CI），Mobile 只有 3 個 utils 測試。
 - **建議**：補完整 RBAC 矩陣 + 並發 refresh 測試；Web 加 Vitest 關鍵路徑。
 
 ### 🟡 Medium — Summaries / Payroll
@@ -1099,7 +1089,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **位置**：`apps/api/app/services/auto_checkout.py`、`routers/auto_checkout.py`、Dashboard Day-end、`summary_generator.py`
 - **設計意圖**：日界 23:59 兜底，非關門時間；避免忘記簽退造成 OT 虛高（見 §10.1）。
 - **現況**：邏輯與手動／Generate 路徑已對齊，但**不會自己跑**。Router 註解裡「Normally run by a scheduled job」是目標態，不是現況。
-- **建議**：部署後加排程（例如每天 23:59 呼叫 `POST /api/auto-checkout/run`，或獨立 worker）；可選再補 00:00 status 重置 job。文件與 UI 文案應持續標明「手動／回填」，避免當成完整自動。
+- **決定（2026-12-01）**：用戶決定**不加排程**，維持 Dashboard 手動 Day-end 同 Generate 回填。文件與 UI 文案繼續標明「手動／回填」。
 
 #### #M15 Payroll 必須先手動 Generate summaries（過期警告 ✅ 已實作）
 
@@ -1107,24 +1097,6 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **問題**：Payroll generate 只讀 `attendance_summaries`。如果 admin 忘記先 Generate summaries，Payroll 會用**過期彙總**算薪水。
 - **現況（過期警告已補，2026-07-22）**：`detect_stale_summary_units()` 會比對每個 unit 該月 events 的最後異動時間（`created_at` / `voided_at`）vs summaries `updated_at`，`POST /payroll-records/generate` 回傳 `stale_summaries`（reason=`outdated` 或 `no_summary`），前端顯示黃色警告提示先重新 Generate summaries。
 - **待辦（可選）**：Payroll generate 前**自動**觸發 summary generate（同交易），免去手動兩步驟。
-
-#### #M16 Void 事件後 summary 不會自動重算
-
-- **位置**：`apps/api/app/routers/attendance.py`（`POST /api/attendance/{event_id}/void`）
-- **問題**：作廢 event 只寫 audit log 與 `voided_at`；該 unit 該日的 `attendance_summaries` 要等到下次手動 Generate 才更新。期間 UI 顯示舊數字。
-- **建議**：void endpoint 順便重算該 unit 該日的 summary（單日重算很便宜）。
-
-#### #M17 Generate 端點無互斥鎖
-
-- **位置**：`apps/api/app/routers/attendance_summaries.py`、`routers/payroll_records.py`、`routers/tuition_invoices.py`
-- **問題**：Summaries / Payroll / 學費發票 generate 都是「select 再 upsert」；兩個 admin 同時按會競態。學費發票撞唯一約束時現回 **409**（不再是未處理 500）；Summaries／Payroll 仍可能 500。
-- **建議**：改用 PostgreSQL `INSERT ... ON CONFLICT DO UPDATE`，或以 Redis/advisory lock 互斥。單一塾使用下機率低，但修法便宜。
-
-#### #M18 `units.attendance_status` 非正規化狀態可能與 events 不一致
-
-- **位置**：`apps/api/app/services/attendance.py:_next_event_type`、`models/unit.py`
-- **問題**：scan 的 check_in/check_out 推斷依賴 `units.attendance_status`。void、manual correction、隔夜未簽退後，此欄位可能與實際 events 不一致（雖有 `recompute_unit_attendance_status` 但不是所有路徑都會觸發）。
-- **建議**：確保所有寫入/作廢 events 的路徑都呼叫 recompute，或改用「查最近一筆非作廢 event」來決定下一個動作。
 
 #### #M21 Legacy constraint/index 名稱未清理
 
@@ -1145,13 +1117,20 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 - **位置**：`apps/web/src/composables/useAttendanceCaslSync.ts`
 - **問題**：靠 `watch(immediate)` 修復，但時序脆弱。
-- **建議**：在 router guard 或 app 啟動時也同步一次。
+- **注意**：不能直接搬去 router guard。`plugins/1.router` 比 `plugins/casl` 先載入，硬刷新時第一次導航 guard 拿不到 ability。
+- **建議**：要改就在 CASL plugin 建立 ability 時，直接從 `userData` cookie 的 role 計規則（`attendanceRoleToCaslRules`），不要只讀 `userAbilityRules` cookie。
 
 #### #L3 AQUA 模板死代碼
 
-- **位置**：`apps/web/src/pages/apps/`、`src/views/demos/`
-- **問題**：大量未使用 demo 路由與元件殘留。
-- **建議**：逐步刪除未使用路由（tree-shaking 已處理打包體積，非緊急）。
+- **位置**：`apps/web/src/pages/{apps,front-pages,pages,dashboards,…}/`、`src/views/demos/`
+- **現況**：`plugins/1.router/guards.ts` 只放行 `/attendance*`、`/staff/*`、`/login`、`/not-authorized`、根目錄和 404，其他模板網址一律導去 Dashboard。檔案仍留住。
+- **建議**：之後整批刪除，連同只有模板用的套件（TipTap、FullCalendar、Mapbox、ApexCharts 等）。
+
+#### #L14 導覽列搜尋同快捷鍵仍然係模板內容
+
+- **位置**：`apps/web/src/layouts/components/NavSearchBar.vue`、`NavbarShortcuts.vue`（`DefaultLayoutWithVerticalNav.vue`／`DefaultLayoutWithHorizontalNav.vue` 有用）
+- **問題**：產品畫面右上角的搜尋（假資料 `/app-bar/search`）同快捷鍵（Calendar、Invoice App、Roles…）全部連去模板頁。現在點了會被 guard 導回 Dashboard。
+- **建議**：從 layout 拿走兩個元件，或者改成 attendance 頁面的捷徑。
 
 #### #L4 列表端點無排序參數
 
@@ -1160,12 +1139,6 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **建議**：加入 `sort_by` / `sort_order` query 參數。
 
 ### 🟢 Low — API 改善
-
-#### #L5 QR 錯誤訊息洩漏例外細節
-
-- **位置**：`apps/api/app/routers/attendance.py`
-- **問題**：`detail=f"Invalid QR: {e}"` 回傳例外內容。
-- **建議**：回傳通用訊息，細節只記 log。
 
 #### #L6 `recorded_by_user_id` 無 FK 載入
 
@@ -1232,29 +1205,26 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ### 優先行動計劃
 
-**第一階段 — 立即修（High）**
-1. **午休 / Break 扣除**（`services/overtime.py`、`summary_generator.py`）⬜ — #H6
+**暫緩**：午休扣除（#H6）、自動簽退排程（#M14），都是用戶決定暫不做。
 
-**第二階段 — 上線前應補（Medium）**
-2. Compose / Dockerfile healthcheck + 非 root ⬜（#M1、#M2）
-3. 結構化 logging + request ID ⬜（#M3）
-4. CSV 真串流 ⬜（#M4）
-5. 補 RBAC 矩陣 + refresh 競態測試 ⬜（#M9）
-6. Auto checkout **排程**（現僅手動 Day-end + Generate 回填）⬜（#M14）
-7. Payroll 前自動 Generate summaries（過期警告已有）⬜（#M15）
-8. Void event 後自動重算單日 summary ⬜（#M16）
-9. Generate 端點互斥鎖 ⬜（#M17）
-10. `units.attendance_status` 一致性 ⬜（#M18）
-11. 學費發票對外發送（WhatsApp）⬜（#M24）
+**上線前應補（Medium）**
+1. Caddy 等 healthy、API 非 root ⬜（#M1、#M2；healthcheck 已加入 image）
+2. 結構化 logging + request ID ⬜（#M3）
+3. CSV 真串流 ⬜（#M4）
+4. 補 RBAC 矩陣 + refresh 競態測試 ⬜（#M9）
+5. Payroll 前自動 Generate summaries（過期警告已有）⬜（#M15）
+6. 學費發票對外發送（WhatsApp）⬜（#M24）
+7. 移除 Inventory ⬜（#M26，等測試機切換去 `aqua-erp-suite`）
 
-**第三階段 — 可延後（Low）**
-12. Refresh token 改 HttpOnly cookie ⬜（#M6）
-13. 前端區分 admin/superadmin ✅（店長可以管自己 Team 的 `user` 帳號，看不到 Audit Logs，不能刪帳號；一般員工另外看不到薪資和更表）
-14. QR 錯誤訊息、密碼長度、mobile EAS build/release automation ⬜
+**可延後（Low）**
+8. Refresh token 改 HttpOnly cookie ⬜（#M6）
+9. 前端區分 admin/superadmin ✅（店長可以管自己 Team 的 `user` 帳號，看不到 Audit Logs，不能刪帳號；一般員工另外看不到薪資和更表）
+10. 刪除模板檔案和導覽列模板元件 ⬜（#L3、#L14）
+11. mobile EAS build/release automation ⬜
 
-**其他未解技術債**：AQUA 模板死代碼（deferred）；Mobile My QR tab 為說明 placeholder（deferred）；Mobile M3.5 unit QR 待排；S3/R2 圖片儲存延後。
+**其他未解技術債**：Mobile My QR tab 為說明 placeholder（deferred）；Mobile M3.5 unit QR 待排；S3/R2 圖片儲存延後。
 
-已解決（詳見 CHANGELOG／git 歷史）：#H1–#H5、#M5、#M10、#M19、#M20、#M22、#M23、#F1、API 錯誤格式統一、product→unit 重構、profile 欄位搬移、void 端點、Summaries/Payroll 主從式重構、前端對齊 Batch 1–4、Location photo 上傳、`unit_type` 白名單等。
+已解決（詳見 CHANGELOG／git 歷史）：#H1–#H5、#M5、#M7、#M8、#M10、#M16、#M17、#M18、#M19、#M20、#M22、#M23、#M25、#L5、#F1、API 錯誤格式統一、product→unit 重構、profile 欄位搬移、void 端點、Summaries/Payroll 主從式重構、前端對齊 Batch 1–4、Location photo 上傳、`unit_type` 白名單等。
 
 ---
 
@@ -1345,7 +1315,7 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head --sql
 | 升級中途失敗 | 先看錯誤；**升級前務必有備份**（§6.5）。必要時 `alembic downgrade -1` 回退一步後修正 |
 | 很舊的 DB（含 003 之前 `user_id` attendance 列） | 可能需手動遷移 |
 
-> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 056**（發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
+> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 060**（060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
 >
 > 本機開發請用 `python -m alembic upgrade head`（從 `apps/api`）。生產 container 內 `alembic` 已在 PATH，可用 `docker compose ... exec api alembic upgrade head`。
 
@@ -1355,17 +1325,20 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head --sql
 ```bash
 cd deploy
 ./backup.sh
-# 產出 ./backups/<DB>_<timestamp>.sql.gz，自動保留最近 14 份
+# 產出 ./backups/<DB>_<timestamp>.sql.gz 同 ./backups/uploads_<timestamp>.tar.gz
+# （上傳圖片，經 api 容器打包 /data/uploads），兩種各自保留最近 14 份
 ```
+
+`api` 容器要在運行，否則 DB 備份完之後打包圖片那一步會失敗。
 
 #### 還原（會先停 API、DROP 並重建 DB）
 ```bash
 cd deploy
-./restore.sh ./backups/<DB>_<timestamp>.sql.gz
-# 無參數列出可用備份
+./restore.sh ./backups/<DB>_<timestamp>.sql.gz ./backups/uploads_<timestamp>.tar.gz
+# 第二個參數可省略（只還原 DB）；無參數列出可用備份
 ```
 
-⚠️ 還原是 **破壞性** 操作：會 `DROP DATABASE` 後重建。執行前確認選對檔案，並建議先跑一次 `./backup.sh` 留現況。
+⚠️ 還原是 **破壞性** 操作：會 `DROP DATABASE` 後重建；有第二個參數時會先清空 `/data/uploads` 再解壓。執行前確認選對檔案，並建議先跑一次 `./backup.sh` 留現況。
 
 #### 排程備份（建議）
 ```bash
@@ -2519,4 +2492,4 @@ erDiagram
     inventory_items ||--o{ inventory_credit_note_lines : "credited"
 ```
 
-> **備註**：`device_profiles` 與 `goods_profiles` 為未來擴充表，此處省略。Inventory 相關表見 §10.3。完整 migration 歷史見 `apps/api/alembic/versions/` 同 §10.1（目前 head **055**）。
+> **備註**：`device_profiles` 與 `goods_profiles` 為未來擴充表，此處省略。Inventory 相關表見 §10.3。完整 migration 歷史見 `apps/api/alembic/versions/` 同 §10.1（目前 head **060**）。

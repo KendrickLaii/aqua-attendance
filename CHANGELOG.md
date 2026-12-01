@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### 部署
+
+- `backup.sh` 同時打包上傳圖片（`uploads_<timestamp>.tar.gz`，經 `api` 容器），保留最近 14 份；`restore.sh` 可帶第二個參數還原圖片（#M25）。
+- API 和 Web image 加 `HEALTHCHECK`（API 打 `/api/health`，start-period 60 秒蓋過 `alembic upgrade head`）。放在 image 入面，正式機手動複製的 compose 不用改（#M1 部分）。API 仍以 root 執行，見 §5 #M2 的 `chown` 步驟。
+- `apps/api/.env.example`：`INVENTORY_ENABLED` 改為 `false`，補齊上傳相關變數，密鑰說明改指手冊 §3.6。`.gitignore` 加 `*.log`。
+
 ### 新增
 
 - 登入帳號可以改自己的密碼。右上角帳號選單，以及 User Management 的「Change my password」。要先輸入現在的密碼。`user` 仍然不能打開 User Management，也不能改別人的密碼。
@@ -18,11 +24,20 @@
 
 ### 修正
 
+- **Team 權限缺口**：`/api/student-profiles/{unit_id}` 讀、建、改、刪都檢查學生的登記 Team，其他 Team 回 403。`GET /api/attendance-summaries/{id}` 檢查 Team；`/overview/stats` 只計自己 Team。`POST /api/attendance-summaries/generate` 只重算和清理自己 Team 的 unit（之前會重算全公司，也會刪其他 Team 的孤兒列）。`POST /api/auto-checkout/run` 和 `/status` 只處理自己 Team 的 unit。新增 `tests/test_team_scope.py` 案例。
+- QR 驗證失敗只回 `Invalid QR`，不再回傳 JWT 例外內容（#L5）。`/api/health` DB 連不上只回 `Database unavailable`，細節寫 log。
+- 新密碼（建立帳號、改帳號密碼、改自己密碼）超過 72 bytes 回 422；bcrypt 會靜默截斷超出部分（#M8）。登入密碼加 128 字上限，舊密碼照舊可以登入。
+- Summaries／Payroll／學費發票 Generate 加 PostgreSQL advisory lock，兩個人同時按時後到的回 409，不再撞成 500（#M17）。
+- `GET /api/users` 一次載入所有帳號的 Team 指派，不再每個帳號查一次。
 - 登入大約 30 分鐘後被彈走。HTTP 正式機把續期 cookie 標成 Secure，瀏覽器不會保存。現在只有真正的 HTTPS 才加 Secure。續期失敗時，進行中的請求會停住等跳轉，不會每個請求各彈一次錯誤。
 - 改自己的密碼時，現在的密碼不對會留在視窗並顯示錯誤，不會登出。兩個品牌都是這樣。
 
 ### 變更
 
+- CORS 只允許 GET／POST／PUT／PATCH／DELETE／OPTIONS 和 `Authorization`、`Content-Type`、`Accept`、`Accept-Language`、`X-Request-ID` header（#M7）。
+- Web router guard 只放行 `/attendance*`、`/staff/*`、`/login`、`/not-authorized`、根目錄和 404；其他 Vuexy 模板網址（landing、pricing、`/pages/authentication/*` 等，之前不用登入也打得開）導去 Dashboard。模板檔案未刪（#L3）。
+- `apps/web/src/api/attendance/staffShifts.ts` 改用 `FetchOptions<'json'>`，`npm run typecheck` 零錯誤。CI 的 Web job 和 `docker-publish.yml` 加 `npm run typecheck`，Web image 要 typecheck 通過才推。
+- 手冊 §5：#H6 午休扣除、#M14 自動簽退排程改為用戶決定暫緩；#M16（void 已即時重算當日彙總）、#M18（掃碼以「現在」為最新一筆，直接設狀態；其他路徑都會 recompute）核對後確認已無缺口；新增 #M27、#L14。§6.4／§10.3 Alembic head 改為 060。
 - 側欄、載入畫面、瀏覽器分頁圖示同手機 App 圖示改用新的 E 標誌。Aqua（補習社）同 CPA 共用。借項通知單的 DRJ 信頭不變。
 - CPA 發票列表統計卡改為 Bills、Invoice amount、Paid、To collect。Invoice amount 是未取消單的合計。Aqua 仍然是 To collect、Paid、Drafts、Bills。
 - 更表：批核前看得到申請 Notes；批准後更表和員工頁看得到 Notes。被拒的申請由員工自己刪走。補習社同 CPA 都是這樣。
