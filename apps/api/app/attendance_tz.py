@@ -42,3 +42,15 @@ def is_same_attendance_day(a: datetime, b: datetime) -> bool:
 def day_boundary_at(target_date: date, tzinfo=None) -> datetime:
     """Return 23:59:00 on ``target_date`` in the attendance timezone."""
     return datetime.combine(target_date, time(23, 59, 0), tzinfo=tzinfo or ATTENDANCE_TZ)
+
+
+def attendance_day_bounds(target_date: date) -> tuple[datetime, datetime]:
+    """Inclusive UTC instants covering one Hong Kong calendar day.
+
+    SQLite compares timezone-aware datetimes as text. A scan at 00:26 in Hong
+    Kong is stored as 16:26 UTC the previous calendar day, so a bound written
+    as +08 sorts after it and the row disappears until 08:00.
+    """
+    start = datetime.combine(target_date, time.min, tzinfo=ATTENDANCE_TZ).astimezone(timezone.utc)
+    end = datetime.combine(target_date, time.max, tzinfo=ATTENDANCE_TZ).astimezone(timezone.utc)
+    return start, end

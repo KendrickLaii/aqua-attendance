@@ -1,11 +1,11 @@
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import and_, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.attendance_tz import ATTENDANCE_TZ, attendance_date, is_same_attendance_day
+from app.attendance_tz import attendance_date, attendance_day_bounds, is_same_attendance_day
 from app.config import settings
 from app.models.attendance import AttendanceEvent, EventSource, EventType
 from app.models.unit import AttendanceStatus, Unit
@@ -389,8 +389,7 @@ async def _void_orphan_auto_checkouts_for_day(
 
     Prevents day-boundary outs from surviving after their check-in was voided.
     """
-    start = datetime.combine(day, time.min, tzinfo=ATTENDANCE_TZ)
-    end = datetime.combine(day, time.max, tzinfo=ATTENDANCE_TZ)
+    start, end = attendance_day_bounds(day)
 
     remaining_in = await db.execute(
         select(AttendanceEvent.id)

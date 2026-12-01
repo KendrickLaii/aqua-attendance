@@ -28,7 +28,12 @@ from app.models.attendance import AttendanceEvent, EventSource, EventType
 from app.models.attendance_summary import AttendanceSummary
 from app.models.unit import Unit
 from app.services.attendance import recompute_unit_attendance_status
-from app.attendance_tz import ATTENDANCE_TZ, attendance_date, attendance_today, day_boundary_at
+from app.attendance_tz import (
+    attendance_date,
+    attendance_day_bounds,
+    attendance_today,
+    day_boundary_at,
+)
 from app.services.auto_checkout import (
     DAY_BOUNDARY_NOTE,
     is_auto_checkout_enabled,
@@ -182,8 +187,7 @@ async def refresh_unit_day_summary(
     day: date,
 ) -> None:
     """Rebuild one unit's daily summary from current non-voided events. Does not commit."""
-    start_dt = datetime.combine(day, datetime.min.time(), tzinfo=ATTENDANCE_TZ)
-    end_dt = datetime.combine(day, datetime.max.time(), tzinfo=ATTENDANCE_TZ)
+    start_dt, end_dt = attendance_day_bounds(day)
     result = await db.execute(
         select(AttendanceEvent)
         .options(
@@ -246,8 +250,8 @@ async def generate_monthly_summaries(
     first_day = date(year, month, 1)
     last_day = date(year, month, calendar.monthrange(year, month)[1])
     # Bound the month in attendance TZ so day-boundary outs at 23:59 HKT are included.
-    start_dt = datetime.combine(first_day, datetime.min.time(), tzinfo=ATTENDANCE_TZ)
-    end_dt = datetime.combine(last_day, datetime.max.time(), tzinfo=ATTENDANCE_TZ)
+    start_dt, _end_first = attendance_day_bounds(first_day)
+    _start_last, end_dt = attendance_day_bounds(last_day)
     today = attendance_today()
     limited = team_filter(Unit.registered_location_id, team_ids)
     team_units = select(Unit.id).where(limited) if limited is not None else None

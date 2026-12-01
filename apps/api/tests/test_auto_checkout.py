@@ -85,6 +85,18 @@ async def test_auto_checkout_status_counts_checked_in(
     assert resp.json()["still_checked_in_count"] == 2
 
 
+def test_day_bounds_include_just_after_hong_kong_midnight() -> None:
+    """00:26 HKT is 16:26 UTC the previous calendar day and still belongs to that HK day."""
+    from datetime import datetime, timezone
+
+    from app.attendance_tz import attendance_day_bounds
+
+    start, end = attendance_day_bounds(date(2026, 12, 2))
+    instant = datetime(2026, 12, 1, 16, 26, tzinfo=timezone.utc)
+    assert start <= instant <= end
+    assert start.utcoffset().total_seconds() == 0
+
+
 @pytest.mark.asyncio
 async def test_auto_checkout_only_selected_units(
     client: AsyncClient, admin_token: str, sample_location: dict

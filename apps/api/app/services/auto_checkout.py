@@ -16,7 +16,7 @@ Both the Dashboard Day-end action and summary generate use
 """
 
 import uuid
-from datetime import date, datetime, time
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,8 @@ from sqlalchemy.orm import selectinload
 
 from app.attendance_tz import (
     ATTENDANCE_TZ,
+    as_utc,
+    attendance_day_bounds,
     attendance_today,
     day_boundary_at,
 )
@@ -62,11 +64,13 @@ def make_day_boundary_checkout_event(
 ) -> AttendanceEvent:
     """Build a day-boundary check-out event (caller adds to session)."""
     loc = (location or "").strip() or "auto"
+    # Store the same UTC instant as live scans. SQLite sorts timezone-aware
+    # values as text, so a +08 timestamp does not fall inside UTC day bounds.
     return AttendanceEvent(
         unit_id=unit_id,
         event_type=EventType.check_out.value,
         source=EventSource.auto_checkout.value,
-        recorded_at=checkout_time,
+        recorded_at=as_utc(checkout_time),
         location_id=location_id,
         location=loc[:255],
         notes=DAY_BOUNDARY_NOTE,
@@ -74,9 +78,7 @@ def make_day_boundary_checkout_event(
 
 
 def _attendance_day_bounds(target_date: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(target_date, time.min, tzinfo=ATTENDANCE_TZ)
-    end = datetime.combine(target_date, time.max, tzinfo=ATTENDANCE_TZ)
-    return start, end
+    return attendance_day_bounds(target_date)
 
 
 async def _unit_ids_with_open_check_in(

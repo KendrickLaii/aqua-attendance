@@ -1,7 +1,7 @@
 import csv
 import itertools
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from io import StringIO
 
@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from app.attendance_tz import ATTENDANCE_TZ
+from app.attendance_tz import attendance_day_bounds
 from app.deps import AdminOnly, DB
 from app.models.inventory import (
     InventoryBrand,
@@ -1175,13 +1175,11 @@ async def list_inventory_movements(
         clauses.append(InventoryMovement.reason_code == reason_code)
     created_at_clauses = []
     if date_from is not None:
-        created_at_clauses.append(
-            InventoryMovement.created_at >= datetime.combine(date_from, time.min, tzinfo=ATTENDANCE_TZ)
-        )
+        start, _end = attendance_day_bounds(date_from)
+        created_at_clauses.append(InventoryMovement.created_at >= start)
     if date_to is not None:
-        created_at_clauses.append(
-            InventoryMovement.created_at < datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=ATTENDANCE_TZ)
-        )
+        _start, end = attendance_day_bounds(date_to)
+        created_at_clauses.append(InventoryMovement.created_at <= end)
     clauses += inventory_svc.movement_date_clause(created_at_clauses, date_from, date_to)
 
     count_q = select(func.count()).select_from(InventoryMovement)

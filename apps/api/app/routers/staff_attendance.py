@@ -1,11 +1,10 @@
 """Staff mobile scanner: permitted staff scan other units' QR codes."""
 
 import uuid
-from datetime import datetime, time
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
-from app.attendance_tz import ATTENDANCE_TZ, attendance_today
+from app.attendance_tz import attendance_day_bounds, attendance_today
 from app.config import settings
 from app.deps import DB, ScannerStaff
 from app.limiter import limiter
@@ -106,8 +105,7 @@ async def staff_list_attendance(
 ) -> list[AttendanceOut]:
     """List today's events scanned by this staff member (Hong Kong day)."""
     today = attendance_today()
-    date_from = datetime.combine(today, time.min, tzinfo=ATTENDANCE_TZ)
-    date_to = datetime.combine(today, time.max, tzinfo=ATTENDANCE_TZ)
+    date_from, date_to = attendance_day_bounds(today)
     events, total = await att_svc.list_events(
         db,
         date_from=date_from,
