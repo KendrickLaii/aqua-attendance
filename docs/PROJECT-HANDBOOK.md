@@ -402,7 +402,7 @@ payroll_records（每人每月一筆；聚合 slots 並依薪資率計算金額�
 #### Web UI
 
 - `/attendance/summaries` 主從式：工具列（月份箭頭、Type 篩選預設 **Staff**、Generate、Refresh）→ 統計卡（整月聚合）→ 總覽（每人一行月度彙總）→ 點列入每日明細（Regular / Reg slots / OT / OT slots + 狀態 chips）。Generate 成功提示喺 `src/utils/formatGenerateResult.ts`（區分首次／重算／無事件但有舊彙總／無事件無彙總）。
-- `/attendance/payroll` 主從式：月度薪資總覽 → 點列入明細（直接讀該 unit 當月 `attendance_summaries`，同 Summaries 明細同一資料源）；可編輯 Adjustment 1/2 與 remark。分成員工喺 Unit 編輯表單 **Compensation** 區開 `Commission / sharing`（預設 70%）；明細頁有 **Commission** 區（已收發票連收條號碼／日期、credit notes、awaiting payment）。
+- `/attendance/payroll` 主從式：月度薪資總覽 → 點列入明細（直接讀該 unit 當月 `attendance_summaries`，同 Summaries 明細同一資料源）；可編輯 Adjustment 1/2 與 remark。分成員工喺 Unit 編輯表單 **Compensation** 區開 `Commission / sharing`（預設 70%）；明細頁有 **Commission** 區（已收發票連收條號碼／日期、credit notes、awaiting payment）。有分成嘅列印：第一頁係原本糧單（公司名同 PAYROLL SLIP 同一字級），第二頁先印佣金 summary；無分成只印第一頁。
 - 狀態流程：`draft`／`calculated` → Approve → `approved` → Pay → `paid`。`admin` 可刪自己 Team 的薪資紀錄，`superadmin` 可刪任何 Team 的紀錄。
 
 #### Seed 與常見問題

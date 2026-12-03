@@ -19,6 +19,16 @@
 
 - 名稱太長會自動換行，最多兩行，不會再撞到右邊的小標誌
 
+### 糧單
+
+**補習社** http://57.180.114.85/attendance/payroll
+
+**CPA** http://35.73.36.116/attendance/payroll
+
+- 有分成嘅員工，列印糧單會加第二頁佣金明細：已收款發票、Credit Note、等待付款
+- 冇分成嘅員工仍然只印一頁糧單
+- 糧單最上面公司名同 PAYROLL SLIP 字體大小一樣
+
 ### 申請更
 
 **CPA** http://35.73.36.116/staff/shifts
