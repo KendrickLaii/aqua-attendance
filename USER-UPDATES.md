@@ -11,6 +11,14 @@
 
 ## 03/12/2026
 
+### 地點卡片
+
+**補習社** http://57.180.114.85/attendance/locations
+
+**CPA** http://35.73.36.116/attendance/locations
+
+- 名稱太長會自動換行，最多兩行，不會再撞到右邊的小標誌
+
 ### 申請更
 
 **CPA** http://35.73.36.116/staff/shifts

@@ -26,6 +26,7 @@
 
 ### 修正
 
+- 地點／Team 卡片的英文名和中文名太長時會換行，最多兩行，不再蓋住右邊的小標誌。
 - 香港日的時間篩選改用 UTC 瞬間比較，日結自動簽退也改存同一個 UTC 瞬間。庫存異動列表和異動彙總用同一個香港日。SQLite 把時區當文字排，凌晨 0 點到 8 點的打卡會掉出當日範圍，Day-end、當日彙總、員工掃描列表和庫存異動日期篩選在這段時間會是空的。PostgreSQL 正式機原本就按瞬間比較。
 - **Team 權限缺口**：`/api/student-profiles/{unit_id}` 讀、建、改、刪都檢查學生的登記 Team，其他 Team 回 403。`GET /api/attendance-summaries/{id}` 檢查 Team；`/overview/stats` 只計自己 Team。`POST /api/attendance-summaries/generate` 只重算和清理自己 Team 的 unit（之前會重算全公司，也會刪其他 Team 的孤兒列）。`POST /api/auto-checkout/run` 和 `/status` 只處理自己 Team 的 unit。新增 `tests/test_team_scope.py` 案例。
 - QR 驗證失敗只回 `Invalid QR`，不再回傳 JWT 例外內容（#L5）。`/api/health` DB 連不上只回 `Database unavailable`，細節寫 log。
