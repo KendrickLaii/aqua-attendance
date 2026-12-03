@@ -87,16 +87,16 @@ function onCoverError() {
 
     <VCardText class="location-card__body pa-4">
       <div class="location-card__header">
-        <div class="min-w-0 flex-grow-1">
+        <div class="location-card__names">
           <div
-            class="location-card__title text-truncate"
+            class="location-card__title"
             :title="location.name_en"
           >
             {{ location.name_en }}
           </div>
           <div
             v-if="location.name_zh"
-            class="location-card__subtitle text-truncate"
+            class="location-card__subtitle"
             :title="location.name_zh"
           >
             {{ location.name_zh }}
@@ -255,6 +255,21 @@ function onCoverError() {
     gap: 10px;
   }
 
+  &__names {
+    min-width: 0;
+    flex-grow: 1;
+  }
+
+  &__title,
+  &__subtitle {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
   &__title {
     font-size: 1rem;
     font-weight: 600;
@@ -275,6 +290,7 @@ function onCoverError() {
   }
 
   &__avatar {
+    flex: 0 0 36px;
     overflow: hidden;
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   }
