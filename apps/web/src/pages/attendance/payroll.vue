@@ -395,7 +395,9 @@ function printSelectedSlip(record: PayrollRecord) {
   try {
     const printWindow = openPayrollSlipPrintPlaceholder()
 
-    printPayrollSlip(printWindow, record)
+    printPayrollSlip(printWindow, record).catch((e: unknown) => {
+      loadError.value = formatApiError(e, 'Could not print payroll slip')
+    })
   }
   catch (e) {
     loadError.value = formatApiError(e, 'Could not open print window')
