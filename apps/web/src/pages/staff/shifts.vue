@@ -609,21 +609,6 @@ async function cancelRequest(id: string) {
             label="Location"
             @update:model-value="onLocationChange"
           />
-          <VAutocomplete
-            v-model="requestForm.client_unit_id"
-            class="mt-2"
-            :items="clientItems"
-            item-title="title"
-            item-value="value"
-            label="Client"
-            placeholder="Code or name"
-            clearable
-            no-filter
-            :loading="clientsBusy"
-            :menu-props="{ maxHeight: 280 }"
-            no-data-text="No matching client"
-            @update:search="onClientSearch"
-          />
           <div class="d-flex gap-3 mt-2">
             <VTextField
               v-model="requestForm.start_time"
@@ -644,7 +629,24 @@ async function cancelRequest(id: string) {
             density="comfortable"
           />
         </VCardText>
-        <VCardActions>
+        <VCardActions class="px-4 pt-0 pb-4">
+          <VAutocomplete
+            v-model="requestForm.client_unit_id"
+            class="client-field"
+            density="compact"
+            hide-details
+            :items="clientItems"
+            item-title="title"
+            item-value="value"
+            label="Client"
+            placeholder="Code or name"
+            clearable
+            no-filter
+            :loading="clientsBusy"
+            :menu-props="{ maxHeight: 280 }"
+            no-data-text="No matching client"
+            @update:search="onClientSearch"
+          />
           <VSpacer />
           <VBtn
             variant="text"
@@ -667,6 +669,12 @@ async function cancelRequest(id: string) {
 </template>
 
 <style scoped>
+.client-field {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 280px;
+}
+
 .week {
   display: grid;
   grid-template-columns: repeat(7, minmax(140px, 1fr));
