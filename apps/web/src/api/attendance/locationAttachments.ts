@@ -14,6 +14,7 @@ export interface LocationAttachment {
 export interface LocationAttachmentList {
   earliest_month: string
   current_month: string
+  latest_month: string
   per_month: number
   items: LocationAttachment[]
 }

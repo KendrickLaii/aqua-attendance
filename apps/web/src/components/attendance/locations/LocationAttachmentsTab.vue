@@ -16,8 +16,6 @@ const props = defineProps<{
   locationId: string | null
 }>()
 
-const RETENTION_MONTHS = 24
-
 const { show: showToast } = useToast()
 const { t } = useBranding()
 
@@ -49,10 +47,24 @@ const currentMonth = computed(() => {
   return monthKey(now.getFullYear() * 12 + now.getMonth())
 })
 
-const monthList = computed(() => {
-  const [year, mon] = currentMonth.value.split('-').map(Number)
+function calendarWindow(year: number) {
+  return {
+    earliest: `${year - 1}-01`,
+    latest: `${year + 1}-01`,
+  }
+}
 
-  return Array.from({ length: RETENTION_MONTHS }, (_, i) => monthKey(year * 12 + (mon - 1) - i))
+const monthList = computed(() => {
+  const fallbackYear = Number(currentMonth.value.slice(0, 4))
+  const fallback = calendarWindow(fallbackYear)
+  const earliest = data.value?.earliest_month ?? fallback.earliest
+  const latest = data.value?.latest_month ?? fallback.latest
+  const [startYear, startMonth] = earliest.split('-').map(Number)
+  const [endYear, endMonth] = latest.split('-').map(Number)
+  const start = startYear * 12 + (startMonth - 1)
+  const end = endYear * 12 + (endMonth - 1)
+
+  return Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => monthKey(end - i))
 })
 
 const usedByMonth = computed(() => {
@@ -430,7 +442,7 @@ async function confirmDelete() {
       </div>
 
       <div class="text-caption text-medium-emphasis mt-4">
-        Visible to superadmin only. Files older than {{ RETENTION_MONTHS }} months are removed automatically.
+        Visible to superadmin only. Months run from January last year through January next year. Older files are removed automatically.
       </div>
     </template>
 

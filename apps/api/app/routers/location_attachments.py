@@ -15,6 +15,7 @@ from app.services import audit_log as audit_log_svc
 from app.services.attachments import (
     current_month,
     earliest_month,
+    latest_month,
     month_in_window,
     purge_expired_attachments,
 )
@@ -56,6 +57,7 @@ async def list_attachments(location_id: uuid.UUID, _admin: SuperAdminOnly, db: D
     return AttachmentLimitsOut(
         earliest_month=earliest_month(),
         current_month=current_month(),
+        latest_month=latest_month(),
         per_month=settings.ATTACHMENTS_PER_MONTH,
         items=[LocationAttachmentOut.model_validate(r) for r in rows],
     )
@@ -75,7 +77,7 @@ async def upload_attachment(
     if not month_in_window(month):
         raise HTTPException(
             status_code=400,
-            detail=f"Month must be between {earliest_month()} and {current_month()}",
+            detail=f"Month must be between {earliest_month()} and {latest_month()}",
         )
     used = await db.scalar(
         select(func.count())

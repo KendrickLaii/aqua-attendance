@@ -1,4 +1,4 @@
-"""Private monthly location attachments: superadmin only, 2/month, 24-month rolling window."""
+"""Private monthly location attachments: superadmin only, 2/month, 25-month calendar window."""
 
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -9,7 +9,7 @@ from httpx import AsyncClient
 
 from app.config import settings
 from app.models.location_attachment import LocationAttachment
-from app.services.attachments import current_month, earliest_month
+from app.services.attachments import current_month, earliest_month, latest_month
 from tests.conftest import TestSessionLocal, _insert_test_user
 from tests.test_uploads import MIN_PNG
 
@@ -91,9 +91,18 @@ async def test_max_two_per_month_and_delete_frees_slot(client: AsyncClient) -> N
 async def test_month_must_be_within_window(client: AsyncClient) -> None:
     sa = await _token(client, "superadmin")
     loc = await _location(client, sa)
-    future = f"{(datetime.now(timezone.utc) + timedelta(days=90)):%Y-%m}"
+    year = datetime.now(timezone(timedelta(hours=8))).year
+    start, end = earliest_month(), latest_month()
+    assert start == f"{year - 1:04d}-01"
+    assert end == f"{year + 1:04d}-01"
+    assert (int(end[:4]) * 12 + 1) - (int(start[:4]) * 12 + 1) + 1 == 25
 
-    for bad in ("2000-01", future, "2026-13", "nope"):
+    listing = (await client.get(f"/api/locations/{loc}/attachments", headers=_h(sa))).json()
+    assert listing["earliest_month"] == start
+    assert listing["latest_month"] == end
+
+    assert (await _upload(client, sa, loc, end)).status_code == 201
+    for bad in ("2000-01", f"{year + 1:04d}-02", "2026-13", "nope"):
         assert (await _upload(client, sa, loc, bad)).status_code == 400
 
 

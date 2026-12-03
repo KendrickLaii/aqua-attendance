@@ -20,5 +20,6 @@ class LocationAttachmentOut(BaseModel):
 class AttachmentLimitsOut(BaseModel):
     earliest_month: str
     current_month: str
+    latest_month: str
     per_month: int
     items: list[LocationAttachmentOut]

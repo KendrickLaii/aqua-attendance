@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.models.location_attachment import LocationAttachment
 from app.services.media_storage import delete_attachment_file
 
@@ -17,10 +16,13 @@ def current_month() -> str:
 
 
 def earliest_month() -> str:
-    """Oldest month still retained (current month counts as the first of N)."""
-    now = datetime.now(_HK)
-    index = now.year * 12 + (now.month - 1) - (settings.ATTACHMENT_RETENTION_MONTHS - 1)
-    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+    """January of the previous calendar year (Hong Kong)."""
+    return f"{datetime.now(_HK).year - 1:04d}-01"
+
+
+def latest_month() -> str:
+    """January of next calendar year (Hong Kong)."""
+    return f"{datetime.now(_HK).year + 1:04d}-01"
 
 
 def is_valid_month(month: str) -> bool:
@@ -28,7 +30,8 @@ def is_valid_month(month: str) -> bool:
 
 
 def month_in_window(month: str) -> bool:
-    return is_valid_month(month) and earliest_month() <= month <= current_month()
+    """Previous year, current year, and January of next year (25 months)."""
+    return is_valid_month(month) and earliest_month() <= month <= latest_month()
 
 
 async def purge_expired_attachments(db: AsyncSession) -> int:

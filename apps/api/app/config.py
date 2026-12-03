@@ -90,7 +90,6 @@ class Settings(BaseSettings):
     UPLOAD_MAX_BYTES: int = 10 * 1024 * 1024
     UPLOAD_MAX_DIMENSION: int = 1600
     UPLOAD_JPEG_QUALITY: int = 82
-    ATTACHMENT_RETENTION_MONTHS: int = 24
     ATTACHMENTS_PER_MONTH: int = 2
     MAX_DETAIL_PHOTOS: int = 10
 

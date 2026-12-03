@@ -10,8 +10,8 @@ from app.database import Base
 class LocationAttachment(Base):
     """Private image attachment for a location, filed under a "YYYY-MM" month.
 
-    Rolling retention: months older than ATTACHMENT_RETENTION_MONTHS are purged
-    (rows and files) automatically.
+    Kept months are the previous calendar year, the current year, and January
+    of next year (Hong Kong). Older months are purged (rows and files).
     """
 
     __tablename__ = "location_attachments"
