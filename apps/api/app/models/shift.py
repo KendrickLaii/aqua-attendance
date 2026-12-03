@@ -55,6 +55,9 @@ class Shift(Base):
     template_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("shift_templates.id", ondelete="SET NULL"), nullable=True
     )
+    client_unit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("units.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

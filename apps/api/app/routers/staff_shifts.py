@@ -13,10 +13,12 @@ from app.models.shift_request import ShiftRequest, ShiftRequestStatus
 from app.models.staff_profile import StaffProfile
 from app.models.unit import Unit, UnitStatus
 from app.schemas.shift import (
+    ShiftOut,
     ShiftRequestCreate,
     ShiftRequestOut,
     ShiftRequestReject,
     ShiftTemplateOut,
+    StaffClientOut,
     StaffLocationOut,
     StaffShiftLogin,
     StaffShiftLoginOut,
@@ -25,7 +27,14 @@ from app.schemas.shift import (
 )
 from app.services import audit_log as audit_log_svc
 from app.services.auth import create_staff_shift_token, hash_password, verify_password
-from app.services.staff_shifts import assert_request_slot, copy_request_to_shift, mark_reviewed
+from app.services.staff_shifts import (
+    assert_client_on_team,
+    assert_request_slot,
+    copy_request_to_shift,
+    mark_reviewed,
+    search_team_clients,
+    units_by_id,
+)
 from app.services.team_access import assigned_team_ids, require_team, team_filter
 
 router = APIRouter(prefix="/staff-shifts", tags=["staff-shifts"])
@@ -34,12 +43,24 @@ admin_router = APIRouter(prefix="/shift-requests", tags=["shift-requests"])
 MAX_RANGE_DAYS = 62
 
 
-def _request_out(row: ShiftRequest, unit: Unit | None = None) -> ShiftRequestOut:
+def _request_out(
+    row: ShiftRequest,
+    unit: Unit | None = None,
+    client: Unit | None = None,
+) -> ShiftRequestOut:
     data = ShiftRequestOut.model_validate(row)
     if unit is not None:
         data.unit_code = unit.code
         data.unit_name = unit.full_name
+    if client is not None:
+        data.client_code = client.code
+        data.client_name = client.full_name
     return data
+
+
+async def _request_out_loaded(db: DB, row: ShiftRequest, unit: Unit | None) -> ShiftRequestOut:
+    client = await db.get(Unit, row.client_unit_id) if row.client_unit_id else None
+    return _request_out(row, unit, client)
 
 
 async def _load_request(db: DB, request_id: uuid.UUID) -> tuple[ShiftRequest, Unit]:
@@ -121,6 +142,20 @@ async def staff_locations(staff: CurrentStaff, db: DB) -> list[Location]:
     return list(result.scalars().all())
 
 
+@router.get("/clients", response_model=list[StaffClientOut])
+async def staff_clients(
+    staff: CurrentStaff,
+    db: DB,
+    location_id: uuid.UUID,
+    q: str = Query(default="", max_length=100),
+) -> list[Unit]:
+    from app.services.staff_shifts import allowed_location_ids
+
+    if location_id not in await allowed_location_ids(db, staff):
+        raise HTTPException(status_code=422, detail="location is not assigned to this staff member")
+    return await search_team_clients(db, location_id=location_id, query=q)
+
+
 @router.get("/week", response_model=StaffShiftWeek)
 async def staff_week(
     staff: CurrentStaff,
@@ -133,24 +168,47 @@ async def staff_week(
     if (end - start).days >= MAX_RANGE_DAYS:
         raise HTTPException(status_code=422, detail=f"Date range cannot exceed {MAX_RANGE_DAYS} days")
 
-    shifts = await db.scalars(
-        select(Shift)
-        .where(Shift.unit_id == staff.id, Shift.shift_date >= start, Shift.shift_date <= end)
-        .order_by(Shift.shift_date, Shift.start_time)
+    shift_rows = list(
+        (
+            await db.scalars(
+                select(Shift)
+                .where(Shift.unit_id == staff.id, Shift.shift_date >= start, Shift.shift_date <= end)
+                .order_by(Shift.shift_date, Shift.start_time)
+            )
+        ).all()
     )
-    requests = await db.scalars(
-        select(ShiftRequest)
-        .where(
-            ShiftRequest.unit_id == staff.id,
-            ShiftRequest.shift_date >= start,
-            ShiftRequest.shift_date <= end,
-            ShiftRequest.status.in_([ShiftRequestStatus.pending.value, ShiftRequestStatus.rejected.value]),
-        )
-        .order_by(ShiftRequest.shift_date, ShiftRequest.start_time)
+    request_rows = list(
+        (
+            await db.scalars(
+                select(ShiftRequest)
+                .where(
+                    ShiftRequest.unit_id == staff.id,
+                    ShiftRequest.shift_date >= start,
+                    ShiftRequest.shift_date <= end,
+                    ShiftRequest.status.in_([ShiftRequestStatus.pending.value, ShiftRequestStatus.rejected.value]),
+                )
+                .order_by(ShiftRequest.shift_date, ShiftRequest.start_time)
+            )
+        ).all()
     )
+    clients = await units_by_id(
+        db,
+        {row.client_unit_id for row in (*shift_rows, *request_rows) if row.client_unit_id},
+    )
+    shift_out: list[ShiftOut] = []
+    for row in shift_rows:
+        item = ShiftOut.model_validate(row)
+        client = clients.get(row.client_unit_id) if row.client_unit_id else None
+        if client is not None:
+            item.client_code = client.code
+            item.client_name = client.full_name
+        shift_out.append(item)
     return StaffShiftWeek(
-        shifts=list(shifts.all()),
-        requests=[_request_out(row, staff) for row in requests.all()],
+        shifts=shift_out,
+        requests=[
+            _request_out(row, staff, clients.get(row.client_unit_id) if row.client_unit_id else None)
+            for row in request_rows
+        ],
     )
 
 
@@ -165,6 +223,11 @@ async def create_request(body: ShiftRequestCreate, staff: CurrentStaff, db: DB) 
         end_time=body.end_time,
         template_id=body.template_id,
     )
+    client = None
+    if body.client_unit_id is not None:
+        client = await assert_client_on_team(
+            db, client_unit_id=body.client_unit_id, location_id=body.location_id
+        )
     row = ShiftRequest(unit_id=staff.id, status=ShiftRequestStatus.pending.value, **body.model_dump())
     db.add(row)
     await db.commit()
@@ -178,7 +241,7 @@ async def create_request(body: ShiftRequestCreate, staff: CurrentStaff, db: DB) 
         new_values=body.model_dump(),
         description=f"Staff {staff.code} ({staff.full_name}) created shift request for {body.shift_date}",
     )
-    return _request_out(row, staff)
+    return _request_out(row, staff, client)
 
 
 @router.delete("/requests/{request_id}", response_model=ShiftRequestOut)
@@ -202,7 +265,7 @@ async def cancel_request(request_id: uuid.UUID, staff: CurrentStaff, db: DB) -> 
         new_values={"status": row.status},
         description=f"Staff {staff.code} ({staff.full_name}) removed shift request {request_id}",
     )
-    return _request_out(row, unit)
+    return await _request_out_loaded(db, row, unit)
 
 
 @admin_router.get("", response_model=list[ShiftRequestOut])
@@ -224,7 +287,12 @@ async def list_shift_requests(
     if limited is not None:
         q = q.where(limited)
     result = await db.execute(q)
-    return [_request_out(row, unit) for row, unit in result.all()]
+    pairs = result.all()
+    clients = await units_by_id(db, {row.client_unit_id for row, _unit in pairs if row.client_unit_id})
+    return [
+        _request_out(row, unit, clients.get(row.client_unit_id) if row.client_unit_id else None)
+        for row, unit in pairs
+    ]
 
 
 @admin_router.post("/{request_id}/approve", response_model=ShiftRequestOut)
@@ -241,9 +309,9 @@ async def approve_shift_request(request_id: uuid.UUID, admin: AdminOnly, db: DB)
             shift_date=row.shift_date,
             start_time=row.start_time,
             end_time=row.end_time,
-        template_id=row.template_id,
-        exclude_request_id=row.id,
-    )
+            template_id=row.template_id,
+            exclude_request_id=row.id,
+        )
     except HTTPException as exc:
         if exc.status_code == 409:
             raise
@@ -265,7 +333,7 @@ async def approve_shift_request(request_id: uuid.UUID, admin: AdminOnly, db: DB)
         new_values={"status": row.status},
         description=f"Approved shift request {request_id}",
     )
-    return _request_out(row, unit)
+    return await _request_out_loaded(db, row, unit)
 
 
 @admin_router.post("/{request_id}/reject", response_model=ShiftRequestOut)
@@ -290,4 +358,4 @@ async def reject_shift_request(
         new_values={"status": row.status, "reason": reason},
         description=f"Rejected shift request {request_id}" + (f": {reason}" if reason else ""),
     )
-    return _request_out(row, unit)
+    return await _request_out_loaded(db, row, unit)

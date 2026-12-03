@@ -36,6 +36,9 @@ class ShiftRequest(Base):
     template_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("shift_templates.id", ondelete="SET NULL"), nullable=True
     )
+    client_unit_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("units.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     status: Mapped[str] = mapped_column(String(20), nullable=False, default=ShiftRequestStatus.pending.value, index=True)
     reject_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     shift_id: Mapped[uuid.UUID | None] = mapped_column(

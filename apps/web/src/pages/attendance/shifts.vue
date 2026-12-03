@@ -623,6 +623,9 @@ function exportCsv() {
               <template v-if="locationById.get(request.location_id)">
                 · {{ locationById.get(request.location_id)?.name_zh || locationById.get(request.location_id)?.name_en }}
               </template>
+              <template v-if="request.client_code || request.client_name">
+                · {{ [request.client_code, request.client_name].filter(Boolean).join(' ') }}
+              </template>
             </span>
             <span
               v-if="request.notes"

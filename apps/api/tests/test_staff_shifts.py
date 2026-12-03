@@ -278,3 +278,78 @@ async def test_approve_copies_shift_and_reject_is_visible(
     assert shift_id in [s["id"] for s in body["shifts"]]
     assert any(r["status"] == "rejected" and r["reject_reason"] == "Already covered" for r in body["requests"])
     assert all(r["unit_id"] == staff["id"] for r in body["requests"])
+
+
+async def test_staff_request_client_must_belong_to_the_team(
+    client: AsyncClient,
+    admin_token: str,
+    sample_location: dict,
+    sample_location_b: dict,
+    sample_unit: dict,
+):
+    staff = await _create_staff(client, admin_token, sample_location["id"])
+    pin = await _set_pin(client, admin_token, staff["id"])
+    token = (await _login(client, staff["code"], pin)).json()["access_token"]
+    headers = _auth(token)
+    other = await client.post(
+        "/api/units",
+        json={
+            "code": f"STU-{uuid.uuid4().hex[:6]}",
+            "full_name": "Other Team Student",
+            "unit_type": "student",
+            "registered_location_id": sample_location_b["id"],
+            "scan_location_ids": [sample_location_b["id"]],
+        },
+        headers=_auth(admin_token),
+    )
+    assert other.status_code == 201, other.text
+
+    found = await client.get(
+        "/api/staff-shifts/clients",
+        params={"location_id": sample_location["id"], "q": sample_unit["full_name"]},
+        headers=headers,
+    )
+    assert found.status_code == 200, found.text
+    assert [row["id"] for row in found.json()] == [sample_unit["id"]]
+
+    hidden = await client.get(
+        "/api/staff-shifts/clients",
+        params={"location_id": sample_location["id"], "q": other.json()["code"]},
+        headers=headers,
+    )
+    assert hidden.json() == []
+
+    body = {
+        "location_id": sample_location["id"],
+        "shift_date": FUTURE,
+        "start_time": "09:00",
+        "end_time": "13:00",
+        "color": "#4CAF50",
+    }
+    missing = await client.post(
+        "/api/staff-shifts/requests",
+        json={**body, "client_unit_id": str(uuid.uuid4())},
+        headers=headers,
+    )
+    assert missing.status_code == 422
+    not_client = await client.post(
+        "/api/staff-shifts/requests",
+        json={**body, "client_unit_id": staff["id"]},
+        headers=headers,
+    )
+    assert not_client.status_code == 422
+    wrong_team = await client.post(
+        "/api/staff-shifts/requests",
+        json={**body, "client_unit_id": other.json()["id"]},
+        headers=headers,
+    )
+    assert wrong_team.status_code == 422
+
+    created = await client.post(
+        "/api/staff-shifts/requests",
+        json={**body, "client_unit_id": sample_unit["id"]},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["client_code"] == sample_unit["code"]
+    assert created.json()["client_name"] == sample_unit["full_name"]

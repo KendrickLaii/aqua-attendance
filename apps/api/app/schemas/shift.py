@@ -88,6 +88,9 @@ class ShiftOut(BaseModel):
     color: str
     notes: str | None = None
     template_id: uuid.UUID | None = None
+    client_unit_id: uuid.UUID | None = None
+    client_code: str | None = None
+    client_name: str | None = None
     created_by_id: uuid.UUID | None = None
     updated_by_id: uuid.UUID | None = None
     created_at: datetime
@@ -124,6 +127,7 @@ class ShiftRequestCreate(BaseModel):
     color: str = Field(pattern=HEX_COLOR)
     notes: str | None = None
     template_id: uuid.UUID | None = None
+    client_unit_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _validate_times(self) -> Self:
@@ -142,6 +146,9 @@ class ShiftRequestOut(BaseModel):
     color: str
     notes: str | None = None
     template_id: uuid.UUID | None = None
+    client_unit_id: uuid.UUID | None = None
+    client_code: str | None = None
+    client_name: str | None = None
     status: str
     reject_reason: str | None = None
     shift_id: uuid.UUID | None = None
@@ -180,6 +187,12 @@ class StaffShiftLoginOut(BaseModel):
 class StaffShiftWeek(BaseModel):
     shifts: list[ShiftOut]
     requests: list[ShiftRequestOut]
+
+
+class StaffClientOut(BaseModel):
+    id: uuid.UUID
+    code: str
+    full_name: str
 
 
 class StaffLocationOut(BaseModel):

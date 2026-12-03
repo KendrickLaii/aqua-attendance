@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
 import {
+  type StaffClient,
   type StaffLocation,
   type StaffShiftMe,
   type StaffShiftRequest,
   cancelStaffShiftRequest,
   createStaffShiftRequest,
+  fetchStaffClients,
   fetchStaffLocations,
   fetchStaffMe,
   fetchStaffTemplates,
@@ -62,6 +64,7 @@ const requestOpen = ref(false)
 const requestDate = ref('')
 const requestBusy = ref(false)
 const requestError = ref('')
+
 const requestForm = reactive({
   location_id: '',
   template_id: '' as string,
@@ -70,7 +73,24 @@ const requestForm = reactive({
   title: '',
   color: '#1565C0',
   notes: '',
+  client_unit_id: null as string | null,
 })
+
+const clients = ref<StaffClient[]>([])
+const clientQuery = ref('')
+const clientsBusy = ref(false)
+let clientSearchTimer: ReturnType<typeof setTimeout> | undefined
+
+const clientItems = computed(() =>
+  clients.value.map(client => ({
+    value: client.id,
+    title: `${client.code} · ${client.full_name}`,
+  })),
+)
+
+function clientLabel(code: string | null, name: string | null) {
+  return [code, name].filter(Boolean).join(' · ')
+}
 
 function locationOf(id: string) {
   return locations.value.find(l => l.id === id)
@@ -115,6 +135,7 @@ async function loadWeek() {
   }
   catch (e) {
     loadError.value = formatApiError(e, 'Could not load your shifts.')
+
     const status = e && typeof e === 'object' && 'statusCode' in e ? (e as { statusCode?: number }).statusCode : undefined
     if (status === 401) {
       token.value = null
@@ -169,6 +190,7 @@ function openRequest(date: string) {
   requestDate.value = date
   requestError.value = ''
   requestForm.location_id = locations.value[0]?.id ?? ''
+
   const template = templates.value[0]
 
   requestForm.template_id = template?.id ?? ''
@@ -177,7 +199,47 @@ function openRequest(date: string) {
   requestForm.title = template?.name ?? ''
   requestForm.color = template?.color ?? '#1565C0'
   requestForm.notes = ''
+  requestForm.client_unit_id = null
+  clientQuery.value = ''
+  clients.value = []
   requestOpen.value = true
+  loadClients('').catch(() => undefined)
+}
+
+async function loadClients(query: string) {
+  if (!requestForm.location_id) {
+    clients.value = []
+
+    return
+  }
+  clientsBusy.value = true
+  try {
+    const rows = await fetchStaffClients(requestForm.location_id, query.trim())
+    const selected = clients.value.find(client => client.id === requestForm.client_unit_id)
+
+    clients.value = selected && !rows.some(client => client.id === selected.id) ? [selected, ...rows] : rows
+  }
+  catch {
+    clients.value = []
+  }
+  finally {
+    clientsBusy.value = false
+  }
+}
+
+function onClientSearch(value: string) {
+  clientQuery.value = value
+  if (clientSearchTimer)
+    clearTimeout(clientSearchTimer)
+  clientSearchTimer = setTimeout(() => {
+    loadClients(value).catch(() => undefined)
+  }, 250)
+}
+
+function onLocationChange() {
+  requestForm.client_unit_id = null
+  clientQuery.value = ''
+  loadClients('').catch(() => undefined)
 }
 
 function applyTemplate(template: ShiftTemplate) {
@@ -189,8 +251,16 @@ function applyTemplate(template: ShiftTemplate) {
 }
 
 async function submitRequest() {
-  requestBusy.value = true
   requestError.value = ''
+
+  const typed = clientQuery.value.trim()
+  const picked = clientItems.value.find(item => item.value === requestForm.client_unit_id)
+  if (typed && (!picked || picked.title !== typed)) {
+    requestError.value = 'Choose a client from the list.'
+
+    return
+  }
+  requestBusy.value = true
   try {
     await createStaffShiftRequest({
       location_id: requestForm.location_id,
@@ -201,6 +271,7 @@ async function submitRequest() {
       color: requestForm.color,
       notes: requestForm.notes.trim() || null,
       template_id: requestForm.template_id || null,
+      client_unit_id: requestForm.client_unit_id,
     })
     requestOpen.value = false
     await loadWeek()
@@ -393,13 +464,17 @@ async function cancelRequest(id: string) {
                 v-for="shift in itemsOn(date).shifts"
                 :key="shift.id"
                 class="shift-block"
-                :style="{ '--shift-bg': shift.color, color: readableTextColor(shift.color) }"
+                :style="{ '--shift-bg': shift.color, 'color': readableTextColor(shift.color) }"
               >
                 <span class="shift-time">{{ hhmm(shift.start_time) }}–{{ hhmm(shift.end_time) }}</span>
                 <span
                   v-if="shift.title"
                   class="shift-title"
                 >{{ shift.title }}</span>
+                <span
+                  v-if="clientLabel(shift.client_code ?? null, shift.client_name ?? null)"
+                  class="shift-sub"
+                >{{ clientLabel(shift.client_code ?? null, shift.client_name ?? null) }}</span>
                 <span
                   v-if="shift.notes"
                   class="shift-notes"
@@ -421,6 +496,10 @@ async function cancelRequest(id: string) {
                   v-if="request.title"
                   class="shift-title"
                 >{{ request.title }}</span>
+                <span
+                  v-if="clientLabel(request.client_code, request.client_name)"
+                  class="shift-sub"
+                >{{ clientLabel(request.client_code, request.client_name) }}</span>
                 <span
                   class="shift-sub"
                   :title="locationFull(request.location_id)"
@@ -528,6 +607,22 @@ async function cancelRequest(id: string) {
             v-model="requestForm.location_id"
             :items="locations.map(l => ({ title: locationFull(l.id), value: l.id }))"
             label="Location"
+            @update:model-value="onLocationChange"
+          />
+          <VAutocomplete
+            v-model="requestForm.client_unit_id"
+            class="mt-2"
+            :items="clientItems"
+            item-title="title"
+            item-value="value"
+            label="Client"
+            placeholder="Code or name"
+            clearable
+            no-filter
+            :loading="clientsBusy"
+            :menu-props="{ maxHeight: 280 }"
+            no-data-text="No matching client"
+            @update:search="onClientSearch"
           />
           <div class="d-flex gap-3 mt-2">
             <VTextField

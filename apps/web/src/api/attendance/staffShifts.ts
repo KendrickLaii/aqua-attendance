@@ -38,6 +38,12 @@ export interface StaffLocation {
   name_zh: string | null
 }
 
+export interface StaffClient {
+  id: string
+  code: string
+  full_name: string
+}
+
 export interface StaffShiftRequest {
   id: string
   unit_id: string
@@ -49,6 +55,9 @@ export interface StaffShiftRequest {
   color: string
   notes: string | null
   template_id: string | null
+  client_unit_id: string | null
+  client_code: string | null
+  client_name: string | null
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'
   reject_reason: string | null
   shift_id: string | null
@@ -90,6 +99,10 @@ export async function fetchStaffLocations(): Promise<StaffLocation[]> {
   return await staffFetch('/staff-shifts/locations')
 }
 
+export async function fetchStaffClients(locationId: string, query: string): Promise<StaffClient[]> {
+  return await staffFetch('/staff-shifts/clients', { params: { location_id: locationId, q: query } })
+}
+
 export async function createStaffShiftRequest(payload: {
   location_id: string
   shift_date: string
@@ -99,6 +112,7 @@ export async function createStaffShiftRequest(payload: {
   color: string
   notes?: string | null
   template_id?: string | null
+  client_unit_id?: string | null
 }): Promise<StaffShiftRequest> {
   return await staffFetch('/staff-shifts/requests', { method: 'POST', body: payload })
 }

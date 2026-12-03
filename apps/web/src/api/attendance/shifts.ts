@@ -34,6 +34,9 @@ export interface Shift {
   color: string
   notes: string | null
   template_id: string | null
+  client_unit_id?: string | null
+  client_code?: string | null
+  client_name?: string | null
   created_by_id: string | null
   updated_by_id: string | null
   created_at: string
@@ -113,6 +116,9 @@ export interface ShiftRequest {
   updated_at: string
   unit_code: string | null
   unit_name: string | null
+  client_unit_id: string | null
+  client_code: string | null
+  client_name: string | null
 }
 
 export async function listShiftRequests(status: ShiftRequest['status'] = 'pending'): Promise<ShiftRequest[]> {

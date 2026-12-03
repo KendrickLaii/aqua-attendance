@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime, time, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attendance_tz import attendance_today
@@ -76,9 +76,62 @@ def copy_request_to_shift(request: ShiftRequest, *, admin_id: uuid.UUID) -> Shif
         color=request.color,
         notes=request.notes,
         template_id=request.template_id,
+        client_unit_id=request.client_unit_id,
         created_by_id=admin_id,
         updated_by_id=admin_id,
     )
+
+
+async def assert_client_on_team(
+    db: AsyncSession,
+    *,
+    client_unit_id: uuid.UUID,
+    location_id: uuid.UUID,
+) -> Unit:
+    """The client must already exist, be active, and be registered at this team."""
+    client = await db.get(Unit, client_unit_id)
+    if (
+        client is None
+        or client.unit_type != "student"
+        or not client.is_active
+        or client.registered_location_id != location_id
+    ):
+        raise HTTPException(status_code=422, detail="Choose a client registered at this team")
+    return client
+
+
+async def search_team_clients(
+    db: AsyncSession,
+    *,
+    location_id: uuid.UUID,
+    query: str,
+    limit: int = 40,
+) -> list[Unit]:
+    stmt = (
+        select(Unit)
+        .where(
+            Unit.unit_type == "student",
+            Unit.is_active.is_(True),
+            Unit.registered_location_id == location_id,
+        )
+        .order_by(Unit.code)
+        .limit(limit)
+    )
+    needle = query.strip().lower()
+    if needle:
+        like = f"%{needle}%"
+        stmt = stmt.where(
+            or_(func.lower(Unit.code).like(like), func.lower(Unit.full_name).like(like))
+        )
+    result = await db.scalars(stmt)
+    return list(result.all())
+
+
+async def units_by_id(db: AsyncSession, unit_ids: set[uuid.UUID]) -> dict[uuid.UUID, Unit]:
+    if not unit_ids:
+        return {}
+    rows = await db.scalars(select(Unit).where(Unit.id.in_(unit_ids)))
+    return {unit.id: unit for unit in rows.all()}
 
 
 def mark_reviewed(request: ShiftRequest, *, admin_id: uuid.UUID, status: str, reason: str | None = None) -> None:
