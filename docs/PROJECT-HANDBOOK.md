@@ -1631,6 +1631,10 @@ Locations 仍只存 **image URL 字串**（資料庫不存圖檔）。Admin 在 
 
 **Migration note**：Legacy single `photo_url` 於 migration `007` 遷移到 `main_photo_url`。
 
+### 9.2 Location 私人月份附件
+
+Superadmin 在 Location Management → **Attachments** 上傳圖片，按 `YYYY-MM` 歸檔。每個月最多 `ATTACHMENTS_PER_MONTH`（預設 2）張。可選月份（香港日曆）係**去年 1 月至今年 12 月，再加明年 1 月**（25 個月）。更早的月份在列出或上傳時清掉（列同檔案一齊刪）。`GET/POST /api/locations/{id}/attachments` 只限 superadmin。
+
 ---
 
 ## 10. 資料庫

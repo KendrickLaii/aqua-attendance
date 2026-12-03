@@ -36,6 +36,7 @@
 
 ### 變更
 
+- Location 私人附件可選月份改為去年 1 月至今年 12 月，再加明年 1 月（25 個月，香港日曆）。更早的檔案仍會自動刪除。不再使用 `ATTACHMENT_RETENTION_MONTHS`。
 - Mobile 拆成兩套可同時安裝的 APK。`preview`／`production` 連補習社（`57.180.114.85`，名稱 AQUA Attendance）；`preview-cpa`／`production-cpa` 連 CPA（`35.73.36.116`，名稱 AQUA ERP，套件 `com.aqua.erp`）。說明頁環境字改為 CPA 或補習社。
 - Location / Team 編輯視窗加寬。Photos 的 Icon 與 Main photo 並排，圖片置中，可拖放上傳；按 Preview 或點圖開大圖。Attachments 同樣以完整縮圖顯示，可點開預覽再下載。Inventory 貨品圖沿用同一個上傳格，也有預覽。
 - CORS 只允許 GET／POST／PUT／PATCH／DELETE／OPTIONS 和 `Authorization`、`Content-Type`、`Accept`、`Accept-Language`、`X-Request-ID` header（#M7）。
