@@ -20,6 +20,7 @@ from app.schemas.shift import (
     ShiftUpdate,
 )
 from app.services import audit_log as audit_log_svc
+from app.services.staff_shifts import assert_client_on_team, units_by_id
 
 MAX_RANGE_DAYS = 62
 
@@ -153,7 +154,7 @@ async def list_shifts(
     end: date = Query(description="Last day (inclusive)"),
     location_id: uuid.UUID | None = None,
     unit_id: uuid.UUID | None = None,
-) -> list[Shift]:
+) -> list[ShiftOut]:
     if end < start:
         raise HTTPException(status_code=422, detail="end must be on or after start")
     if (end - start).days >= MAX_RANGE_DAYS:
@@ -171,13 +172,25 @@ async def list_shifts(
     if unit_id:
         q = q.where(Shift.unit_id == unit_id)
     result = await db.execute(q.order_by(Shift.shift_date, Shift.start_time))
-    return list(result.scalars().all())
+    rows = list(result.scalars().all())
+    clients = await units_by_id(db, {row.client_unit_id for row in rows if row.client_unit_id})
+    listed: list[ShiftOut] = []
+    for row in rows:
+        item = ShiftOut.model_validate(row)
+        client = clients.get(row.client_unit_id) if row.client_unit_id else None
+        if client is not None:
+            item.client_code = client.code
+            item.client_name = client.full_name
+        listed.append(item)
+    return listed
 
 
 @router.post("", response_model=ShiftOut, status_code=status.HTTP_201_CREATED)
 async def create_shift(body: ShiftCreate, admin: AdminOnly, db: DB) -> Shift:
     await _assert_refs(db, body.unit_id, body.location_id, body.template_id)
     await require_team(db, admin, body.location_id)
+    if body.client_unit_id is not None:
+        await assert_client_on_team(db, client_unit_id=body.client_unit_id, location_id=body.location_id)
     shift = Shift(**body.model_dump(), created_by_id=admin.id, updated_by_id=admin.id)
     db.add(shift)
     await db.commit()
@@ -240,6 +253,7 @@ async def copy_week(body: ShiftCopyWeek, admin: AdminOnly, db: DB) -> ShiftCopyW
                 color=src.color,
                 notes=src.notes,
                 template_id=src.template_id,
+                client_unit_id=src.client_unit_id,
                 created_by_id=admin.id,
                 updated_by_id=admin.id,
             )
@@ -262,7 +276,7 @@ async def copy_week(body: ShiftCopyWeek, admin: AdminOnly, db: DB) -> ShiftCopyW
 async def update_shift(shift_id: uuid.UUID, body: ShiftUpdate, admin: AdminOnly, db: DB) -> Shift:
     shift = await _get_shift(db, shift_id)
     await require_team(db, admin, shift.location_id)
-    nullable = {"title", "notes", "template_id"}
+    nullable = {"title", "notes", "template_id", "client_unit_id"}
     update_data = body.model_dump(exclude_unset=True)
     old_values = {field: getattr(shift, field) for field in update_data}
     for field, value in update_data.items():
@@ -271,6 +285,8 @@ async def update_shift(shift_id: uuid.UUID, body: ShiftUpdate, admin: AdminOnly,
         setattr(shift, field, value)
     _assert_times(shift.start_time, shift.end_time)
     await _assert_refs(db, shift.unit_id, shift.location_id, shift.template_id)
+    if shift.client_unit_id is not None:
+        await assert_client_on_team(db, client_unit_id=shift.client_unit_id, location_id=shift.location_id)
     await require_team(db, admin, shift.location_id)
     shift.updated_by_id = admin.id
     await db.commit()

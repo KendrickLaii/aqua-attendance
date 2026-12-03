@@ -252,6 +252,10 @@ function shiftLabel(s: Shift, unit: Unit) {
                   class="shift-title"
                 >{{ s.title }}</span>
                 <span
+                  v-if="s.client_code || s.client_name"
+                  class="shift-sub"
+                >{{ [s.client_code, s.client_name].filter(Boolean).join(' · ') }}</span>
+                <span
                   v-if="showNotes && s.notes"
                   class="shift-notes"
                 >{{ s.notes }}</span>

@@ -220,6 +220,57 @@ async def test_copy_week_skips_duplicates_and_inactive(
     assert resp.json() == {"created": 0, "skipped": 4}
 
 
+async def test_shift_client_must_belong_to_the_team(
+    client: AsyncClient, admin_token: str, sample_location: dict, sample_location_b: dict, sample_unit: dict,
+):
+    staff = await _create_staff(client, admin_token, sample_location["id"])
+    other = await client.post(
+        "/api/units",
+        json={
+            "code": f"STU-{uuid.uuid4().hex[:6]}",
+            "full_name": "Other Team",
+            "unit_type": "student",
+            "registered_location_id": sample_location_b["id"],
+            "scan_location_ids": [sample_location_b["id"]],
+        },
+        headers=_auth(admin_token),
+    )
+    assert other.status_code == 201, other.text
+
+    rejected = await client.post(
+        "/api/shifts",
+        json={
+            "unit_id": staff["id"],
+            "location_id": sample_location["id"],
+            "shift_date": MONDAY,
+            "start_time": "09:00",
+            "end_time": "13:00",
+            "color": "#4CAF50",
+            "client_unit_id": other.json()["id"],
+        },
+        headers=_auth(admin_token),
+    )
+    assert rejected.status_code == 422
+
+    created = await _create_shift(
+        client, admin_token, staff, sample_location["id"], client_unit_id=sample_unit["id"],
+    )
+    assert created["client_unit_id"] == sample_unit["id"]
+
+    listed = await client.get(
+        "/api/shifts", params={"start": MONDAY, "end": MONDAY}, headers=_auth(admin_token),
+    )
+    match = next(row for row in listed.json() if row["id"] == created["id"])
+    assert match["client_code"] == sample_unit["code"]
+    assert match["client_name"] == sample_unit["full_name"]
+
+    cleared = await client.patch(
+        f"/api/shifts/{created['id']}", json={"client_unit_id": None}, headers=_auth(admin_token),
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["client_unit_id"] is None
+
+
 async def test_copy_week_requires_mondays(client: AsyncClient, admin_token: str):
     resp = await client.post(
         "/api/shifts/copy-week",

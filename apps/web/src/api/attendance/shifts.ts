@@ -53,6 +53,7 @@ export interface ShiftPayload {
   color: string
   notes?: string | null
   template_id?: string | null
+  client_unit_id?: string | null
 }
 
 // ---- Templates ----

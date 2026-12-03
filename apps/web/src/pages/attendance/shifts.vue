@@ -299,6 +299,7 @@ async function onDrop({ shiftId, unitId, date, copy }: { shiftId: string; unitId
         color: shift.color,
         notes: shift.notes,
         template_id: shift.template_id,
+        client_unit_id: shift.client_unit_id,
       })
       toast.show('Shift copied.')
     }

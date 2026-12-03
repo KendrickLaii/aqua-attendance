@@ -58,6 +58,7 @@ class ShiftCreate(BaseModel):
     color: str = Field(pattern=HEX_COLOR)
     notes: str | None = None
     template_id: uuid.UUID | None = None
+    client_unit_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _validate_times(self) -> Self:
@@ -75,6 +76,7 @@ class ShiftUpdate(BaseModel):
     color: str | None = Field(default=None, pattern=HEX_COLOR)
     notes: str | None = None
     template_id: uuid.UUID | None = None
+    client_unit_id: uuid.UUID | None = None
 
 
 class ShiftOut(BaseModel):

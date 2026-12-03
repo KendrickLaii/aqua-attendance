@@ -8,6 +8,7 @@ import {
   updateShift,
 } from '@/api/attendance/shifts'
 import type { LocationItem } from '@/api/attendance/locations'
+import { listUnits } from '@/api/attendance/units'
 import type { Unit } from '@/api/attendance/units'
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
 import { formatApiError } from '@/utils/formatApiDetail'
@@ -60,9 +61,21 @@ const emptyForm = () => ({
   color: SHIFT_COLORS[0] as string,
   notes: '',
   template_id: null as string | null,
+  client_unit_id: null as string | null,
 })
 
 const form = reactive(emptyForm())
+const clients = ref<Array<{ id: string; code: string; full_name: string }>>([])
+const clientQuery = ref('')
+const clientsBusy = ref(false)
+let clientSearchTimer: ReturnType<typeof setTimeout> | undefined
+
+const clientItems = computed(() =>
+  clients.value.map(client => ({
+    value: client.id,
+    title: `${client.code} · ${client.full_name}`,
+  })),
+)
 
 const timesValid = computed(() =>
   /^\d{2}:\d{2}$/.test(form.start_time)
@@ -154,6 +167,7 @@ watch(() => props.modelValue, open => {
   pendingLocationTimes = null
 
   const s = props.editingShift
+
   suppressLocationHours = true
   if (s) {
     Object.assign(form, {
@@ -166,9 +180,14 @@ watch(() => props.modelValue, open => {
       color: s.color,
       notes: s.notes ?? '',
       template_id: s.template_id,
+      client_unit_id: s.client_unit_id ?? null,
     })
+    clients.value = s.client_unit_id
+      ? [{ id: s.client_unit_id, code: s.client_code ?? '', full_name: s.client_name ?? '' }]
+      : []
   }
   else {
+    clients.value = []
     Object.assign(form, emptyForm(), {
       unit_id: props.initialUnitId ?? '',
       shift_date: props.initialDate ?? '',
@@ -181,11 +200,16 @@ watch(() => props.modelValue, open => {
       fillTimesFromLocation(form.location_id)
   }
   suppressLocationHours = false
+  clientQuery.value = ''
+  loadClients('').catch(() => undefined)
 })
 
 watch(() => form.location_id, locationId => {
   if (suppressLocationHours || !props.modelValue || !locationId)
     return
+  form.client_unit_id = null
+  clientQuery.value = ''
+  loadClients('').catch(() => undefined)
   fillTimesFromLocation(locationId)
 }, { flush: 'sync' })
 
@@ -221,6 +245,45 @@ function applyTemplate(t: ShiftTemplate) {
   })
 }
 
+async function loadClients(query: string) {
+  if (!form.location_id) {
+    clients.value = []
+
+    return
+  }
+  clientsBusy.value = true
+  try {
+    const rows = await listUnits({
+      unit_type: 'student',
+      is_active: true,
+      registered_location_id: form.location_id,
+      search: query.trim() || undefined,
+      page_size: 40,
+    })
+
+    const selected = clients.value.find(client => client.id === form.client_unit_id)
+    const next = rows.map(client => ({ id: client.id, code: client.code, full_name: client.full_name }))
+
+    clients.value = selected && !next.some(client => client.id === selected.id) ? [selected, ...next] : next
+  }
+  catch {
+    if (!form.client_unit_id)
+      clients.value = []
+  }
+  finally {
+    clientsBusy.value = false
+  }
+}
+
+function onClientSearch(value: string) {
+  clientQuery.value = value
+  if (clientSearchTimer)
+    clearTimeout(clientSearchTimer)
+  clientSearchTimer = setTimeout(() => {
+    loadClients(value).catch(() => undefined)
+  }, 250)
+}
+
 function close() {
   emit('update:modelValue', false)
 }
@@ -228,6 +291,13 @@ function close() {
 async function save() {
   if (!canSave.value)
     return
+  const typed = clientQuery.value.trim()
+  const picked = clientItems.value.find(item => item.value === form.client_unit_id)
+  if (typed && (!picked || picked.title !== typed)) {
+    saveError.value = 'Choose a client from the list.'
+
+    return
+  }
   saving.value = true
   saveError.value = ''
 
@@ -241,6 +311,7 @@ async function save() {
     color: form.color,
     notes: form.notes.trim() || null,
     template_id: form.template_id,
+    client_unit_id: form.client_unit_id,
   }
 
   try {
@@ -450,7 +521,25 @@ async function confirmDelete() {
           同一日同 {{ overlaps.map(s => `${hhmm(s.start_time)}–${hhmm(s.end_time)}`).join('、') }} 撞時間，不過照樣可以儲存。
         </VAlert>
       </VCardText>
-      <VCardActions>
+      <VCardActions class="px-4 pt-0 pb-4">
+        <VAutocomplete
+          v-model="form.client_unit_id"
+          class="client-field"
+          density="compact"
+          hide-details
+          :items="clientItems"
+          item-title="title"
+          item-value="value"
+          label="Client"
+          placeholder="Code or name"
+          clearable
+          no-filter
+          :loading="clientsBusy"
+          :disabled="!form.location_id"
+          :menu-props="{ maxHeight: 280 }"
+          no-data-text="No matching client"
+          @update:search="onClientSearch"
+        />
         <VBtn
           v-if="editingShift"
           color="error"
@@ -492,6 +581,12 @@ async function confirmDelete() {
 </template>
 
 <style scoped>
+.client-field {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 280px;
+}
+
 .shift-dialog-header {
   position: relative;
   padding-block: 18px 16px;
