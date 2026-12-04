@@ -64,6 +64,7 @@ const filterType = ref(props.fixedType ?? '')
 const filterActive = ref('')
 const filterAttendance = ref('')
 const filterEmployment = ref('')
+const filterLocation = ref('')
 const qrDialogsRef = ref<InstanceType<typeof UnitQrDialogs> | null>(null)
 
 const deleteConfirmOpen = ref(false)
@@ -109,6 +110,11 @@ const locationOptions = computed(() =>
     })),
 )
 
+const teamFilterOptions = computed(() => [
+  { title: t('All locations'), value: '' },
+  ...locationOptions.value,
+])
+
 const defaultLocationId = computed(() => locations.value[0]?.id ?? '')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize.value)))
@@ -143,7 +149,7 @@ const listCaption = computed(() => {
 })
 
 const showEmptyCreateCta = computed(() =>
-  !searchQuery.value && !filterActive.value && !filterAttendance.value
+  !searchQuery.value && !filterActive.value && !filterAttendance.value && !filterLocation.value
   && (filterType.value === (props.fixedType ?? '')),
 )
 
@@ -185,6 +191,7 @@ async function loadUnits(isRefresh = false, resetPage = false) {
       employment_type: filterEmployment.value === 'part_time' || filterEmployment.value === 'full_time'
         ? filterEmployment.value
         : undefined,
+      registered_location_id: filterLocation.value || undefined,
       page: page.value,
       page_size: pageSize.value,
     })
@@ -223,6 +230,10 @@ watch(filterAttendance, () => {
 })
 
 watch(filterEmployment, () => {
+  loadUnits(true, true)
+})
+
+watch(filterLocation, () => {
   loadUnits(true, true)
 })
 
@@ -428,15 +439,28 @@ function rowStatusChip(p: Unit) {
         />
       </VCol>
       <VCol
+        v-if="!fixedType"
         cols="12"
         sm="4"
         md="3"
       >
         <VSelect
-          v-if="!fixedType"
           v-model="filterType"
           :items="[{ title: 'All Types', value: '' }, ...typeOptions]"
           label="Type"
+          density="compact"
+          hide-details
+        />
+      </VCol>
+      <VCol
+        cols="12"
+        sm="4"
+        md="3"
+      >
+        <VSelect
+          v-model="filterLocation"
+          :items="teamFilterOptions"
+          :label="t('Location')"
           density="compact"
           hide-details
         />

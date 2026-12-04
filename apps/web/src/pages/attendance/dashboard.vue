@@ -6,7 +6,7 @@ import type { Unit } from '@/api/attendance/units'
 import { type BusinessHours, listLocations } from '@/api/attendance/locations'
 import { getAutoCheckoutStatus, triggerAutoCheckout } from '@/api/attendance/autoCheckout'
 import type { AttendanceEvent } from '@/api/attendance/events'
-import { ATTENDANCE_TIMEZONE, formatAttendanceDateLabel, formatAttendanceTime, getTodayRangeIso } from '@/utils/attendanceDisplay'
+import { ATTENDANCE_TIMEZONE, formatAttendanceDateLabel, formatAttendanceDateTime, formatAttendanceTime, getTodayRangeIso } from '@/utils/attendanceDisplay'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 
@@ -226,6 +226,21 @@ function onSiteKind(unit: Unit): OnSiteKind {
     return 'past_closing'
 
   return 'on_site_today'
+}
+
+function teamName(unit: Unit): string {
+  const location = unit.registered_location
+
+  return location?.name_en || location?.name_zh || location?.code || ''
+}
+
+function onSiteWhen(unit: Unit): string {
+  if (!unit.last_event_at)
+    return ''
+  if (isLastEventToday(unit.last_event_at))
+    return formatAttendanceTime(unit.last_event_at)
+
+  return formatAttendanceDateTime(unit.last_event_at)
 }
 
 function shouldDefaultSelect(unit: Unit): boolean {
@@ -516,12 +531,7 @@ async function confirmAutoCheckout() {
               {{ stillCheckedInCount }} currently on site
             </div>
             <div class="text-body-2">
-              During location hours this usually means people are still working.
-              After closing (e.g. past 18:00) they may be OT or overdue.
-              Overnight names can be a missed-checkout reminder —
-              {{ autoCheckoutEnabled
-                ? 'only run day-end checkout when you mean to close the day.'
-                : 'use Manual correction to close the day (auto-checkout is disabled).' }}
+              Open the list to see each person's {{ t('Location') }} and where they last checked in.
             </div>
           </div>
           <VBtn
@@ -723,7 +733,7 @@ async function confirmAutoCheckout() {
       v-model="autoCheckoutDialog"
       :title="onSiteDialogTitle"
       :icon="onSiteReadonly ? 'ri-map-pin-user-line' : 'ri-time-line'"
-      :max-width="560"
+      :max-width="640"
       :saving="autoCheckoutLoading"
       :error="autoCheckoutDialogError"
       :save-label="autoCheckoutSaveLabel"
@@ -734,44 +744,6 @@ async function confirmAutoCheckout() {
       @cancel="autoCheckoutDialog = false"
       @clear-error="autoCheckoutDialogError = ''"
     >
-      <VAlert
-        type="info"
-        variant="tonal"
-        density="compact"
-        class="mb-3"
-      >
-        This list is <strong>everyone currently marked on site</strong>.
-        <strong>On site today</strong> = still within location hours — usually leave them.
-        <strong>Past closing</strong> = after that location's close (may be OT or overdue).
-        <strong>Possible missed checkout</strong> = overnight reminder.
-        <template v-if="!onSiteReadonly">
-          Closing writes a <strong>23:59</strong> check-out (not the location close time).
-        </template>
-      </VAlert>
-
-      <p
-        v-if="onSiteReadonly"
-        class="text-body-2 text-medium-emphasis mb-4"
-      >
-        Read-only — day-end auto-checkout is disabled.
-        To close someone's day, use <strong>Manual correction</strong> on the
-        <RouterLink :to="{ name: 'attendance-log' }">
-          Log
-        </RouterLink>
-        or
-        <RouterLink :to="{ name: brand.key === 'cpa' ? 'attendance-clients' : 'attendance-units' }">
-          {{ brand.key === 'cpa' ? t('Student Management') : 'Units' }}
-        </RouterLink>
-        page so the real check-out time is recorded.
-      </p>
-      <p
-        v-else
-        class="text-body-2 text-medium-emphasis mb-4"
-      >
-        Unselected people stay on site so you can investigate later.
-        Past-closing and overnight names are selected by default.
-      </p>
-
       <div
         v-if="autoCheckoutCandidatesLoading"
         class="text-center py-6"
@@ -815,71 +787,92 @@ async function confirmAutoCheckout() {
           </span>
         </div>
 
-        <VList
-          density="compact"
-          max-height="320"
-          class="border rounded"
-        >
-          <VListItem
+        <div class="on-site-list">
+          <div
             v-for="unit in autoCheckoutCandidates"
             :key="unit.id"
+            class="on-site-person"
           >
-            <template #prepend>
-              <VCheckbox
-                v-if="!onSiteReadonly"
-                v-model="autoCheckoutSelectedIds"
-                :value="unit.id"
-                hide-details
-                density="compact"
-              />
-            </template>
-            <VListItemTitle class="d-flex flex-wrap align-center gap-1">
-              {{ unit.full_name }}
-              <VChip
-                :color="unit.unit_type === 'staff' ? 'info' : 'success'"
-                size="x-small"
-                label
-                :prepend-icon="unit.unit_type === 'staff' ? 'ri-user-line' : 'ri-graduation-cap-line'"
-              >
-                {{ typeLabel(unit.unit_type) }}
-              </VChip>
-              <VChip
-                v-if="onSiteKind(unit) === 'on_site_today'"
-                color="success"
-                size="x-small"
-                label
-                prepend-icon="ri-map-pin-user-line"
-              >
-                On site today
-              </VChip>
-              <VChip
-                v-else-if="onSiteKind(unit) === 'past_closing'"
-                color="warning"
-                size="x-small"
-                label
-                prepend-icon="ri-time-line"
-              >
-                Past closing
-              </VChip>
-              <VChip
-                v-else
-                color="error"
-                size="x-small"
-                label
-                prepend-icon="ri-error-warning-line"
-              >
-                Possible missed checkout
-              </VChip>
-            </VListItemTitle>
-            <VListItemSubtitle>
-              {{ unit.code }}
-              <span v-if="unit.last_event_at">
-                · last event {{ formatAttendanceTime(unit.last_event_at) }}
-              </span>
-            </VListItemSubtitle>
-          </VListItem>
-        </VList>
+            <VCheckbox
+              v-if="!onSiteReadonly"
+              v-model="autoCheckoutSelectedIds"
+              :value="unit.id"
+              hide-details
+              density="compact"
+              class="on-site-check"
+            />
+            <div class="on-site-body">
+              <div class="d-flex flex-wrap align-center justify-space-between gap-2">
+                <div class="on-site-who">
+                  <div class="text-body-1 font-weight-medium">
+                    {{ unit.full_name }}
+                  </div>
+                  <div class="text-caption text-medium-emphasis">
+                    {{ unit.code }}
+                    · {{ typeLabel(unit.unit_type) }}
+                  </div>
+                </div>
+                <VChip
+                  v-if="onSiteKind(unit) === 'on_site_today'"
+                  color="success"
+                  size="small"
+                  label
+                  prepend-icon="ri-map-pin-user-line"
+                >
+                  On site today
+                </VChip>
+                <VChip
+                  v-else-if="onSiteKind(unit) === 'past_closing'"
+                  color="warning"
+                  size="small"
+                  label
+                  prepend-icon="ri-time-line"
+                >
+                  Past closing
+                </VChip>
+                <VChip
+                  v-else
+                  color="error"
+                  size="small"
+                  label
+                  prepend-icon="ri-error-warning-line"
+                >
+                  Possible missed checkout
+                </VChip>
+              </div>
+              <dl class="on-site-facts">
+                <div v-if="teamName(unit)">
+                  <dt>{{ t('Location') }}</dt>
+                  <dd>{{ teamName(unit) }}</dd>
+                </div>
+                <div>
+                  <dt>Last check-in</dt>
+                  <dd>{{ unit.last_event_location || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>When</dt>
+                  <dd>{{ onSiteWhen(unit) || '—' }}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
       </template>
+      <p
+        v-if="onSiteReadonly"
+        class="text-caption text-medium-emphasis mt-3 mb-0"
+      >
+        Day-end checkout is off. Record the real check-out with Manual correction on the
+        <RouterLink :to="{ name: 'attendance-log' }">
+          Log
+        </RouterLink>.
+      </p>
+      <p
+        v-else-if="autoCheckoutCandidates.length > 0"
+        class="text-caption text-medium-emphasis mt-3 mb-0"
+      >
+        Unselected people stay on site. Closing writes a 23:59 check-out.
+      </p>
     </AttendanceFormDialog>
   </VContainer>
 </template>
@@ -892,5 +885,64 @@ async function confirmAutoCheckout() {
 .dashboard-table :deep(thead th),
 .dashboard-table :deep(tbody td) {
   vertical-align: middle;
+}
+
+.on-site-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+}
+
+.on-site-person {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+}
+
+.on-site-check {
+  flex: 0 0 auto;
+  margin-top: -2px;
+}
+
+.on-site-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.on-site-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.on-site-facts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.on-site-facts > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.on-site-facts dt {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.on-site-facts dd {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 </style>

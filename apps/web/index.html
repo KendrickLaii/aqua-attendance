@@ -2,8 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/brands/yingda-logo.png" type="image/png" />
-    <link rel="apple-touch-icon" href="/brands/yingda-logo.png" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AQUA Attendance</title>
@@ -13,15 +11,11 @@
   <body>
     <div id="app">
       <div id="loading-bg">
-        <div class="loading-logo">
-          <!-- SVG Logo -->
-          <img
-            width="100"
-            height="100"
-            src="/brands/yingda-logo.png"
-            alt="盈達"
-          />
-        </div>
+        <div
+          class="loading-logo"
+          id="loading-logo"
+          hidden
+        ></div>
         <div class="loading">
           <div class="effect-1 effects"></div>
           <div class="effect-2 effects"></div>
@@ -52,6 +46,44 @@
           "--initial-loader-color",
           primaryColor,
         );
+
+      const yingdaLogo = "/brands/yingda-logo.png";
+
+      function showYingdaLoader() {
+        const slot = document.getElementById("loading-logo");
+        if (!slot || slot.dataset.ready === "1") return;
+        slot.dataset.ready = "1";
+        slot.hidden = false;
+        const img = document.createElement("img");
+        img.width = 100;
+        img.height = 100;
+        img.alt = "盈達";
+        img.src = yingdaLogo;
+        slot.appendChild(img);
+        for (const rel of ["icon", "apple-touch-icon"]) {
+          let link = document.querySelector(`link[rel="${rel}"]`);
+          if (!link) {
+            link = document.createElement("link");
+            link.rel = rel;
+            document.head.appendChild(link);
+          }
+          link.type = "image/png";
+          link.href = yingdaLogo;
+        }
+      }
+
+      const configured = "%VITE_ATTENDANCE_API_URL%";
+      const apiBase =
+        configured && !configured.startsWith("%")
+          ? configured.replace(/\/$/, "")
+          : "http://localhost:8000/api";
+
+      fetch(`${apiBase}/branding`)
+        .then((response) => response.json())
+        .then((data) => {
+          if (data && data.brand === "aqua") showYingdaLoader();
+        })
+        .catch(() => {});
     </script>
   </body>
 </html>

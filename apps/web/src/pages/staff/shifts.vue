@@ -388,6 +388,15 @@ async function cancelRequest(id: string) {
             >
               Sign in
             </VBtn>
+            <VBtn
+              block
+              variant="text"
+              class="mt-2"
+              prepend-icon="ri-arrow-left-line"
+              :to="{ name: 'attendance-login' }"
+            >
+              Back to sign in
+            </VBtn>
           </VForm>
         </VCard>
       </div>

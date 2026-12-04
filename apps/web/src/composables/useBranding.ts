@@ -13,7 +13,7 @@ const brand = ref<Brand>(resolveBrand('aqua'))
 
 let loadPromise: Promise<void> | null = null
 
-/** Tab icon follows the brand. The HTML default is the aqua mark. */
+/** Tab icon follows the brand. The splash logo is added only after aqua is confirmed. */
 function applyFavicon(href: string) {
   for (const rel of ['icon', 'apple-touch-icon'] as const) {
     let link = document.querySelector<HTMLLinkElement>(`link[rel='${rel}']`)
