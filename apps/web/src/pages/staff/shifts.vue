@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
+import ShiftWeekGrid from '@/components/attendance/shifts/ShiftWeekGrid.vue'
 import {
   type StaffClient,
   type StaffLocation,
@@ -10,6 +11,7 @@ import {
   fetchStaffClients,
   fetchStaffLocations,
   fetchStaffMe,
+  fetchStaffTeamWeek,
   fetchStaffTemplates,
   fetchStaffWeek,
   loginStaffShift,
@@ -28,9 +30,11 @@ import {
   addDays,
   formatDayHeader,
   formatWeekRange,
+  groupShiftsByCell,
   hhmm,
   isWeekend,
   mondayOf,
+  overlappingShiftIds,
   readableTextColor,
   toIsoDate,
   weekDates,
@@ -54,6 +58,8 @@ const weekStart = ref(mondayOf(new Date()))
 const today = toIsoDate(new Date())
 const dates = computed(() => weekDates(weekStart.value))
 const shifts = ref<Shift[]>([])
+const teamStaff = ref<{ id: string; code: string; full_name: string; is_active: boolean }[]>([])
+const teamShifts = ref<Shift[]>([])
 const requests = ref<StaffShiftRequest[]>([])
 const templates = ref<ShiftTemplate[]>([])
 const locations = ref<StaffLocation[]>([])
@@ -110,6 +116,10 @@ function locationFull(id: string) {
 
 const pendingCount = computed(() => requests.value.filter(r => r.status === 'pending').length)
 
+const teamShiftsByCell = computed(() => groupShiftsByCell(teamShifts.value))
+const teamOverlapIds = computed(() => overlappingShiftIds(teamShifts.value))
+const teamLocationById = computed(() => new Map(locations.value.map(location => [location.id, location])))
+
 function itemsOn(date: string) {
   return {
     shifts: shifts.value.filter(s => s.shift_date === date),
@@ -122,13 +132,16 @@ async function loadWeek() {
   pageBusy.value = true
   loadError.value = ''
   try {
-    const [week, templateList, locationList] = await Promise.all([
+    const [week, templateList, locationList, team] = await Promise.all([
       fetchStaffWeek(weekStart.value, addDays(weekStart.value, 6)),
       fetchStaffTemplates(),
       fetchStaffLocations(),
+      fetchStaffTeamWeek(weekStart.value, addDays(weekStart.value, 6)),
     ])
 
     shifts.value = week.shifts
+    teamStaff.value = team.staff
+    teamShifts.value = team.shifts
     requests.value = week.requests
     templates.value = templateList
     locations.value = locationList
@@ -181,6 +194,8 @@ async function handleLogout() {
   await logoutStaffShift()
   me.value = null
   shifts.value = []
+  teamStaff.value = []
+  teamShifts.value = []
   requests.value = []
 }
 
@@ -562,6 +577,32 @@ async function cancelRequest(id: string) {
             </section>
           </div>
         </VCard>
+
+        <section class="team-schedule">
+          <div class="text-h6 mb-2">
+            Shift Schedule
+          </div>
+          <VCard>
+            <ShiftWeekGrid
+              v-if="teamStaff.length"
+              readonly
+              :dates="dates"
+              :rows="teamStaff"
+              :shifts-by-cell="teamShiftsByCell"
+              :overlap-ids="teamOverlapIds"
+              :location-by-id="teamLocationById"
+              show-location
+              show-notes
+              :today="today"
+            />
+            <div
+              v-else
+              class="text-medium-emphasis pa-6"
+            >
+              No staff on your team.
+            </div>
+          </VCard>
+        </section>
       </template>
     </div>
 
@@ -780,6 +821,10 @@ async function cancelRequest(id: string) {
 
 .legend-dot-wait {
   border: 2px solid rgb(var(--v-theme-primary));
+}
+
+.team-schedule {
+  margin-top: 28px;
 }
 
 @media (max-width: 720px) {

@@ -191,6 +191,20 @@ class StaffShiftWeek(BaseModel):
     requests: list[ShiftRequestOut]
 
 
+class StaffTeamMember(BaseModel):
+    id: uuid.UUID
+    code: str
+    full_name: str
+    is_active: bool
+
+
+class StaffTeamWeek(BaseModel):
+    """Confirmed shifts for the staff member's own teams. Read-only."""
+
+    staff: list[StaffTeamMember]
+    shifts: list[ShiftOut]
+
+
 class StaffClientOut(BaseModel):
     id: uuid.UUID
     code: str

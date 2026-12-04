@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
-from sqlalchemy import false, func, select
+from sqlalchemy import false, func, or_, select
 from app.auth_cookies import clear_staff_shift_cookie, set_staff_shift_cookie
 from app.config import settings
 from app.deps import AdminOnly, CurrentStaff, DB
@@ -11,7 +11,7 @@ from app.models.location import Location
 from app.models.shift import Shift, ShiftTemplate
 from app.models.shift_request import ShiftRequest, ShiftRequestStatus
 from app.models.staff_profile import StaffProfile
-from app.models.unit import Unit, UnitStatus
+from app.models.unit import Unit, UnitStatus, unit_scan_locations
 from app.schemas.shift import (
     ShiftOut,
     ShiftRequestCreate,
@@ -24,6 +24,8 @@ from app.schemas.shift import (
     StaffShiftLoginOut,
     StaffShiftMe,
     StaffShiftWeek,
+    StaffTeamMember,
+    StaffTeamWeek,
 )
 from app.services import audit_log as audit_log_svc
 from app.services.auth import create_staff_shift_token, hash_password, verify_password
@@ -209,6 +211,78 @@ async def staff_week(
             _request_out(row, staff, clients.get(row.client_unit_id) if row.client_unit_id else None)
             for row in request_rows
         ],
+    )
+
+
+@router.get("/team-week", response_model=StaffTeamWeek)
+async def staff_team_week(
+    staff: CurrentStaff,
+    db: DB,
+    start: date = Query(description="First day (inclusive)"),
+    end: date = Query(description="Last day (inclusive)"),
+) -> StaffTeamWeek:
+    """Confirmed shifts on this staff member's teams. No other teams, no requests."""
+    if end < start:
+        raise HTTPException(status_code=422, detail="end must be on or after start")
+    if (end - start).days >= MAX_RANGE_DAYS:
+        raise HTTPException(status_code=422, detail=f"Date range cannot exceed {MAX_RANGE_DAYS} days")
+
+    from app.services.staff_shifts import allowed_location_ids
+
+    ids = await allowed_location_ids(db, staff)
+    if not ids:
+        return StaffTeamWeek(staff=[], shifts=[])
+
+    on_team = or_(
+        Unit.registered_location_id.in_(ids),
+        Unit.id.in_(
+            select(unit_scan_locations.c.unit_id).where(unit_scan_locations.c.location_id.in_(ids))
+        ),
+    )
+    roster = list(
+        (
+            await db.scalars(
+                select(Unit).where(Unit.unit_type == "staff", on_team).order_by(Unit.code, Unit.full_name)
+            )
+        ).all()
+    )
+    shift_rows = list(
+        (
+            await db.scalars(
+                select(Shift)
+                .where(Shift.location_id.in_(ids), Shift.shift_date >= start, Shift.shift_date <= end)
+                .order_by(Shift.shift_date, Shift.start_time)
+            )
+        ).all()
+    )
+    with_shifts = {row.unit_id for row in shift_rows}
+    visible = [unit for unit in roster if unit.is_active or unit.id in with_shifts]
+    missing = with_shifts - {unit.id for unit in visible}
+    if missing:
+        extra = list(
+            (
+                await db.scalars(
+                    select(Unit).where(Unit.id.in_(missing), Unit.unit_type == "staff")
+                )
+            ).all()
+        )
+        visible.extend(extra)
+        visible.sort(key=lambda unit: (unit.code, unit.full_name))
+    clients = await units_by_id(db, {row.client_unit_id for row in shift_rows if row.client_unit_id})
+    shift_out: list[ShiftOut] = []
+    for row in shift_rows:
+        item = ShiftOut.model_validate(row)
+        client = clients.get(row.client_unit_id) if row.client_unit_id else None
+        if client is not None:
+            item.client_code = client.code
+            item.client_name = client.full_name
+        shift_out.append(item)
+    return StaffTeamWeek(
+        staff=[
+            StaffTeamMember(id=unit.id, code=unit.code, full_name=unit.full_name, is_active=unit.is_active)
+            for unit in visible
+        ],
+        shifts=shift_out,
     )
 
 

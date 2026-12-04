@@ -91,6 +91,18 @@ export async function fetchStaffWeek(start: string, end: string): Promise<{ shif
   return await staffFetch('/staff-shifts/week', { params: { start, end } })
 }
 
+export interface StaffTeamMember {
+  id: string
+  code: string
+  full_name: string
+  is_active: boolean
+}
+
+/** Confirmed shifts for the teams this staff member belongs to. */
+export async function fetchStaffTeamWeek(start: string, end: string): Promise<{ staff: StaffTeamMember[]; shifts: Shift[] }> {
+  return await staffFetch('/staff-shifts/team-week', { params: { start, end } })
+}
+
 export async function fetchStaffTemplates(): Promise<ShiftTemplate[]> {
   return await staffFetch('/staff-shifts/templates')
 }

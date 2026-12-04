@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import type { LocationItem } from '@/api/attendance/locations'
 import type { Shift } from '@/api/attendance/shifts'
-import type { Unit } from '@/api/attendance/units'
 import {
   avatarColor,
   cellKey,
@@ -14,22 +12,32 @@ import {
   totalMinutes,
 } from '@/utils/shiftDisplay'
 
-const props = defineProps<{
+export interface ShiftGridStaff {
+  id: string
+  full_name: string
+  code: string
+  is_active: boolean
+}
+
+const props = withDefaults(defineProps<{
   dates: string[]
-  rows: Unit[]
+  rows: ShiftGridStaff[]
   shiftsByCell: Map<string, Shift[]>
   overlapIds: Set<string>
-  locationById: Map<string, LocationItem>
+  locationById: Map<string, { name_en?: string | null }>
   showLocation: boolean
   showNotes: boolean
   today: string
-}>()
+  readonly?: boolean
+}>(), {
+  readonly: false,
+})
 
 const emit = defineEmits<{
-  add: [unit: Unit, date: string, target: HTMLElement]
+  add: [unit: ShiftGridStaff, date: string, target: HTMLElement]
   edit: [shift: Shift]
   drop: [payload: { shiftId: string; unitId: string; date: string; copy: boolean }]
-  printStaff: [unit: Unit]
+  printStaff: [unit: ShiftGridStaff]
 }>()
 
 const cellShifts = (unitId: string, date: string) => props.shiftsByCell.get(cellKey(unitId, date)) ?? []
@@ -61,6 +69,8 @@ const dragOverKey = ref<string | null>(null)
 const isCopy = (e: DragEvent) => e.ctrlKey || e.altKey || e.metaKey
 
 function onDragStart(e: DragEvent, shift: Shift) {
+  if (props.readonly)
+    return
   draggingId.value = shift.id
   e.dataTransfer?.setData('text/plain', shift.id)
   if (e.dataTransfer)
@@ -72,8 +82,8 @@ function onDragEnd() {
   dragOverKey.value = null
 }
 
-function onDragOver(e: DragEvent, unit: Unit, date: string) {
-  if (!draggingId.value || !unit.is_active)
+function onDragOver(e: DragEvent, unit: ShiftGridStaff, date: string) {
+  if (props.readonly || !draggingId.value || !unit.is_active)
     return
   e.preventDefault()
   if (e.dataTransfer)
@@ -81,7 +91,9 @@ function onDragOver(e: DragEvent, unit: Unit, date: string) {
   dragOverKey.value = cellKey(unit.id, date)
 }
 
-function onDrop(e: DragEvent, unit: Unit, date: string) {
+function onDrop(e: DragEvent, unit: ShiftGridStaff, date: string) {
+  if (props.readonly)
+    return
   const shiftId = draggingId.value
   if (!shiftId || !unit.is_active)
     return
@@ -90,18 +102,21 @@ function onDrop(e: DragEvent, unit: Unit, date: string) {
   onDragEnd()
 }
 
-function onCellClick(e: MouseEvent, unit: Unit, date: string) {
-  if (unit.is_active)
-    emit('add', unit, date, e.currentTarget as HTMLElement)
+function onCellClick(e: MouseEvent, unit: ShiftGridStaff, date: string) {
+  if (props.readonly || !unit.is_active || (e.target as HTMLElement).closest('.shift-block, .add-slot'))
+    return
+  emit('add', unit, date, e.currentTarget as HTMLElement)
 }
 
-function onAddClick(e: MouseEvent, unit: Unit, date: string) {
+function onAddClick(e: MouseEvent, unit: ShiftGridStaff, date: string) {
+  if (props.readonly)
+    return
   const cell = (e.currentTarget as HTMLElement).closest('td') as HTMLElement
 
   emit('add', unit, date, cell)
 }
 
-function shiftLabel(s: Shift, unit: Unit) {
+function shiftLabel(s: Shift, unit: ShiftGridStaff) {
   return [
     `${unit.full_name}`,
     `${hhmm(s.start_time)}–${hhmm(s.end_time)}`,
@@ -185,6 +200,7 @@ function shiftLabel(s: Shift, unit: Unit) {
                 </div>
               </div>
               <IconBtn
+                v-if="!readonly"
                 size="small"
                 class="row-print ms-auto"
                 :aria-label="`Print ${u.full_name}'s schedule`"
@@ -210,7 +226,7 @@ function shiftLabel(s: Shift, unit: Unit) {
             :class="{
               'today': d === today,
               'weekend': isWeekend(d),
-              'clickable': u.is_active,
+              'clickable': !readonly && u.is_active,
               'drag-over': dragOverKey === cellKey(u.id, d),
             }"
             @click="onCellClick($event, u, d)"
@@ -219,16 +235,17 @@ function shiftLabel(s: Shift, unit: Unit) {
             @drop="onDrop($event, u, d)"
           >
             <div class="cell-stack">
-              <button
+              <component
+                :is="readonly ? 'div' : 'button'"
                 v-for="s in cellShifts(u.id, d)"
                 :key="s.id"
                 type="button"
                 class="shift-block"
-                :class="{ dragging: draggingId === s.id, overlap: overlapIds.has(s.id) }"
+                :class="{ dragging: draggingId === s.id, overlap: overlapIds.has(s.id), readonly }"
                 :style="{ '--shift-bg': s.color, 'color': readableTextColor(s.color) }"
-                :draggable="u.is_active"
-                :aria-label="`Edit shift: ${shiftLabel(s, u)}`"
-                @click.stop="emit('edit', s)"
+                :draggable="!readonly && u.is_active"
+                :aria-label="readonly ? shiftLabel(s, u) : `Edit shift: ${shiftLabel(s, u)}`"
+                @click.stop="!readonly && emit('edit', s)"
                 @dragstart="onDragStart($event, s)"
                 @dragend="onDragEnd"
               >
@@ -276,10 +293,10 @@ function shiftLabel(s: Shift, unit: Unit) {
                     {{ s.notes }}
                   </div>
                 </VTooltip>
-              </button>
+              </component>
 
               <button
-                v-if="u.is_active"
+                v-if="!readonly && u.is_active"
                 type="button"
                 class="add-slot"
                 :class="{ empty: !cellShifts(u.id, d).length }"
@@ -476,6 +493,13 @@ thead .staff-col {
 .shift-block:hover {
   box-shadow: 0 3px 8px rgba(0, 0, 0, 18%);
   transform: translateY(-1px);
+}
+
+.shift-block.readonly,
+.shift-block.readonly:hover {
+  cursor: default;
+  transform: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 12%);
 }
 
 .shift-block:focus-visible {

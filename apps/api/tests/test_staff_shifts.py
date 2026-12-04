@@ -353,3 +353,43 @@ async def test_staff_request_client_must_belong_to_the_team(
     assert created.status_code == 201, created.text
     assert created.json()["client_code"] == sample_unit["code"]
     assert created.json()["client_name"] == sample_unit["full_name"]
+
+
+async def test_staff_team_week_is_own_team_only(
+    client: AsyncClient, admin_token: str, sample_location: dict, sample_location_b: dict
+):
+    mine = await _create_staff(client, admin_token, sample_location["id"], full_name="Mine Staff")
+    colleague = await _create_staff(client, admin_token, sample_location["id"], full_name="Colleague")
+    other = await _create_staff(client, admin_token, sample_location_b["id"], full_name="Other Team")
+    pin = await _set_pin(client, admin_token, mine["id"])
+    headers = _auth((await _login(client, mine["code"], pin)).json()["access_token"])
+
+    for unit, location in ((colleague, sample_location), (other, sample_location_b)):
+        created = await client.post(
+            "/api/shifts",
+            json={
+                "unit_id": unit["id"],
+                "location_id": location["id"],
+                "shift_date": FUTURE,
+                "start_time": "09:00",
+                "end_time": "13:00",
+                "color": "#4CAF50",
+                "title": unit["full_name"],
+            },
+            headers=_auth(admin_token),
+        )
+        assert created.status_code == 201, created.text
+
+    week = await client.get(
+        "/api/staff-shifts/team-week",
+        params={"start": FUTURE, "end": FUTURE},
+        headers=headers,
+    )
+    assert week.status_code == 200, week.text
+    body = week.json()
+    ids = {row["id"] for row in body["staff"]}
+    assert colleague["id"] in ids
+    assert mine["id"] in ids
+    assert other["id"] not in ids
+    assert [row["title"] for row in body["shifts"]] == ["Colleague"]
+    assert "requests" not in body
