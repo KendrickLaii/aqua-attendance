@@ -100,6 +100,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 - 請求可帶明確的 `event_type`（`check_in` / `check_out`）；未帶時依 `attendance_status` 自動切換：`checked_out` → `check_in`；`checked_in` → `check_out`
 - 若最後一次 event 在**前一日（Asia/Hong_Kong）**，下一次掃描一律從 `check_in` 開始（處理跨夜）
 - 管理員可透過 `POST /api/attendance/manual` 手動校正；亦可 `POST /api/attendance/{id}/void` 作廢事件
+- 儀表板「currently on site」橫額只講有幾多人和叫人開名單。名單每人分行顯示註冊 Team（`registered_location`）、最後打卡地點（`last_event_location`）同時間。最後事件係香港今日只顯示時間，否則顯示日期加時間。長文字換行。關閉當日的說明放在名單下面。
 
 ### 1.5 防重複掃描（Debounce）
 
@@ -343,7 +344,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 **員工**（`/staff/shifts`，唔入側欄；admin 登入頁有 Staff shift login）
 
-- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。用員工編號 + PIN 登入，上面只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。過去日期唔可以再申請。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
+- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。登入卡有 Back to sign in，返回 ERP 登入頁。用員工編號 + PIN 登入，上面只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。過去日期唔可以再申請。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
 - 個人週曆下面有 **Shift Schedule**（`GET /api/staff-shifts/team-week`）：只讀，同一週，只顯示自己所屬 Team（登記地點或可打卡地點）的已確認更，包括同事。其他 Team 的更、待批申請、新增／匯出／複製都不在這頁。
 - PIN：員工編輯框 Generate shift PIN / Reset shift PIN。儲存員工之後先可以產生。明文只顯示一次，要即場交俾員工。
 

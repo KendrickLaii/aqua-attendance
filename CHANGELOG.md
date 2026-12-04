@@ -14,6 +14,9 @@
 
 ### 新增
 
+- 員工更表登入卡加 Back to sign in，返回 ERP 登入頁。
+- Staff Management 可按 Team（Aqua 叫 Location）篩選。篩選列不再留一個空的 Type 欄。
+- 儀表板「currently on site」名單每人分行顯示 Team、最後打卡地點和時間。長文字換行，不再省略。說明改放名單下面。
 - 員工更表頁下面加只讀 Shift Schedule（`GET /api/staff-shifts/team-week`）。只顯示該員工所屬 Team 的已確認更，包括同事。不能改、不能匯出。
 - CPA 手動發票只留 Add line 和 Space。Add line 留空會印成一整行空白；打了說明和價錢就係一項費用。Space 是兩項之間的半行空隙，不會被下一項蓋掉。
 - 有分成嘅薪資列印：第一頁保持原本糧單，第二頁印佣金 summary（已收發票、credit note、awaiting payment）。無分成仍然只印糧單。糧單抬頭公司名同 PAYROLL SLIP 同一字級。
@@ -31,7 +34,7 @@
 
 ### 變更
 
-- 補習社（aqua）網頁側欄、登入頁、載入畫面、瀏覽器圖示，以及手機 app 的 icon、splash、登入標誌，改用盈達標誌。CPA 仍然用 E 標誌。未載入品牌前的網頁載入畫面先顯示盈達，CPA 在 branding 返回後換成 E。
+- 補習社（aqua）網頁側欄、登入頁、載入畫面、瀏覽器圖示，以及手機 app 的 icon、splash、登入標誌，改用盈達標誌。CPA 仍然用 E 標誌。網頁載入畫面的盈達標誌只在確認是補習社後出現，CPA 載入時只有轉圈。
 - 個人工時表改成 Time Record Sheet。欄位是 Date、Shift、Client ID、Time、Location (ENG)、Hour (*)、Note，七欄固定寬度放在 A4 直向。Date 印星期加日/月/年。Client ID 有編號印編號，否則印名稱。
 - 服務（課程）表加 Team 欄，在 Name 同 Subject 之間。
 - 發票統計卡底下只留月份，不再重複 Team 名稱。
