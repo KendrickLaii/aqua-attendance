@@ -35,7 +35,7 @@ const isCpa = computed(() => brand.value.key === 'cpa')
 const coursesScroll = ref<HTMLElement | null>(null)
 const offeringsScroll = ref<HTMLElement | null>(null)
 
-type SpuSortKey = 'code' | 'name' | 'subject'
+type SpuSortKey = 'code' | 'name' | 'team' | 'subject'
 type SkuSortKey = 'code' | 'name' | 'billing' | 'price' | 'students'
 
 const spuSort = reactive<TableSort<SpuSortKey>>({ key: 'code', dir: 1 })
@@ -46,6 +46,8 @@ const panelModel = computed({
   set: value => emit('update:catalogPanel', value),
 })
 
+const locationName = (id: string | null) => props.locations.find(l => l.id === id)?.name_en ?? '—'
+
 const selectedSpu = computed(() => props.spus.find(s => s.id === props.selectedSpuId) ?? null)
 const rosterSku = computed(() => props.skus.find(k => k.id === props.rosterSkuId) ?? null)
 
@@ -53,6 +55,7 @@ const sortedSpus = computed(() => {
   const pick: Record<SpuSortKey, (s: CourseSpu) => string | null> = {
     code: s => s.code,
     name: s => s.name_zh,
+    team: s => locationName(s.location_id),
     subject: s => s.subject,
   }
 
@@ -81,7 +84,6 @@ function inClassLabel(sku: CourseSku): string {
   return String(count)
 }
 
-const locationName = (id: string | null) => props.locations.find(l => l.id === id)?.name_en ?? '—'
 const staffName = (id: string | null | undefined) => props.staffUnits.find(u => u.id === id)?.full_name ?? ''
 
 function scrollRowInCatalog(container: HTMLElement | null) {
@@ -176,6 +178,18 @@ defineExpose({ scrollCatalogSelection })
                 </th>
                 <th
                   class="sortable"
+                  @click="toggleSort(spuSort, 'team')"
+                >
+                  {{ t('Location') }}
+                  <VIcon
+                    :icon="sortIconFor(spuSort, 'team')"
+                    size="14"
+                    class="ms-1 sort-icon"
+                    :class="{ 'sort-icon--active': spuSort.key === 'team' }"
+                  />
+                </th>
+                <th
+                  class="sortable"
                   @click="toggleSort(spuSort, 'subject')"
                 >
                   Subject
@@ -209,6 +223,7 @@ defineExpose({ scrollCatalogSelection })
                     inactive
                   </VChip>
                 </td>
+                <td>{{ locationName(spu.location_id) }}</td>
                 <td>{{ spu.subject ?? '—' }}</td>
                 <td class="text-end">
                   <VBtn
@@ -238,7 +253,7 @@ defineExpose({ scrollCatalogSelection })
               </tr>
               <tr v-if="spus.length === 0">
                 <td
-                  colspan="4"
+                  colspan="5"
                   class="text-center text-medium-emphasis py-6"
                 >
                   No {{ t('courses') }} yet. Click <strong>{{ t('Add Course') }}</strong> to create one.
