@@ -235,6 +235,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 - 選 SPU → 選 SKU（或 Class 下拉）→ 該班名冊。
+- 課程表在 Name 同 Subject 之間有 Team（Aqua 叫 Location），顯示 `course_spus.location_id` 的名稱，可以按這欄排序。Superadmin 睇全部 Team 時用這欄分辨同一編號屬於哪一隊。
 - Class Offerings 表有 **In class** 欄：該班現正在讀（`status=active`）的學生人數。有容量時顯示 `人數 / 容量`。已 Leave class 的不計。Join／Leave／Back in class 後即時更新。
 - 名冊掣名：**Join class** / **Leave class** / **Back in class** / **Renew**（月費、有結束日）／**Set end**（月費、Ongoing）／**Remove record**。按鈕英文；提示同確認框粵語。「Join a student」揀咗已在班嘅學生時個掣會變 **Top up sessions**（堂費）或 **Update**（月費）。
 - **月費續報**：人仲喺 In class 時撳 **Renew**，同一筆報名把結束日拉長（預設下一個月最後一日，可改）。Ongoing（無結束日）用 **Set end** 設最後計費日。
@@ -275,7 +276,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 #### 手動發票
 
 - `POST /api/tuition-invoices/manual`：自由行項目；行上加 `purchase_id` 可結算堂費購買（私補主路徑）— 行上打的 `fee` 就係實收價（購買可無價），堂數永遠用 purchase 嘅數量；建立即 `issued` 並派號，可列印、之後 Mark paid / Void。`fee` 可以係負數（credit note）；綁 `purchase_id` 嘅行不准負數。新單預設行數同上限嚟自品牌：`aqua` 開 1 行、最多 5 行（同之前一樣）；`cpa` 開 1 行、最多 100 行。列印：`aqua` 用現有學費發票（補到 5 行）；`cpa` 用 DRJ debit note（BILL TO 名稱一行、地址下一行，地址太長會在逗號後面換行，同一段地址不會被拆開，名稱不附編號，DN NO 係客戶編號/單號/年份，日期係日/月/年，描述、金額、總額係單上資料）。信頭用你提供的 letterhead 圖，logo 在左、信頭在右。頁尾仍是 SVG。付款方法讀該 Team 的 `details.invoice_payment`，冇填就留空。退款單兩邊都用原本嘅 credit note。
-- 幣種／備註（Migration **056**）：`tuition_invoices.currency`（`String(3)` NOT NULL 預設 `HKD`；schema 白名單 HKD／USD／CNY／EUR／GBP／SGD／JPY，其他 422）同 `top_notes`（Remark 1，可空；`notes` 即 Remark 2）。Manual create／PATCH 可帶兩者，PATCH 只准喺行項目可改嘅狀態（`draft`／`issued`）改；Generate 出嚟嘅單一律 HKD；由發票開 credit note 時前端預填原幣種。Web 只有 `invoicePrintTemplate === 'debit-note'`（CPA）先見 Currency、Remark 1（底部 Remark 改叫 Remark 2）同列印版本選擇；金額一律用 `formatInvoiceMoney(value, currency)`（符號 HK$／US$／RMB／€／£／S$／JP¥，兩位小數），列表統計卡用 `formatMoneyByCurrency` 按幣種合計（HKD 先、其後跟清單次序）。CPA 四格是 Bills、Invoice amount（未取消單合計）、Paid、To collect。Aqua 仍然是 To collect、Paid、Drafts、Bills。Debit note 列印：Remark 1 喺 `DEBIT NOTE` 標題下、Remark 2 喺明細表下；`AMOUNT (符號)`、`Total 符號`跟單幣種；真實行金額（Version 2 連單價／數量）為 0 印 `-`，空白補行維持空白。列印前彈出 `InvoicePrintVersionDialog`：Version 1 Full（DESCRIPTION／AMOUNT）、Version 2 `detailed`（DESCRIPTION／PRICE／QTY／AMOUNT）；`window.open` 必須喺版本按鈕 click 內同步呼叫。
+- 幣種／備註（Migration **056**）：`tuition_invoices.currency`（`String(3)` NOT NULL 預設 `HKD`；schema 白名單 HKD／USD／CNY／EUR／GBP／SGD／JPY，其他 422）同 `top_notes`（Remark 1，可空；`notes` 即 Remark 2）。Manual create／PATCH 可帶兩者，PATCH 只准喺行項目可改嘅狀態（`draft`／`issued`）改；Generate 出嚟嘅單一律 HKD；由發票開 credit note 時前端預填原幣種。Web 只有 `invoicePrintTemplate === 'debit-note'`（CPA）先見 Currency、Remark 1（底部 Remark 改叫 Remark 2）同列印版本選擇；金額一律用 `formatInvoiceMoney(value, currency)`（符號 HK$／US$／RMB／€／£／S$／JP¥，兩位小數），列表統計卡用 `formatMoneyByCurrency` 按幣種合計（HKD 先、其後跟清單次序）。CPA 四格是 Bills、Invoice amount（未取消單合計）、Paid、To collect。Aqua 仍然是 To collect、Paid、Drafts、Bills。統計卡底下只留月份（或 All months），不重複 Team 名稱；頁頂副題同 Team 篩選仍然有。CPA 手動發票只有 **Add line** 和 **Space**。Add line 留空（沒有說明、價錢、數量）會存成價錢 0 的空行，列印高度同正常行；打了說明和價錢就係費用。**Space** 列印成半行高（3.3mm），用來隔開上一項，加新行或加堂不會蓋掉它。Aqua 的空行仍然不儲存。Credit note 不會帶這兩種行。Debit note 列印：Remark 1 喺 `DEBIT NOTE` 標題下、Remark 2 喺明細表下；`AMOUNT (符號)`、`Total 符號`跟單幣種；真實行金額（Version 2 連單價／數量）為 0 印 `-`，空白補行維持空白。列印前彈出 `InvoicePrintVersionDialog`：Version 1 Full（DESCRIPTION／AMOUNT）、Version 2 `detailed`（DESCRIPTION／PRICE／QTY／AMOUNT）；`window.open` 必須喺版本按鈕 click 內同步呼叫。
 - `PATCH /api/tuition-invoices/{id}`：未 Paid 可改 `lines`／notes／staff／退款抬頭；Generated 行會保留 `enrollment_id`／SKU。Paid 或 Cancelled 連編號、行項目都唔准改 → 422，但 `payable_to_name`／`payee_name` 仍可改。
 - purchase 檢查在派號**之前**：購買須存在、屬所選學生、未被出單；失敗不消耗編號。void 手動發票後其 purchase 回復可出單。行項目 GET 會帶 `purchase_id`（如該行結算咗一條購買），Edit 要原封交返去，唔好拆咗連結。
 
@@ -342,7 +343,8 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 **員工**（`/staff/shifts`，唔入側欄；admin 登入頁有 Staff shift login）
 
-- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。用員工編號 + PIN 登入，只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。過去日期唔可以再申請。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
+- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。用員工編號 + PIN 登入，上面只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。過去日期唔可以再申請。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
+- 個人週曆下面有 **Shift Schedule**（`GET /api/staff-shifts/team-week`）：只讀，同一週，只顯示自己所屬 Team（登記地點或可打卡地點）的已確認更，包括同事。其他 Team 的更、待批申請、新增／匯出／複製都不在這頁。
 - PIN：員工編輯框 Generate shift PIN / Reset shift PIN。儲存員工之後先可以產生。明文只顯示一次，要即場交俾員工。
 
 Admin 週表其餘操作：
@@ -352,7 +354,7 @@ Admin 週表其餘操作：
 - 週次同分店寫入 URL（`?week=YYYY-MM-DD&location=`），重新整理或分享連結保留畫面。
 - 「Export」→「Print…」開列印對話框，或下載 CSV（UTF-8 BOM）。
 - 期間：**Week**（目前週）／**Month**（揀月份；預設為目前週所屬月份，即包含星期四嗰個月）。月份會另外載入該月嘅更（仍跟分店篩選）。
-- 版面：**Week grid**（全部人一張，A4 橫向，只限 Week）／**Personal schedule**（每人一張，A4 直向，逐日列時間、更名、時數同總時數；Month 會喺每個星期日後加「Week total」小計）。
+- 版面：**Week grid**（全部人一張，A4 橫向，只限 Week）／**Personal schedule**（每人一張 Time Record Sheet，A4 直向）。欄位固定七欄，方便一頁放完：Date（星期 + 日/月/年）、Shift、Client ID（有編號印編號，否則印名稱）、Time、Location (ENG)、Hour (*)、Note。Month 會喺每個星期日後加「Week total」小計。抬頭係 Time Record Sheet，下面一行 Month ended 加期間。
 - 揀印邊啲人：全部顯示中嘅員工／只印該期間有更嘅員工／自己揀（可多選）。員工名旁邊嘅列印掣 = 直接揀咗嗰個人 + Personal schedule；想印佢成個月就喺對話框轉 Month。
 - 開關（switch）：備註、休息日（Off）、每人一頁、簽名欄（員工簽名確認報更）。版面同開關會存喺瀏覽器 `localStorage`（`aqua.shiftPrint.prefs`），每部機記住自己嘅預設，例如簽名欄一直開住。揀「All locations」時每更會顯示分店。
 
@@ -511,7 +513,7 @@ API（AdminOnly，仍受 `INVENTORY_ENABLED` 把關）：
 
 ### 1.15 品牌（Per-server Brand）
 
-同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，所有覆寫對 aqua 係 no-op，畫面同以前完全一樣；demo 機設 `APP_BRAND=cpa`（用字仍然係 placeholder）。側欄、載入畫面同瀏覽器圖示兩邊都用同一張 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`、`apps/web/public/favicon.ico`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
+同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，用字同版面嘅覆寫對 aqua 係 no-op；標誌係盈達。demo 機設 `APP_BRAND=cpa`（用字仍然係 placeholder）。補習社（`aqua`）側欄、登入頁、載入畫面同瀏覽器圖示用盈達標誌（`apps/web/public/brands/yingda-logo.png`）。CPA 側欄同登入頁仍然用 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`）。`index.html` 載入畫面同未載入品牌前的圖示係盈達；CPA 要等 `GET /api/branding` 返回先換成 E。手機 app 的 icon、splash 同登入標誌跟 `EXPO_PUBLIC_APP_VARIANT`：`aqua` 用盈達（`apps/mobile/assets/logo-aqua.png`），`cpa` 用 E（`apps/mobile/assets/logo.png`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
 
 ---
 
@@ -683,7 +685,7 @@ Windows 無 OpenSSL：使用 WSL/Git Bash，或 PowerShell：
 
 API 會把上傳圖片寫進 Docker volume `uploads`（container 內 `/data/uploads`）。重新套用 `docker-compose.prod.yml` 後才會掛上；未掛 volume 則下次佈署圖會消失。
 
-> ⚠️ **兩台伺服器嘅 `deploy/` 部署方式唔同**：測試機（`Ubuntu-testing-deploy`）係 git clone（`~/juku-attendance`），用 `git pull` 更新 compose；生產（`Ubuntu-Aqua-Attendance`）係手工複製（`~/aqua-attendance/deploy`），`update.sh` 只 pull images，唔會更新 compose。repo 嘅 `docker-compose.prod.yml` 而家有 `INVENTORY_ENABLED: ${INVENTORY_ENABLED:-false}` 呢行；生產嘅 compose 若係舊版而又想開 flag，需**手工加返呢行**再喺 `.env` 設 `INVENTORY_ENABLED=true`。驗證：`curl -s http://localhost/api/features`。重新套用 `docker-compose.prod.yml` 後才會掛上；未掛 volume 則下次佈署圖會消失。
+> ⚠️ **出勤兩台都是手工複製**（`~/aqua-attendance/deploy`）：CPA demo `Ubuntu-Aqua-Attendance-Demo`（`35.73.36.116`）同補習社 `Ubuntu-Aqua-Attendance`（`57.180.114.85`）。`update.sh` 只 pull 本 repo 的 `:main` image，不會更新 compose。`Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image，不再部署本 repo。`INVENTORY_ENABLED` 預設 `false`。驗證：`curl -s http://localhost/api/features`。
 
 **僅用 IP（無域名）**：`APP_DOMAIN` 與 `API_DOMAIN` 都設為公開 IP。Caddy 會將 `/api/*` 導到 API，其餘導到 Web。
 
@@ -1039,8 +1041,8 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 #### #M26 Inventory 已搬去 `aqua-erp-suite`，本 repo 待移除
 
 - **位置**：inventory 全部程式碼（`apps/api/app/{models,routers,schemas,services}/inventory*.py`、`tests/test_inventory*.py`、`seed_inventory.py`、`apps/web/src/{pages,components}/attendance/inventory/`、`apps/web/src/api/attendance/inventory*.ts`、`start-inventory.ps1`、§1.14）
-- **問題**：2026-11-12 起 inventory 改喺新 repo `KendrickLaii/aqua-erp-suite` 開發（從 `07f1753` 複製，連 history）。本 repo 長遠只做 attendance，但測試機仍靠本 repo image 跑 inventory，所以暫時保留。期間 inventory 只喺新 repo 改；attendance 修正先喺本 repo 做，再 cherry-pick 去新 repo。
-- **前提**：先幫另一間公司做一台 attendance demo 機（`aqua-attendance` repo、`INVENTORY_ENABLED` 預設 off、空白 DB）；之後 `Ubuntu-testing-deploy` 切換拉 `aqua-erp-suite` image，確認 inventory 正常先移除。inventory 新功能（BOM 同之後）一律喺 `aqua-erp-suite` 開發，本 repo 唔加唔改。
+- **問題**：2026-11-12 起 inventory 改喺新 repo `KendrickLaii/aqua-erp-suite` 開發（從 `07f1753` 複製，連 history）。本 repo 只做 attendance。程式仍然留住，未刪。
+- **現況（2026-12-03）**：`Ubuntu-testing-deploy` 已經改拉 `aqua-erp-suite` 的 image。CPA（`Ubuntu-Aqua-Attendance-Demo`，`35.73.36.116`）同補習社（`Ubuntu-Aqua-Attendance`，`57.180.114.85`）繼續拉本 repo 的 `:main`。Inventory 新功能只在 `aqua-erp-suite` 做，本 repo 不加不改。
 - **建議**：開 `refactor/remove-inventory` 分支移除程式碼。**保留** migration 042–055（中間夾住 attendance 嘅 050，正式機 DB 已到 055），DB 表亦暫留；要 drop 表另開 migration，先備份。連帶要改：`services/doc_numbers.py`（用 `InventoryCounter`，先確認無其他用途）、`tests/conftest.py`（`enable_inventory`、`mirror_warehouse`）、`tests/test_feature_flags.py`、`/api/features` 同 `useFeatureFlags`、`config.py` 嘅 `INVENTORY_*`、`main.py` alerts loop、`useInventoryLinePicker.ts`、`styles.scss` inventory 樣式、側欄 Inventory 群組、`models/__init__.py`。（2026-11-12 記錄，待做）
 
 ### 🟡 Medium — 安全與架構
@@ -1218,7 +1220,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 4. 補 RBAC 矩陣 + refresh 競態測試 ⬜（#M9）
 5. Payroll 前自動 Generate summaries（過期警告已有）⬜（#M15）
 6. 學費發票對外發送（WhatsApp）⬜（#M24）
-7. 移除 Inventory ⬜（#M26，等測試機切換去 `aqua-erp-suite`）
+7. 移除 Inventory ⬜（#M26，測試機已改拉 `aqua-erp-suite`，可以從本 repo 刪程式）
 
 **可延後（Low）**
 8. Refresh token 改 HttpOnly cookie ⬜（#M6）

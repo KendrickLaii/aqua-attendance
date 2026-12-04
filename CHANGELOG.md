@@ -6,12 +6,16 @@
 
 ### 部署
 
+- `Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image。CPA demo 同補習社繼續拉本 repo `:main`。#M26 的切換前提已滿足，inventory 程式仍留在本 repo。
+- 部署步驟寫進 `.cursor/skills/deploy-attendance/SKILL.md`。GitHub Actions 仍然只推 image，不自動 SSH 上機。
 - `backup.sh` 同時打包上傳圖片（`uploads_<timestamp>.tar.gz`，經 `api` 容器），保留最近 14 份；`restore.sh` 可帶第二個參數還原圖片（#M25）。
 - API 和 Web image 加 `HEALTHCHECK`（API 打 `/api/health`，start-period 60 秒蓋過 `alembic upgrade head`）。放在 image 入面，正式機手動複製的 compose 不用改（#M1 部分）。API 仍以 root 執行，見 §5 #M2 的 `chown` 步驟。
 - `apps/api/.env.example`：`INVENTORY_ENABLED` 改為 `false`，補齊上傳相關變數，密鑰說明改指手冊 §3.6。`.gitignore` 加 `*.log`。
 
 ### 新增
 
+- 員工更表頁下面加只讀 Shift Schedule（`GET /api/staff-shifts/team-week`）。只顯示該員工所屬 Team 的已確認更，包括同事。不能改、不能匯出。
+- CPA 手動發票只留 Add line 和 Space。Add line 留空會印成一整行空白；打了說明和價錢就係一項費用。Space 是兩項之間的半行空隙，不會被下一項蓋掉。
 - 有分成嘅薪資列印：第一頁保持原本糧單，第二頁印佣金 summary（已收發票、credit note、awaiting payment）。無分成仍然只印糧單。糧單抬頭公司名同 PAYROLL SLIP 同一字級。
 - **申請更可選客戶**（Migration **061**）：員工申請更時可選這個 Team 已有的客戶，點名單或輸入編號／名稱。對不到的字不能提交。批核後客戶跟到正式更。空白仍然可以交。
 - **CPA 客戶匯入**：Client Management 可上傳 DRJ 客戶名單 `.xlsx`。先預覽再寫入。新客戶登記 Team 是 DRJ，掃描地點是 DRJA 和 DRJ。同一客戶編號更新名稱、電話、地址；有聯絡人才改備註。結餘不匯入。名稱在第 39 字被切斷會標警告，仍然匯入。預覽可篩選全部問題、錯誤或警告，並在數字下寫明意思；有錯誤時先顯示錯誤。Aqua 沒有這個功能。
@@ -24,6 +28,13 @@
 
 - **CPA 學費發票**：品牌 registry 加 `manualInvoiceDefaultLines`、`manualInvoiceMaxLines`、`invoicePrintTemplate`。手動發票開單行數跟品牌（aqua 仍然 1 行、最多 5 行；cpa 1 行、最多 100 行）。`APP_BRAND=cpa` 時手打發票編號上限由 999999 放到 PostgreSQL INTEGER 上限 2147483647，可以入 `202611001` 呢類 YYYYMM####；aqua 上限不變。cpa 列印改用 DRJ debit note（信頭同頁尾係 SVG）；aqua 列印模板不變。退款單兩邊都用原本版面。
 - **Per-server 品牌（runtime theming）**：API 新增 env `APP_BRAND`（預設 `aqua`）與公開端點 `GET /api/branding` → `{"brand": "<key>"}`；web 新增 `src/config/brands.ts` registry（`title`／`loginTitle`／`footerName`／`logo`／`primaryColor`／`hiddenRoutes`／`terms`／`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`／`invoicePrintTemplate`）同 `useBranding` composable（fetch 一次、失敗落返 `aqua`），套用至分頁標題、navbar 標題／logo、登入頁標題、頁尾名、可選 primary 色覆寫、`hiddenRoutes` 側欄過濾＋router guard 導 dashboard。`aqua` 品牌所有覆寫係 no-op，畫面同之前完全一樣；demo 機設 `APP_BRAND=cpa`（內容暫為 placeholder）。
+
+### 變更
+
+- 補習社（aqua）網頁側欄、登入頁、載入畫面、瀏覽器圖示，以及手機 app 的 icon、splash、登入標誌，改用盈達標誌。CPA 仍然用 E 標誌。未載入品牌前的網頁載入畫面先顯示盈達，CPA 在 branding 返回後換成 E。
+- 個人工時表改成 Time Record Sheet。欄位是 Date、Shift、Client ID、Time、Location (ENG)、Hour (*)、Note，七欄固定寬度放在 A4 直向。Date 印星期加日/月/年。Client ID 有編號印編號，否則印名稱。
+- 服務（課程）表加 Team 欄，在 Name 同 Subject 之間。
+- 發票統計卡底下只留月份，不再重複 Team 名稱。
 
 ### 修正
 

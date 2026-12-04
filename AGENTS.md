@@ -39,17 +39,16 @@
 
 ## 部署要點
 
-- 兩台 Lightsail 都拉同一個 `:main` image。**push 到 `main` = 兩台下次跑 `update.sh` 都會拿到**。
-- 測試機 `Ubuntu-testing-deploy`：git clone 在 `~/juku-attendance`，`git pull` 更新 compose，`INVENTORY_ENABLED=false`。Inventory 之後會從這個 repo 移除，測試機同本地先關掉。
-- 正式機 `Ubuntu-Aqua-Attendance`：手動複製在 `~/aqua-attendance/deploy`，compose 不會自動更新，`INVENTORY_ENABLED` 不設（預設 false）。
-- 只給測試機的功能用 runtime flag（見 `/api/features`、`useFeatureFlags`），不要用 build-time `VITE_*` 變數。
-- 先更新測試機確認，再更新正式機；正式機更新前跑 `./backup.sh`。
+- 使用者說部署時，先讀 `.cursor/skills/deploy-attendance/SKILL.md` 再連線。不要只找 SSH config。
+- **push 到 `main` 只會經 GitHub Actions 推 image。** 網站要在伺服器跑 `update.sh` 才會換版。
+- CPA demo `Ubuntu-Aqua-Attendance-Demo`（`35.73.36.116`）先更新。補習社 `Ubuntu-Aqua-Attendance`（`57.180.114.85`）先 `./backup.sh` 再更新。兩台都是 `~/aqua-attendance/deploy` 的手動複製，拉本 repo `:main`。
+- `Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite`，不要對它部署本 repo。
+- 只給單一網站的功能用 runtime flag（見 `/api/features`、`useFeatureFlags`），不要用 build-time `VITE_*` 變數。
 
 ## 驗證指令
 
 - API：`cd apps/api && python -m pytest -q`（全套約 15 分鐘；改動小時先跑相關測試檔）。
 - Web：`cd apps/web && npm run typecheck`；改過的檔案跑 `npx eslint <files>`。
-  - 已知既有錯誤：`src/api/attendance/staffShifts.ts` 一個型別錯誤，非新增。
 - Migration：`cd apps/api && python -m alembic upgrade head`（PATH 上通常沒有裸 `alembic`）。
 
 ## Git
