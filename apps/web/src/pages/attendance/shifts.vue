@@ -235,13 +235,16 @@ function openCreate(unit: Unit | null, date: string | null) {
   shiftDialogOpen.value = true
 }
 
-function onCellAdd(unit: Unit, date: string, target: HTMLElement) {
+function onCellAdd(unit: { id: string }, date: string, target: HTMLElement) {
+  const full = rows.value.find(row => row.id === unit.id)
+  if (!full)
+    return
   if (!templates.value.length) {
-    openCreate(unit, date)
+    openCreate(full, date)
 
     return
   }
-  Object.assign(quickMenu, { open: true, target, unit, date })
+  Object.assign(quickMenu, { open: true, target, unit: full, date })
 }
 
 function openCustomFromMenu() {
@@ -414,7 +417,7 @@ watch([printDialogOpen, printPeriod, printMonth, locationId], ([open, period]) =
     loadMonthShifts()
 })
 
-function openPrint(unit: Unit | null = null) {
+function openPrint(unit: { id: string } | null = null) {
   printPreselected.value = unit ? [unit.id] : null
   printMonth.value = monthOfWeek(weekStart.value)
   printDialogOpen.value = true

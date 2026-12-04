@@ -610,7 +610,7 @@ function rowsFromInvoice(invoice: TuitionInvoice, negateFee: boolean): ManualInv
       qty: gap || emptyLine ? '' : String(line.quantity),
       lineId: line.id,
       purchaseId: line.purchase_id || undefined,
-      blankKind: gap ? 'gap' : undefined,
+      blankKind: gap ? 'gap' as const : undefined,
     }
   })
 
