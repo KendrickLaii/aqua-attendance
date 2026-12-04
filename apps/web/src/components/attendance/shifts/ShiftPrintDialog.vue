@@ -85,7 +85,7 @@ const periods: { value: ShiftPrintPeriod; title: string; text: string; icon: str
 
 const layouts: { value: ShiftPrintLayout; title: string; text: string; icon: string }[] = [
   { value: 'grid', title: 'Week grid', text: '所有人擠喺一張紙 · A4 橫向', icon: 'ri-layout-grid-line' },
-  { value: 'personal', title: 'Personal schedule', text: '每個員工一張 · A4 直向', icon: 'ri-file-user-line' },
+  { value: 'personal', title: 'Personal schedule', text: '每人一張工時表 · Date、Shift、Client、Time、Location、Hour、Note', icon: 'ri-file-user-line' },
 ]
 
 const toggles = computed(() => [

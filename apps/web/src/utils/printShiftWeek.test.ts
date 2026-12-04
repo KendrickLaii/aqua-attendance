@@ -14,6 +14,8 @@ function shift(partial: Partial<Shift>): Shift {
     end_time: '13:00:00',
     title: 'Morning',
     color: '#2E7D32',
+    client_code: 'C-9',
+    client_name: 'North Client',
     notes: null,
     template_id: null,
     created_by_id: null,
@@ -53,7 +55,14 @@ describe('buildShiftPrintHtml — personal', () => {
     const html = buildShiftPrintHtml(options())
 
     assert.ok(html.includes('size: A4 portrait'))
+    assert.ok(html.includes('Time Record Sheet'))
+    assert.ok(html.includes('Month ended 28 Sep – 4 Oct 2026'))
     assert.ok(html.includes('Amy Chan'))
+    assert.ok(html.includes('<th class="date">Date</th>'))
+    assert.ok(html.includes('Client ID'))
+    assert.ok(html.includes('C-9'))
+    assert.ok(html.includes('Location (ENG)'))
+    assert.ok(html.includes('Hour (*)'))
     assert.ok(!html.includes('ben'))
     assert.ok(html.includes('<b>7.5h</b><span>2 shifts</span>'))
     assert.ok(html.includes('rowspan="2"'))
@@ -80,7 +89,7 @@ describe('buildShiftPrintHtml — personal', () => {
     }))
 
     assert.equal(html.match(/class="sheet break"/g)?.length, 2)
-    assert.ok(html.includes('<th>Location</th>'))
+    assert.ok(html.includes('Location (ENG)'))
   })
 })
 
@@ -105,8 +114,8 @@ describe('buildShiftPrintHtml — month', () => {
 
     // Sept 2026: weeks end 6, 13, 20, 27 Sep + month end 30 Sep.
     assert.equal(html.match(/class="subtotal"/g)?.length, 5)
-    assert.ok(html.includes('Tue</b> 1 Sep'))
-    assert.ok(html.includes('Wed</b> 30 Sep'))
+    assert.ok(html.includes('Tue 01/09/2026'))
+    assert.ok(html.includes('Wed 30/09/2026'))
   })
 
   it('never uses the landscape grid for a month', () => {

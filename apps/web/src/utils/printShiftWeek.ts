@@ -91,9 +91,21 @@ function renderGrid(o: ShiftPrintOptions): string {
   </table>`
 }
 
+/** Personal timesheet columns. Widths are fixed so all seven fit on A4 portrait. */
+const SHEET_COLUMNS = 7
+
+function formatSheetDate(iso: string): string {
+  const d = parseIsoDate(iso)
+  const { weekday } = formatDayHeader(iso)
+
+  return `${weekday} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+}
+
+function clientLabel(s: Shift): string {
+  return (s.client_code?.trim() || s.client_name?.trim() || '')
+}
+
 function renderPersonal(o: ShiftPrintOptions): string {
-  const showLocation = !!o.locationNames
-  const colCount = 4 + (showLocation ? 1 : 0) + (o.showNotes ? 1 : 0)
   const monthly = o.period === 'month'
 
   return o.staff.map(person => {
@@ -102,24 +114,24 @@ function renderPersonal(o: ShiftPrintOptions): string {
     let weekMinutes = 0
 
     const rows = o.dates.map((d, idx) => {
-      const { weekday, day } = formatDayHeader(d)
       const shifts = o.shiftsByCell.get(cellKey(person.id, d)) ?? []
-      const dayCell = (span: number) => `<td class="day" rowspan="${span}"><b>${weekday}</b> ${day}</td>`
+      const dateCell = (span: number) => `<td class="date" rowspan="${span}">${escapeHtml(formatSheetDate(d))}</td>`
       const weekStartClass = monthly && idx > 0 && parseIsoDate(d).getDay() === 1 ? ' week-start' : ''
 
       let html = ''
       if (!shifts.length) {
         if (o.showDaysOff)
-          html = `<tr class="off${weekStartClass}">${dayCell(1)}<td colspan="${colCount - 1}">Off</td></tr>`
+          html = `<tr class="off${weekStartClass}">${dateCell(1)}<td colspan="${SHEET_COLUMNS - 1}">Off</td></tr>`
       }
       else {
         html = shifts.map((s, i) => `<tr class="${i === 0 ? weekStartClass.trim() : ''}">
-        ${i === 0 ? dayCell(shifts.length) : ''}
+        ${i === 0 ? dateCell(shifts.length) : ''}
+        <td class="shift-name">${escapeHtml(s.title ?? '')}</td>
+        <td class="client">${escapeHtml(clientLabel(s))}</td>
         <td class="time"><span class="swatch" style="background:${escapeHtml(s.color)}"></span>${hhmm(s.start_time)}–${hhmm(s.end_time)}</td>
-        <td>${escapeHtml(s.title ?? '')}</td>
-        ${showLocation ? `<td>${escapeHtml(o.locationNames!.get(s.location_id) ?? '')}</td>` : ''}
+        <td class="loc">${escapeHtml(o.locationNames?.get(s.location_id) ?? '')}</td>
         <td class="num">${formatShiftHours(totalMinutes([s]))}</td>
-        ${o.showNotes ? `<td class="notes">${escapeHtml(s.notes ?? '')}</td>` : ''}
+        <td class="notes">${o.showNotes ? escapeHtml(s.notes ?? '') : ''}</td>
       </tr>`).join('')
       }
 
@@ -127,9 +139,9 @@ function renderPersonal(o: ShiftPrintOptions): string {
       weekMinutes += totalMinutes(shifts)
       if (monthly && (parseIsoDate(d).getDay() === 0 || idx === o.dates.length - 1)) {
         html += `<tr class="subtotal">
-          <td colspan="${colCount - 1 - (o.showNotes ? 1 : 0)}">Week total</td>
+          <td colspan="${SHEET_COLUMNS - 2}">Week total</td>
           <td class="num">${formatShiftHours(weekMinutes)}</td>
-          ${o.showNotes ? '<td></td>' : ''}
+          <td></td>
         </tr>`
         weekMinutes = 0
       }
@@ -140,19 +152,23 @@ function renderPersonal(o: ShiftPrintOptions): string {
     return `<section class="sheet${o.pageBreak ? ' break' : ''}">
       <header class="sheet-head">
         <div>
-          <h1>${escapeHtml(person.name)} <span class="code">${escapeHtml(person.code)}</span></h1>
-          <p class="subtitle">Shift schedule · ${escapeHtml(o.periodLabel)} · ${escapeHtml(o.locationLabel)}</p>
+          <h1>Time Record Sheet</h1>
+          <p class="subtitle">Month ended ${escapeHtml(o.periodLabel)}</p>
+          <p class="who">${escapeHtml(person.name)} <span class="code">${escapeHtml(person.code)}</span></p>
         </div>
         <div class="total"><b>${formatShiftHours(totalMinutes(all))}</b><span>${plural(all.length, 'shift')}</span></div>
       </header>
       <table class="personal">
         <thead><tr>
-          <th class="day">Day</th><th class="time">Time</th><th>Shift</th>
-          ${showLocation ? '<th>Location</th>' : ''}
-          <th class="num">Hours</th>
-          ${o.showNotes ? '<th>Notes</th>' : ''}
+          <th class="date">Date</th>
+          <th class="shift-name">Shift</th>
+          <th class="client">Client ID</th>
+          <th class="time">Time</th>
+          <th class="loc">Location (ENG)</th>
+          <th class="num">Hour (*)</th>
+          <th class="notes">Note</th>
         </tr></thead>
-        <tbody>${all.length || o.showDaysOff ? rows : `<tr><td colspan="${colCount}">No shifts this ${o.period}.</td></tr>`}</tbody>
+        <tbody>${all.length || o.showDaysOff ? rows : `<tr><td colspan="${SHEET_COLUMNS}">No shifts this ${o.period}.</td></tr>`}</tbody>
       </table>
       ${o.signature ? '<div class="sign"><span>Staff signature</span><span>Date</span></div>' : ''}
     </section>`
@@ -168,12 +184,13 @@ export function buildShiftPrintHtml(o: ShiftPrintOptions): string {
   <meta charset="utf-8" />
   <title>Shift Schedule — ${escapeHtml(o.periodLabel)}</title>
   <style>
-    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 12mm; }
+    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? '12mm' : '10mm'}; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 16px; color: #111; }
     h1 { font-size: 18px; margin: 0 0 2px; }
     .code { color: #777; font-size: 13px; font-weight: 400; }
-    .subtitle { font-size: 12px; color: #555; margin: 0 0 12px; }
+    .subtitle { font-size: 12px; color: #555; margin: 0 0 2px; }
+    .who { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
     .sub { color: #777; font-size: 10px; font-weight: 400; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; }
     th, td { border: 1px solid #ccc; padding: 4px 6px; vertical-align: top; text-align: left; }
@@ -193,10 +210,15 @@ export function buildShiftPrintHtml(o: ShiftPrintOptions): string {
     .total { text-align: right; }
     .total b { display: block; font-size: 20px; }
     .total span { color: #555; font-size: 11px; }
-    table.personal { font-size: 12px; }
-    .personal th.day, .personal td.day { width: 22%; }
-    .personal th.time, .personal td.time { width: 18%; white-space: nowrap; }
-    .personal td.notes { color: #555; }
+    table.personal { table-layout: fixed; font-size: 10px; }
+    .personal th, .personal td { padding: 3px 4px; overflow-wrap: anywhere; }
+    .personal th.date, .personal td.date { width: 16%; white-space: nowrap; }
+    .personal th.shift-name, .personal td.shift-name { width: 14%; }
+    .personal th.client, .personal td.client { width: 18%; }
+    .personal th.time, .personal td.time { width: 15%; white-space: nowrap; }
+    .personal th.loc, .personal td.loc { width: 16%; }
+    .personal th.num, .personal td.num { width: 8%; }
+    .personal th.notes, .personal td.notes { width: 13%; color: #555; }
     .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
     tr.off td { color: #999; }
     tr.week-start td { border-top: 2px solid #888; }

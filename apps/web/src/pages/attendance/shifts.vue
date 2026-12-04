@@ -432,9 +432,7 @@ function print(choice: ShiftPrintChoice) {
       dates: printDates.value,
       staff: printRows.value.filter(u => picked.has(u.id)).map(u => ({ id: u.id, name: u.full_name, code: u.code })),
       shiftsByCell: groupShiftsByCell(printShifts.value),
-      locationNames: locationId.value
-        ? undefined
-        : new Map(locations.value.map(l => [l.id, locationName(l)])),
+      locationNames: new Map(locations.value.map(l => [l.id, locationName(l)])),
       printedAt: new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
     })
     printDialogOpen.value = false
