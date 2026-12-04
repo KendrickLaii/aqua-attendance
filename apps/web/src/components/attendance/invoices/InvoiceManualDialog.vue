@@ -71,6 +71,9 @@ interface ManualInvoiceRow {
   qty: string
   lineId?: string
   purchaseId?: string
+
+  /** Half-height gap between two fees. An ordinary empty row is a full-height blank line. */
+  blankKind?: 'gap'
 }
 
 let manualRowKey = 0
@@ -313,8 +316,28 @@ function blankManualRow(): ManualInvoiceRow {
   }
 }
 
-function isBlankManualRow(row: ManualInvoiceRow): boolean {
+function isUntypedRow(row: ManualInvoiceRow): boolean {
   return !row.purchaseId && !row.course.trim() && !row.fee.trim() && !row.qty.trim()
+}
+
+function isBlankManualRow(row: ManualInvoiceRow): boolean {
+  return !row.blankKind && isUntypedRow(row)
+}
+
+function isKeptBlank(row: ManualInvoiceRow): boolean {
+  return isUntypedRow(row) && (row.blankKind === 'gap' || isDebitNote.value)
+}
+
+function gapLineRow(): ManualInvoiceRow {
+  return { ...blankManualRow(), blankKind: 'gap' }
+}
+
+function isSavedGap(name: string, price: number, quantity: number): boolean {
+  return name === '\n' && price === 0 && quantity === 0
+}
+
+function isSavedEmptyLine(name: string, price: number, quantity: number): boolean {
+  return name !== '\n' && !name.trim() && price === 0 && quantity === 0
 }
 
 function initialManualRows(): ManualInvoiceRow[] {
@@ -328,15 +351,18 @@ function initialManualRows(): ManualInvoiceRow[] {
 
 const manualCanAddRow = computed(
   () => manualForm.value.rows.length < manualMaxRows.value
-    || manualForm.value.rows.some(isBlankManualRow),
+    || (!isDebitNote.value && manualForm.value.rows.some(isBlankManualRow)),
 )
 
 function pushManualRow(row: ManualInvoiceRow): boolean {
-  const blankIdx = manualForm.value.rows.findIndex(isBlankManualRow)
-  if (blankIdx !== -1) {
-    manualForm.value.rows[blankIdx] = row
+  // On a debit note an empty row prints, so don't overwrite it with a class.
+  if (!isDebitNote.value) {
+    const blankIdx = manualForm.value.rows.findIndex(isBlankManualRow)
+    if (blankIdx !== -1) {
+      manualForm.value.rows[blankIdx] = row
 
-    return true
+      return true
+    }
   }
   if (manualForm.value.rows.length >= manualMaxRows.value)
     return false
@@ -570,15 +596,23 @@ function rowsFromInvoice(invoice: TuitionInvoice, negateFee: boolean): ManualInv
     return creditRows.length ? creditRows : [blankManualRow()]
   }
 
-  const rows = invoice.lines.map(line => ({
-    key: nextManualRowKey(),
-    month: line.month_label || (isDebitNote.value ? '' : props.defaultMonthLabel),
-    course: line.name_zh,
-    fee: String(line.unit_price),
-    qty: String(line.quantity),
-    lineId: line.id,
-    purchaseId: line.purchase_id || undefined,
-  }))
+  const rows = invoice.lines.map(line => {
+    const price = Number(line.unit_price)
+    const quantity = Number(line.quantity)
+    const gap = isDebitNote.value && isSavedGap(line.name_zh, price, quantity)
+    const emptyLine = isDebitNote.value && isSavedEmptyLine(line.name_zh, price, quantity)
+
+    return {
+      key: nextManualRowKey(),
+      month: line.month_label || (isDebitNote.value ? '' : props.defaultMonthLabel),
+      course: gap || emptyLine ? '' : line.name_zh,
+      fee: gap || emptyLine ? '' : String(line.unit_price),
+      qty: gap || emptyLine ? '' : String(line.quantity),
+      lineId: line.id,
+      purchaseId: line.purchase_id || undefined,
+      blankKind: gap ? 'gap' : undefined,
+    }
+  })
 
   return rows.length ? rows : [blankManualRow()]
 }
@@ -758,27 +792,42 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
     return null
   }
 
-  const validLines = manualForm.value.rows
-    .map(row => {
-      const fee = manualNumber(row.fee)
-
-      return {
+  const validLines = manualForm.value.rows.flatMap(row => {
+    if (isKeptBlank(row)) {
+      return [{
         id: isEdit.value ? row.lineId : undefined,
-        month: row.month.trim(),
-        course: row.course.trim(),
-        fee: fee == null ? null : (isCredit.value ? -Math.abs(fee) : fee),
-        qty: manualNumber(row.qty),
+        month: '',
+        course: row.blankKind === 'gap' ? '\n' : '',
+        fee: 0,
+        qty: 0,
         staff_name: (manualForm.value.staff ?? '').trim() || null,
-        purchase_id: isCredit.value ? undefined : (row.purchaseId || undefined),
-      }
-    })
-    .filter(row => row.course && row.fee != null && Number.isFinite(row.fee) && row.qty != null && (isDebitNote.value ? row.qty >= 0 : row.qty > 0))
+        purchase_id: undefined,
+      }]
+    }
+
+    const fee = manualNumber(row.fee)
+    const qty = manualNumber(row.qty)
+    if (!(row.course.trim() && fee != null && Number.isFinite(fee) && qty != null && (isDebitNote.value ? qty >= 0 : qty > 0)))
+      return []
+
+    return [{
+      id: isEdit.value ? row.lineId : undefined,
+      month: row.month.trim(),
+      course: row.course.trim(),
+      fee: isCredit.value ? -Math.abs(fee) : fee,
+      qty,
+      staff_name: (manualForm.value.staff ?? '').trim() || null,
+      purchase_id: isCredit.value ? undefined : (row.purchaseId || undefined),
+    }]
+  })
+
+  const billableLines = validLines.filter(row => row.course.trim())
 
   const touchedRows = manualForm.value.rows.filter(
-    row => row.purchaseId || row.course.trim() || row.fee.trim() || row.qty.trim(),
+    row => !isKeptBlank(row) && (row.purchaseId || row.course.trim() || row.fee.trim() || row.qty.trim()),
   ).length
 
-  if (validLines.length < touchedRows) {
+  if (billableLines.length < touchedRows) {
     manualError.value = isDebitNote.value
       ? 'Each filled line needs a course, a price and a quantity. 0 is allowed. Fix or remove the line. Use a negative price for a credit note.'
       : 'Each filled line needs a course, a price (0 is allowed) and a quantity above 0 — fix or remove it. Use a negative price for a credit note.'
@@ -786,7 +835,7 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
     return null
   }
 
-  if (validLines.length === 0) {
+  if (billableLines.length === 0) {
     manualError.value = 'Add at least one line with course, fee and quantity.'
 
     return null
@@ -1217,6 +1266,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
             <tr
               v-for="(row, idx) in manualForm.rows"
               :key="row.key"
+              :class="{ 'invoice-gap-row': row.blankKind === 'gap' }"
               @dragover.prevent
               @drop="isDebitNote ? onRowDrop(idx) : undefined"
             >
@@ -1253,7 +1303,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
               </td>
               <td :class="isDebitNote ? 'invoice-job-col' : undefined">
                 <VCombobox
-                  v-if="isDebitNote"
+                  v-if="isDebitNote && row.blankKind !== 'gap'"
                   class="invoice-job"
                   :model-value="row.month"
                   :items="jobNames"
@@ -1299,9 +1349,20 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
                 />
               </td>
               <td :class="isDebitNote ? 'invoice-line-item' : undefined">
-                <div class="d-flex align-start">
+                <div
+                  class="d-flex"
+                  :class="row.blankKind === 'gap' ? 'align-center' : 'align-start'"
+                >
+                  <VChip
+                    v-if="row.blankKind === 'gap'"
+                    size="small"
+                    variant="tonal"
+                    color="secondary"
+                  >
+                    Space
+                  </VChip>
                   <VTextarea
-                    v-if="isDebitNote"
+                    v-else-if="isDebitNote"
                     v-model="row.course"
                     density="compact"
                     hide-details
@@ -1331,6 +1392,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
               </td>
               <td :style="isDebitNote ? { minWidth: '10rem' } : undefined">
                 <VTextField
+                  v-if="row.blankKind !== 'gap'"
                   v-model="row.fee"
                   density="compact"
                   hide-details
@@ -1341,6 +1403,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
               </td>
               <td>
                 <VTextField
+                  v-if="row.blankKind !== 'gap'"
                   v-model="row.qty"
                   density="compact"
                   hide-details
@@ -1351,7 +1414,9 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
                 />
               </td>
               <td class="text-end text-no-wrap">
-                {{ manualRowAmount(row) == null ? '—' : formatInvoiceMoney(manualRowAmount(row)!, manualForm.currency) }}
+                <template v-if="row.blankKind !== 'gap'">
+                  {{ manualRowAmount(row) == null ? '—' : formatInvoiceMoney(manualRowAmount(row)!, manualForm.currency) }}
+                </template>
               </td>
               <td class="text-end">
                 <VBtn
@@ -1371,10 +1436,35 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
             size="small"
             variant="text"
             prepend-icon="ri-add-line"
-            :disabled="manualForm.rows.length >= manualMaxRows || manualForm.rows.some(isBlankManualRow)"
+            :disabled="manualForm.rows.length >= manualMaxRows || (!isDebitNote && manualForm.rows.some(isBlankManualRow))"
             @click="manualForm.rows.push(blankManualRow())"
           >
             Add line
+            <VTooltip
+              v-if="isDebitNote"
+              activator="parent"
+              location="top"
+              max-width="260"
+            >
+              打字就係一項費用。留空就印成一整行空白。
+            </VTooltip>
+          </VBtn>
+          <VBtn
+            v-if="isDebitNote"
+            size="small"
+            variant="text"
+            prepend-icon="ri-subtract-line"
+            :disabled="manualForm.rows.length >= manualMaxRows"
+            @click="manualForm.rows.push(gapLineRow())"
+          >
+            Space
+            <VTooltip
+              activator="parent"
+              location="top"
+              max-width="260"
+            >
+              兩項之間的空隙，高度大約一半。可以拖去中間。
+            </VTooltip>
           </VBtn>
           <VAutocomplete
             :model-value="null"
@@ -1519,5 +1609,16 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
 
 .invoice-line-item :deep(textarea) {
   line-height: 1.4;
+}
+
+.invoice-lines :deep(.v-table__wrapper > table > tbody > tr > td) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  vertical-align: middle;
+}
+
+.invoice-lines :deep(.v-table__wrapper > table > tbody > tr.invoice-gap-row > td) {
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 </style>

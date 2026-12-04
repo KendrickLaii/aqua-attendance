@@ -307,6 +307,9 @@ const scopeLabel = computed(() => {
   return `${month} · ${locationLabel.value}`
 })
 
+/** Stat cards keep the month. The team name stays in the page subtitle and the team filter. */
+const cardScope = computed(() => parsedYearMonth.value ? monthLabel.value : 'All months')
+
 const defaultManualMonthLabel = computed(() => {
   const parsed = parsedYearMonth.value
   if (!parsed)
@@ -343,7 +346,7 @@ const statCards = computed(() => isCreditPage.value
         value: String(scopedInvoices.value.length),
         hint: statusTotals.value.void.count
           ? `${statusTotals.value.void.count} cancelled`
-          : scopeLabel.value,
+          : cardScope.value,
         icon: 'ri-file-list-3-line',
         color: 'info',
       },
@@ -355,7 +358,7 @@ const statCards = computed(() => isCreditPage.value
           value: String(scopedInvoices.value.length),
           hint: statusTotals.value.void.count
             ? `${statusTotals.value.void.count} cancelled`
-            : scopeLabel.value,
+            : cardScope.value,
           icon: 'ri-file-list-3-line',
           color: 'info',
         },
@@ -364,7 +367,7 @@ const statCards = computed(() => isCreditPage.value
           value: formatMoneyByCurrency(invoiceAmountTotal.value),
           hint: statusTotals.value.void.count
             ? `${statusTotals.value.void.count} cancelled excluded`
-            : scopeLabel.value,
+            : cardScope.value,
           icon: 'ri-money-dollar-circle-line',
           color: 'secondary',
         },
@@ -414,7 +417,7 @@ const statCards = computed(() => isCreditPage.value
           value: String(scopedInvoices.value.length),
           hint: statusTotals.value.void.count
             ? `${statusTotals.value.void.count} cancelled — not in to collect`
-            : scopeLabel.value,
+            : cardScope.value,
           icon: 'ri-file-list-3-line',
           color: 'info',
         },

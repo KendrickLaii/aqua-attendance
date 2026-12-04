@@ -230,12 +230,14 @@ export function creditLinesFromInvoice(invoice: TuitionInvoice): Array<{
   fee: number
   qty: number
 }> {
-  return invoice.lines.map(line => ({
-    month: line.month_label ?? '',
-    course: line.name_zh,
-    fee: -Math.abs(Number(line.unit_price)),
-    qty: Number(line.quantity),
-  }))
+  return invoice.lines
+    .filter(line => line.name_zh.trim())
+    .map(line => ({
+      month: line.month_label ?? '',
+      course: line.name_zh,
+      fee: -Math.abs(Number(line.unit_price)),
+      qty: Number(line.quantity),
+    }))
 }
 
 export function invoicePrintHeaderFromLocation(location: LocationItem): TuitionInvoicePrintHeader {

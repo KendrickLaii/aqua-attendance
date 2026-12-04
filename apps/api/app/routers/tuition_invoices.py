@@ -1,7 +1,7 @@
 import calendar
 import re
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import delete, func, select, update
@@ -616,7 +616,10 @@ async def _build_manual_lines(
 
     lines: list[TuitionInvoiceLine] = []
     purchase_links: list[tuple[TuitionInvoiceLine, EnrollmentPurchase]] = []
-    for line_in in lines_in:
+    # Same-millisecond inserts sort unpredictably; keep the submitted order.
+    line_stamp = datetime.now(timezone.utc)
+    for index, line_in in enumerate(lines_in):
+        line_created_at = line_stamp + timedelta(milliseconds=index)
         purchase = purchases.get(line_in.purchase_id) if line_in.purchase_id else None
         if purchase is None:
             existing = take_existing(line_in)
@@ -637,6 +640,7 @@ async def _build_manual_lines(
                             if line_in.staff_name
                             else existing.staff_name
                         ),
+                        created_at=line_created_at,
                     )
                 )
                 continue
@@ -650,6 +654,7 @@ async def _build_manual_lines(
                     amount=line_in.fee * line_in.qty,
                     month_label=line_in.month,
                     staff_name=line_in.staff_name.strip() if line_in.staff_name else None,
+                    created_at=line_created_at,
                 )
             )
             continue
@@ -669,6 +674,7 @@ async def _build_manual_lines(
                 (line_in.staff_name.strip() if line_in.staff_name else None)
                 or (sku.staff.full_name if sku and sku.staff else None)
             ),
+            created_at=line_created_at,
         )
         lines.append(line)
         purchase_links.append((line, purchase))

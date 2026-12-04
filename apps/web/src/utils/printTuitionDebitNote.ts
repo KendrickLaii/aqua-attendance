@@ -146,10 +146,16 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     : ''
 
   const bodyRows = remarkRow + rows
-    .map(line => `        <tr>
-          <td class="desc">${escapeHtml(line.course)}</td>${detailCells(line, detailed)}
-          <td class="amt">${escapeHtml(formatMoneyOrDash(line.amount))}</td>
-        </tr>`)
+    .map(line => {
+      // "\n" is the short gap between fees. An empty description is a full blank row.
+      const gap = line.course === '\n'
+      const blank = gap || !line.course.trim()
+
+      return `        <tr${gap ? ' class="spacer"' : ''}>
+          <td class="desc">${blank ? '' : escapeHtml(line.course)}</td>${detailCells(blank ? null : line, detailed)}
+          <td class="amt">${blank ? '' : escapeHtml(formatMoneyOrDash(line.amount))}</td>
+        </tr>`
+    })
     .join('\n')
 
   const headRow = detailed
@@ -322,6 +328,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     .remark.bottom { margin: 2mm 0 0; }
     table.items tbody tr { height: 6.6mm; }
+    table.items tbody tr.spacer { height: 3.3mm; line-height: 0; }
     table.items td { vertical-align: middle; }
     .after {
       display: grid;

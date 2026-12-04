@@ -86,6 +86,23 @@ describe('printTuitionDebitNote', () => {
     assert.match(empty, /Add invoice_payment/)
   })
 
+  it('prints a full empty line and a half-height gap between fees', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      lines: [
+        { month: '', course: 'Annual fee', fee: 2000, qty: 1, amount: 2000 },
+        { month: '', course: '', fee: 0, qty: 0, amount: 0 },
+        { month: '', course: '\n', fee: 0, qty: 0, amount: 0 },
+        { month: '', course: 'Address', fee: 1000, qty: 1, amount: 1000 },
+      ],
+    }))
+
+    assert.match(html, /Annual fee/)
+    assert.match(html, /Address/)
+    assert.equal(html.match(/<tr class="spacer">/g)?.length, 1)
+    assert.match(html, /tr\.spacer \{ height: 3\.3mm/)
+    assert.doesNotMatch(html, /<td class="amt">-<\/td>/)
+  })
+
   it('uses a receipt heading and number when asked', () => {
     const html = buildDebitNotePrintHtml(debitNote({
       title: 'OFFICIAL RECEIPT',
