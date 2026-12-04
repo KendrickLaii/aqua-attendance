@@ -1,12 +1,15 @@
 import aquaLogo from '@images/logos/aqua-logo.png'
 
+/** Tuition-centre (aqua) mark. CPA keeps the E logo imported above. */
+const yingdaLogo = '/brands/yingda-logo.png'
+
 /**
  * Runtime per-brand registry.
  *
  * The API serves `GET /api/branding` → `{ brand: <key> }` (env `APP_BRAND`),
  * letting the SAME web image present a different brand per server.
  * `aqua` is the production look; its brand overrides are no-ops.
- * `cpa` differs in titles, terms, and colour. Both brands share the same logo.
+ * `cpa` differs in titles, terms, colour, and logo.
  */
 /** Which tuition-invoice print layout this brand uses. Credit notes stay on the shared layout. */
 export type InvoicePrintTemplate = 'aqua' | 'debit-note'
@@ -31,7 +34,7 @@ export const brands: Record<string, Brand> = {
     title: 'AQUA Attendance',
     loginTitle: 'AQUA Attendance',
     footerName: 'AQUA',
-    logo: aquaLogo,
+    logo: yingdaLogo,
     hiddenRoutes: ['attendance-clients', 'attendance-staff'],
     terms: {},
     manualInvoiceDefaultLines: 1,

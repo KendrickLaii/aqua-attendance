@@ -20,6 +20,10 @@ import { login, loginStaff, type Session } from '../services/auth';
 import { colors, layout, radius, spacing, typography } from '../theme';
 import { appDisplayName, appVariant } from '../utils/deploymentLabel';
 
+const brandLogo = appVariant() === 'cpa'
+  ? require('../../assets/logo.png')
+  : require('../../assets/logo-aqua.png');
+
 interface Props {
   onLoginSuccess: (session: Session) => void;
 }
@@ -85,7 +89,7 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
     >
       <View style={[styles.hero, { paddingTop: insets.top + spacing.xxl }]}>
         <Image
-          source={require('../../assets/logo.png')}
+          source={brandLogo}
           style={styles.logo}
           resizeMode="contain"
           accessibilityLabel={brandTitle}

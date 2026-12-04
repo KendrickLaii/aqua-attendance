@@ -3,10 +3,10 @@ import { VIcon } from 'vuetify/components/VIcon'
 import { defineThemeConfig } from '@core'
 import { Skins } from '@core/enums'
 
-// ❗ Logo SVG must be imported with ?raw suffix
-import logo from '@images/logos/aqua-logo.png'
-
 import { AppContentLayoutNav, ContentWidth, FooterType, NavbarType } from '@layouts/enums'
+
+/** Aqua navbar mark. CPA replaces this after GET /api/branding. */
+const logo = '/brands/yingda-logo.png'
 
 export const { themeConfig, layoutConfig } = defineThemeConfig({
   app: {

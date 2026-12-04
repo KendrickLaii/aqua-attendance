@@ -13,19 +13,33 @@ const brand = ref<Brand>(resolveBrand('aqua'))
 
 let loadPromise: Promise<void> | null = null
 
+/** Tab icon follows the brand. The HTML default is the aqua mark. */
+function applyFavicon(href: string) {
+  for (const rel of ['icon', 'apple-touch-icon'] as const) {
+    let link = document.querySelector<HTMLLinkElement>(`link[rel='${rel}']`)
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = rel
+      document.head.appendChild(link)
+    }
+    link.type = 'image/png'
+    link.href = href
+  }
+}
+
 /** Push the resolved brand into static template values (document title, navbar title/logo). */
 function applyBrandToShell() {
   setAccountingNegatives(brand.value.key === 'cpa')
   document.title = brand.value.title
+  applyFavicon(brand.value.logo)
 
   // layoutConfig is the non-reactive source VerticalNav reads for the navbar
-  // header; it re-renders when the brand-aware navItems prop changes. Leave it
-  // untouched for aqua so the navbar keeps rendering the themeConfig default
-  // ('aqua', CSS-uppercased) exactly as before.
-  if (brand.value.key !== 'aqua') {
+  // header; it re-renders when the brand-aware navItems prop changes. Leave the
+  // aqua title untouched so the navbar keeps the themeConfig default
+  // ('aqua', CSS-uppercased). The logo always follows the registry.
+  layoutConfig.app.logo = h('img', { src: brand.value.logo, style: 'height: 30px; width: auto;' })
+  if (brand.value.key !== 'aqua')
     layoutConfig.app.title = brand.value.title.toLowerCase() as Lowercase<string>
-    layoutConfig.app.logo = h('img', { src: brand.value.logo, style: 'height: 30px; width: auto;' })
-  }
 }
 
 export function loadBranding(): Promise<void> {

@@ -79,11 +79,13 @@ async function handleLogin() {
       max-width="440"
       width="100%"
     >
+      <img
+        :src="brand.logo"
+        :alt="brand.loginTitle"
+        class="d-block mx-auto mb-3"
+        style="height: 72px; width: auto;"
+      >
       <VCardTitle class="text-h5 text-center mb-2">
-        <VIcon
-          icon="ri-time-line"
-          class="me-2"
-        />
         {{ brand.loginTitle }}
       </VCardTitle>
       <VCardSubtitle class="text-center mb-4">
