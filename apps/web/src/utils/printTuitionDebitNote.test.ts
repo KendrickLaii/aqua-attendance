@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildDebitNotePrintHtml, debitNoteTeamCopy } from './printTuitionDebitNote'
+import { buildDebitNotePrintHtml, debitNoteAttn, debitNoteTeamCopy } from './printTuitionDebitNote'
 import type { TuitionInvoicePrintData } from './printTuitionInvoice'
 
 function debitNote(over: Partial<TuitionInvoicePrintData> = {}): TuitionInvoicePrintData {
@@ -71,7 +71,7 @@ describe('printTuitionDebitNote', () => {
       },
     })
 
-    assert.deepEqual(copy, { paymentText: 'Pay by FPS' })
+    assert.equal(copy.paymentText, 'Pay by FPS')
 
     const html = buildDebitNotePrintHtml(debitNote({
       paymentText: copy.paymentText,
@@ -101,6 +101,101 @@ describe('printTuitionDebitNote', () => {
     assert.equal(html.match(/<tr class="spacer">/g)?.length, 1)
     assert.match(html, /tr\.spacer \{ height: 3\.3mm/)
     assert.doesNotMatch(html, /<td class="amt">-<\/td>/)
+  })
+
+  it('prints the ABC letterhead, invoice number, long date, attn, and remittance', () => {
+    const copy = debitNoteTeamCopy({
+      details: {
+        letterhead_name: 'ACCOUNTING AND BUSINESS CONSULTANCY LIMITED',
+        letterhead_address: 'Room 3203, 32/F., W50, 50 Wong Chuk Hang Road, Hong Kong',
+        letterhead_contact: 'Tel: +852 3705-3822   Fax: +852 3705-3823',
+        invoice_beneficiary: 'ACCOUNTING AND BUSINESS CONSULTANCY LIMITED',
+        invoice_account_no: '658-139597-838',
+        invoice_fps_id: '113793624',
+        invoice_bank_name: 'HSBC Hong Kong',
+        invoice_branch_address: '1 Queen\'s Road Central, Hong Kong',
+        invoice_bank_code: '004 (for local payment)',
+        invoice_swift: 'HSBCHKHHHKH',
+        invoice_signatory: 'Accounting and Business Consultancy Limited',
+        invoice_payment: 'Pay by FPS',
+      },
+    })
+
+    assert.equal(copy.paymentText, 'Pay by FPS')
+    assert.equal(copy.remittance.length, 7)
+
+    const drjHtml = buildDebitNotePrintHtml(debitNote({
+      paymentText: copy.paymentText,
+      letterheadName: copy.letterheadName,
+    }))
+
+    assert.match(drjHtml, /Pay by FPS/)
+    assert.match(drjHtml, /DN NO:/)
+    assert.doesNotMatch(drjHtml, /For and on behalf of/)
+
+    const html = buildDebitNotePrintHtml(debitNote({
+      debitNoteTemplate: 'abc',
+      logoUrl: '/uploads/abc-logo.png',
+      studentName: 'Tin Garden Project Consultant Company Limited (TG1)',
+      clientCode: 'TG1',
+      billTo: '(by email)',
+      attn: 'Mr. Wong Kin Lung',
+      issueDate: new Date(2026, 10, 2),
+      invoiceNo: '202611001',
+      letterheadName: copy.letterheadName,
+      letterheadAddress: copy.letterheadAddress,
+      letterheadContact: copy.letterheadContact,
+      dueText: copy.dueText,
+      remittance: copy.remittance,
+      signatory: copy.signatory,
+      printVersion: 'detailed',
+    }))
+
+    assert.match(html, /class="sheet abc"/)
+    assert.match(html, /\/uploads\/abc-logo\.png/)
+    assert.match(html, /ACCOUNTING AND BUSINESS CONSULTANCY LIMITED/)
+    assert.match(html, /Tel: \+852 3705-3822/)
+    assert.match(html, />DEBIT NOTE</)
+    assert.match(html, /Bill to:/)
+    assert.match(html, /Bill to:<\/span> Tin Garden Project Consultant Company Limited</)
+    assert.match(html, /Attn:/)
+    assert.match(html, /Mr\. Wong Kin Lung/)
+    assert.match(html, /class="addr">\(by\u00A0email\)/)
+    assert.ok(html.indexOf('Mr. Wong Kin Lung') < html.indexOf('(by\u00A0email)'))
+    assert.match(html, /D\/N no\.:/)
+    assert.match(html, /202611001/)
+    assert.doesNotMatch(html, /202611001\/26/)
+    assert.match(html, /November 2, 2026/)
+    assert.match(html, /PRICE/)
+    assert.match(html, /QTY/)
+    assert.match(html, /This debit note is due on presents\./)
+    assert.match(html, /Information for Remittance:/)
+    assert.match(html, /658-139597-838/)
+    assert.match(html, /HSBCHKHHHKH/)
+    assert.match(html, /For and on behalf of/)
+    assert.match(html, /class="sign-line"/)
+    assert.match(html, /text-decoration: underline/)
+    assert.match(html, /Accounting and Business Consultancy Limited/)
+    assert.doesNotMatch(html, /Pay by FPS/)
+    assert.doesNotMatch(html, /<svg/)
+    assert.doesNotMatch(html, /THANK YOU FOR YOUR BUSINESS/)
+    assert.doesNotMatch(html, /drj-letterhead/)
+
+    const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
+
+    assert.equal(body?.[1].match(/<tr/g)?.length, 15)
+  })
+
+  it('reads Attn from the first guardian name', () => {
+    assert.equal(debitNoteAttn({
+      student_profile: {
+        guardians: {
+          guardian1: { name: 'Mr. Wong Kin Lung', phone: '66093999' },
+          guardian2: { name: 'Second Person' },
+        },
+      },
+    }), 'Mr. Wong Kin Lung')
+    assert.equal(debitNoteAttn({ student_profile: null }), '')
   })
 
   it('uses a receipt heading and number when asked', () => {

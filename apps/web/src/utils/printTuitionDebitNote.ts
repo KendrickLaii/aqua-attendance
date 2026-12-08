@@ -6,16 +6,74 @@ export const DRJ_DEBIT_NOTE_LOGO = '/brands/drj-logo.png'
 
 export const DRJ_DEBIT_NOTE_LETTERHEAD = '/brands/drj-letterhead.png'
 
+export interface DebitNoteRemittanceLine {
+  label: string
+  value: string
+}
+
+export interface DebitNoteTeamCopy {
+  paymentText: string
+  letterheadName: string
+  letterheadAddress: string
+  letterheadContact: string
+  dueText: string
+  remittance: DebitNoteRemittanceLine[]
+  signatory: string
+}
+
+const ABC_DUE = 'This debit note is due on presents.'
+
+const ABC_REMITTANCE: { label: string; key: string }[] = [
+  { label: 'Beneficiary', key: 'invoice_beneficiary' },
+  { label: 'Account No.', key: 'invoice_account_no' },
+  { label: 'FPS ID', key: 'invoice_fps_id' },
+  { label: 'Bank Name', key: 'invoice_bank_name' },
+  { label: 'Branch address', key: 'invoice_branch_address' },
+  { label: 'Bank Code', key: 'invoice_bank_code' },
+  { label: 'SWIFT Code', key: 'invoice_swift' },
+]
+
+function detailString(details: Record<string, unknown>, key: string): string {
+  const value = details[key]
+
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 export function debitNoteTeamCopy(location: {
   details?: Record<string, unknown> | null
-}): { paymentText: string } {
+}): DebitNoteTeamCopy {
   const details = location.details ?? {}
 
-  const paymentText = typeof details.invoice_payment === 'string'
-    ? details.invoice_payment.trim()
-    : ''
+  return {
+    paymentText: detailString(details, 'invoice_payment'),
+    letterheadName: detailString(details, 'letterhead_name'),
+    letterheadAddress: detailString(details, 'letterhead_address'),
+    letterheadContact: detailString(details, 'letterhead_contact'),
+    dueText: detailString(details, 'invoice_due'),
+    remittance: ABC_REMITTANCE
+      .map(row => ({ label: row.label, value: detailString(details, row.key) }))
+      .filter(row => row.value),
+    signatory: detailString(details, 'invoice_signatory') || detailString(details, 'letterhead_name'),
+  }
+}
 
-  return { paymentText }
+/** Team JSON for either layout. The print dialog chooses DRJ or ABC. */
+export function debitNotePrintFields(team: DebitNoteTeamCopy | null | undefined): Pick<
+  TuitionInvoicePrintData,
+  'paymentText' | 'letterheadName' | 'letterheadAddress' | 'letterheadContact' | 'dueText' | 'remittance' | 'signatory'
+> {
+  if (!team)
+    return {}
+
+  return {
+    paymentText: team.paymentText || undefined,
+    letterheadName: team.letterheadName,
+    letterheadAddress: team.letterheadAddress,
+    letterheadContact: team.letterheadContact,
+    dueText: team.dueText || undefined,
+    remittance: team.remittance,
+    signatory: team.signatory,
+  }
 }
 
 function textBlock(value: string): string {
@@ -91,13 +149,19 @@ function formatDebitDate(date: Date): string {
   return `${date.getDate()}/${date.getMonth() + 1}/${year}`
 }
 
-function billToBlock(data: TuitionInvoicePrintData): string {
+function clientName(data: TuitionInvoicePrintData): string {
   let name = data.studentName.trim()
 
   const code = data.clientCode?.trim()
 
   if (code && name.endsWith(`(${code})`))
     name = name.slice(0, -(code.length + 2)).trim()
+
+  return name
+}
+
+function billToBlock(data: TuitionInvoicePrintData): string {
+  const name = clientName(data)
 
   const address = (data.billTo ?? '').trim()
 
@@ -106,6 +170,65 @@ function billToBlock(data: TuitionInvoicePrintData): string {
   const addr = address ? `<div class="addr">${escapeHtml(glueAddress(address))}</div>` : ''
 
   return `${who}${addr}`
+}
+
+/** First saved guardian name. Guardian 1 is the Attn line on an ABC debit note. */
+export function debitNoteAttn(unit: {
+  student_profile?: { guardians?: Record<string, unknown> | null } | null
+}): string {
+  const guardians = unit.student_profile?.guardians
+
+  if (!guardians)
+    return ''
+
+  const named = Object.values(guardians)
+    .map(raw => {
+      if (!raw || typeof raw !== 'object' || !('name' in raw))
+        return ''
+
+      const name = (raw as { name?: unknown }).name
+
+      return typeof name === 'string' ? name.trim() : ''
+    })
+    .filter(Boolean)
+
+  return named[0] ?? ''
+}
+
+/** Attn is the guardian name. The address is a separate line under it. */
+function abcAttn(value: string): string {
+  const lines = value.split('\n')
+
+  const first = lines[0]?.trim() ?? ''
+
+  const more = lines.slice(1)
+    .filter(line => line.trim())
+    .map(line => `<div class="attn-more">${escapeHtml(line.trim())}</div>`)
+    .join('')
+
+  return `<div class="attn"><span class="k">Attn:</span> ${escapeHtml(first)}</div>${more}`
+}
+
+function abcBillBlock(data: TuitionInvoicePrintData): string {
+  const name = clientName(data)
+
+  const address = (data.billTo ?? '').trim()
+
+  const who = `<div class="bill-line"><span class="k">Bill to:</span> ${escapeHtml(name)}</div>`
+
+  const addr = address ? `<div class="addr">${escapeHtml(glueAddress(address))}</div>` : ''
+
+  return `${who}${abcAttn(data.attn ?? '')}${addr}`
+}
+
+const ABC_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** ABC dates read "November 2, 2026". */
+function formatAbcDate(date: Date): string {
+  if (Number.isNaN(date.getTime()))
+    return ''
+
+  return `${ABC_MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`
 }
 
 function debitNoteNumber(data: TuitionInvoicePrintData): string {
@@ -172,7 +295,9 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     ? `<div class="remark bottom">${textBlock(data.remark.trim())}</div>`
     : ''
 
-  const logoSrc = data.logoUrl || DRJ_DEBIT_NOTE_LOGO
+  const abc = data.debitNoteTemplate === 'abc'
+
+  const logoSrc = abc ? (data.logoUrl || '') : (data.logoUrl || DRJ_DEBIT_NOTE_LOGO)
 
   const letterheadSrc = data.letterheadUrl || DRJ_DEBIT_NOTE_LETTERHEAD
 
@@ -184,11 +309,115 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     ? new Date().getFullYear()
     : data.issueDate.getFullYear()
 
-  const heading = data.title?.trim() || 'DEBIT NOTE'
+  const heading = abc
+    ? (data.title === 'OFFICIAL RECEIPT' || data.title === 'CREDIT NOTE' ? data.title : 'DEBIT NOTE')
+    : (data.title?.trim() || 'DEBIT NOTE')
 
-  const numberLabel = data.numberLabel?.trim() || 'DN NO:'
+  const numberLabel = data.numberLabel?.trim() || (abc ? 'D/N no.:' : 'DN NO:')
 
-  const numberText = data.numberLabel ? data.invoiceNo.trim() : debitNoteNumber(data)
+  const numberText = abc || data.numberLabel ? data.invoiceNo.trim() : debitNoteNumber(data)
+
+  const dateLabel = abc ? 'Date:' : 'DATE:'
+
+  const dateText = abc ? formatAbcDate(data.issueDate) : formatDebitDate(data.issueDate)
+
+  const letterheadNameHtml = data.letterheadName?.trim()
+    ? `<div class="co-name">${escapeHtml(data.letterheadName.trim())}</div>`
+    : '<div class="pay hint">Add letterhead_name in this Team Extra Details.</div>'
+
+  const letterheadAddressHtml = data.letterheadAddress?.trim()
+    ? `<div class="co-addr">${escapeHtml(data.letterheadAddress.trim())}</div>`
+    : ''
+
+  const letterheadContactHtml = data.letterheadContact?.trim()
+    ? `<div class="co-tel">${escapeHtml(data.letterheadContact.trim())}</div>`
+    : ''
+
+  const abcLogoHtml = logoSrc
+    ? `<img class="logo abc-logo" src="${escapeHtml(logoSrc)}" alt="" />`
+    : ''
+
+  const billHtml = abc
+    ? abcBillBlock(data)
+    : `<div class="label">BILL TO:</div>
+        ${billToBlock(data)}`
+
+  const brandHeader = abc
+    ? `<header class="brandbar">
+      ${abcLogoHtml}
+      <div class="letterhead-text">
+        ${letterheadNameHtml}
+        ${letterheadAddressHtml}
+        ${letterheadContactHtml}
+      </div>
+    </header>`
+    : `<header class="brandbar">
+      <img class="logo" src="${escapeHtml(logoSrc)}" alt="" />
+      <img class="wordmark" src="${escapeHtml(letterheadSrc)}" alt="DRJ INTERNATIONAL" />
+    </header>`
+
+  const meta = `<div class="meta">
+      <div class="billto">
+        ${billHtml}
+      </div>
+      <div class="refs">
+        <div><span class="k">${escapeHtml(numberLabel)}</span> ${escapeHtml(numberText)}</div>
+        <div><span class="k">${dateLabel}</span> ${escapeHtml(dateText)}</div>
+      </div>
+    </div>`
+
+  const titleHtml = `<h1>${escapeHtml(heading)}</h1>`
+
+  const totalTable = `<table class="total">
+        <tr>
+          <td>Total ${escapeHtml(symbol)}</td>
+          <td class="amt">${escapeHtml(formatMoneyOrDash(total))}</td>
+        </tr>
+      </table>`
+
+  const remitLines = (data.remittance ?? []).filter(row => row.value.trim())
+
+  const remitHtml = remitLines.length
+    ? `<div class="remit-title">Information for Remittance:</div>${remitLines.map(row => `<div><span class="rk">${escapeHtml(row.label)}:</span> ${escapeHtml(row.value.trim())}</div>`).join('')}`
+    : '<div class="remit-title">Information for Remittance:</div><div class="pay hint">Add invoice_beneficiary in this Team Extra Details.</div>'
+
+  const dueText = data.dueText?.trim() || ABC_DUE
+
+  const signatory = data.signatory?.trim() || data.letterheadName?.trim() || ''
+
+  const signatoryHtml = signatory ? `<div>${escapeHtml(signatory)}</div>` : ''
+
+  const paidHtml = payment ? `<div class="pay">${payment}</div>` : ''
+
+  const drjPayHtml = payment
+    ? `<div class="pay">${payment}</div>`
+    : `<div class="pay hint">${EMPTY_PAYMENT_HINT}</div>`
+
+  const closing = abc
+    ? `<div class="after">
+      <div></div>
+      ${totalTable}
+    </div>
+    <div class="due">${escapeHtml(dueText)}</div>
+    <div class="remit">${remitHtml}</div>
+    ${paidHtml}
+    <div class="sign">
+      <div>For and on behalf of</div>
+      ${signatoryHtml}
+      <div class="sign-line"></div>
+    </div>`
+    : `<div class="after">
+      <div>${drjPayHtml}</div>
+      ${totalTable}
+    </div>
+
+    <div class="foot">
+    <svg class="foot-svg" viewBox="0 0 760 28" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Thank you for your business">
+      <line x1="0" y1="2" x2="760" y2="2" stroke="#d5d5d5" stroke-width="1" />
+      <text x="0" y="22" fill="#9a9a9a" font-family="Arial, Helvetica, sans-serif" font-size="11" letter-spacing="0.4">THANK YOU FOR YOUR BUSINESS</text>
+      <text x="760" y="22" text-anchor="end" fill="#9a9a9a" font-family="Arial, Helvetica, sans-serif" font-size="11">© ${year} For more information, contact DRJ</text>
+    </svg>
+    </div>`
 
   return `<!DOCTYPE html>
 <html>
@@ -372,6 +601,49 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       height: auto;
       display: block;
     }
+    .sheet.abc {
+      font-family: "Times New Roman", Times, "Microsoft JhengHei", serif;
+    }
+    .sheet.abc .brandbar {
+      justify-content: flex-start;
+      align-items: center;
+    }
+    .sheet.abc .abc-logo {
+      width: 46mm;
+      height: auto;
+      max-height: 28mm;
+    }
+    .sheet.abc .letterhead-text { line-height: 1.35; }
+    .sheet.abc .co-name { font-weight: 700; font-size: 13px; }
+    .sheet.abc .co-addr, .sheet.abc .co-tel { font-size: 11px; }
+    .sheet.abc h1 {
+      font-size: 22px;
+      letter-spacing: 0.14em;
+      margin: 8mm 0 5mm;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .sheet.abc .bill-line .k, .sheet.abc .attn .k, .sheet.abc .refs .k {
+      width: auto;
+      min-width: 18mm;
+      margin-right: 2mm;
+      font-weight: 700;
+    }
+    .sheet.abc .attn-more { padding-left: 20mm; }
+    .sheet.abc .due, .sheet.abc .remit { margin-top: 4mm; font-size: 11px; line-height: 1.45; }
+    .sheet.abc .rk { display: inline-block; min-width: 32mm; }
+    .sheet.abc .sign {
+      margin-top: 10mm;
+      text-align: right;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+    .sheet.abc .sign-line {
+      width: 68mm;
+      margin-top: 16mm;
+      margin-left: auto;
+      border-bottom: 1px solid #111;
+    }
     @media print {
       html, body, .sheet { width: 210mm; margin: 0; }
       .sheet { min-height: 297mm; }
@@ -379,24 +651,10 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
   </style>
 </head>
 <body>
-  <div class="sheet">
-    <header class="brandbar">
-      <img class="logo" src="${escapeHtml(logoSrc)}" alt="" />
-      <img class="wordmark" src="${escapeHtml(letterheadSrc)}" alt="DRJ INTERNATIONAL" />
-    </header>
+  <div class="sheet${abc ? ' abc' : ''}">
+    ${brandHeader}
 
-    <div class="meta">
-      <div class="billto">
-        <div class="label">BILL TO:</div>
-        ${billToBlock(data)}
-      </div>
-      <div class="refs">
-        <div><span class="k">${escapeHtml(numberLabel)}</span> ${escapeHtml(numberText)}</div>
-        <div><span class="k">DATE:</span> ${escapeHtml(formatDebitDate(data.issueDate))}</div>
-      </div>
-    </div>
-
-    <h1>${escapeHtml(heading)}</h1>
+    ${abc ? `${titleHtml}\n    ${meta}` : `${meta}\n    ${titleHtml}`}
 
     <table class="items">
       <thead>
@@ -410,25 +668,7 @@ ${bodyRows}
     </table>
     ${bottomRemark}
 
-    <div class="after">
-      <div>${payment
-        ? `<div class="pay">${payment}</div>`
-        : `<div class="pay hint">${EMPTY_PAYMENT_HINT}</div>`}</div>
-      <table class="total">
-        <tr>
-          <td>Total ${escapeHtml(symbol)}</td>
-          <td class="amt">${escapeHtml(formatMoneyOrDash(total))}</td>
-        </tr>
-      </table>
-    </div>
-
-    <div class="foot">
-    <svg class="foot-svg" viewBox="0 0 760 28" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Thank you for your business">
-      <line x1="0" y1="2" x2="760" y2="2" stroke="#d5d5d5" stroke-width="1" />
-      <text x="0" y="22" fill="#9a9a9a" font-family="Arial, Helvetica, sans-serif" font-size="11" letter-spacing="0.4">THANK YOU FOR YOUR BUSINESS</text>
-      <text x="760" y="22" text-anchor="end" fill="#9a9a9a" font-family="Arial, Helvetica, sans-serif" font-size="11">© ${year} For more information, contact DRJ</text>
-    </svg>
-    </div>
+    ${closing}
   </div>
 </body>
 </html>`

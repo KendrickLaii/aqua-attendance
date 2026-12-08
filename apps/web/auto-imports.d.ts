@@ -139,6 +139,8 @@ declare global {
   const customRef: typeof import('vue')['customRef']
   const cycleSort: typeof import('./src/utils/tableSort')['cycleSort']
   const dateTimeLocalToIso: typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']
+  const debitNoteAttn: typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']
+  const debitNotePrintFields: typeof import('./src/utils/printTuitionDebitNote')['debitNotePrintFields']
   const debitNoteReceiptOptions: typeof import('./src/utils/printTuitionReceipt')['debitNoteReceiptOptions']
   const debitNoteTeamCopy: typeof import('./src/utils/printTuitionDebitNote')['debitNoteTeamCopy']
   const debouncedRef: typeof import('@vueuse/core')['debouncedRef']
@@ -823,6 +825,8 @@ declare module 'vue' {
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly cycleSort: UnwrapRef<typeof import('./src/utils/tableSort')['cycleSort']>
     readonly dateTimeLocalToIso: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']>
+    readonly debitNoteAttn: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']>
+    readonly debitNotePrintFields: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNotePrintFields']>
     readonly debitNoteReceiptOptions: UnwrapRef<typeof import('./src/utils/printTuitionReceipt')['debitNoteReceiptOptions']>
     readonly debitNoteTeamCopy: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteTeamCopy']>
     readonly debouncedRef: UnwrapRef<typeof import('@vueuse/core')['debouncedRef']>

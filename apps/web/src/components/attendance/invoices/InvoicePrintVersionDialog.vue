@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TuitionInvoicePrintVersion } from '@/utils/printTuitionInvoice'
+import type { TuitionInvoicePrintChoice } from '@/utils/printTuitionInvoice'
 
 const props = defineProps<{
   modelValue: boolean
@@ -7,7 +7,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  'select': [version: TuitionInvoicePrintVersion]
+  'select': [choice: TuitionInvoicePrintChoice]
 }>()
 
 const open = computed({
@@ -16,16 +16,16 @@ const open = computed({
 })
 
 // Emit synchronously: the parent opens the print window inside this click.
-function choose(version: TuitionInvoicePrintVersion) {
+function choose(choice: TuitionInvoicePrintChoice) {
   open.value = false
-  emit('select', version)
+  emit('select', choice)
 }
 </script>
 
 <template>
   <VDialog
     v-model="open"
-    max-width="420"
+    max-width="440"
   >
     <VCard>
       <VCardTitle class="text-h6 py-4">
@@ -38,18 +38,36 @@ function choose(version: TuitionInvoicePrintVersion) {
           color="primary"
           block
           prepend-icon="ri-printer-line"
-          @click="choose('full')"
+          @click="choose({ layout: 'drj', version: 'full' })"
         >
-          Version 1 · Full
+          DRJ · Version 1 · Full
         </VBtn>
         <VBtn
           variant="outlined"
           color="primary"
           block
           prepend-icon="ri-printer-line"
-          @click="choose('detailed')"
+          @click="choose({ layout: 'drj', version: 'detailed' })"
         >
-          Version 2 · With price &amp; qty
+          DRJ · Version 2 · With price &amp; qty
+        </VBtn>
+        <VBtn
+          variant="flat"
+          color="primary"
+          block
+          prepend-icon="ri-printer-line"
+          @click="choose({ layout: 'abc', version: 'full' })"
+        >
+          ABC · Version 1 · Full
+        </VBtn>
+        <VBtn
+          variant="outlined"
+          color="primary"
+          block
+          prepend-icon="ri-printer-line"
+          @click="choose({ layout: 'abc', version: 'detailed' })"
+        >
+          ABC · Version 2 · With price &amp; qty
         </VBtn>
       </VCardText>
       <VDivider />

@@ -1,10 +1,10 @@
+import type { LocationItem } from '@/api/attendance/locations'
 import type { TuitionReceipt } from '@/api/attendance/tuitionReceipts'
 import { getUnit } from '@/api/attendance/units'
-import type { LocationItem } from '@/api/attendance/locations'
 import type { InvoicePrintTemplate } from '@/config/brands'
 import type { TuitionInvoicePrintData, TuitionInvoicePrintHeader, TuitionInvoicePrintLine } from '@/utils/printTuitionInvoice'
 import { printTuitionInvoice } from '@/utils/printTuitionInvoice'
-import { debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { debitNoteAttn, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import { DEFAULT_INVOICE_CURRENCY, formatSignedDecimal, invoiceCurrencySymbol } from '@/utils/invoiceDisplay'
 import { inlineLogoForPrint, printFromWindow, waitForImages } from '@/utils/printWindow'
 
@@ -23,6 +23,14 @@ export interface TuitionReceiptPrintData {
   title?: string
   template?: InvoicePrintTemplate
   paymentText?: string
+  debitNoteTemplate?: TuitionInvoicePrintData['debitNoteTemplate']
+  letterheadName?: string
+  letterheadAddress?: string
+  letterheadContact?: string
+  dueText?: string
+  remittance?: TuitionInvoicePrintData['remittance']
+  signatory?: string
+  attn?: string
   billTo?: string
   clientCode?: string
 }
@@ -67,15 +75,17 @@ function formatReceiptDate(date: Date): string {
 export async function debitNoteReceiptOptions(
   receipt: TuitionReceipt,
   location: LocationItem | undefined,
-): Promise<Pick<TuitionReceiptPrintData, 'template' | 'paymentText' | 'billTo' | 'clientCode'>> {
-  const team = location ? debitNoteTeamCopy(location) : { paymentText: '' }
+): Promise<Pick<TuitionReceiptPrintData, 'template' | 'paymentText' | 'letterheadName' | 'letterheadAddress' | 'letterheadContact' | 'dueText' | 'remittance' | 'signatory' | 'attn' | 'billTo' | 'clientCode'>> {
+  const team = location ? debitNoteTeamCopy(location) : null
   let billTo = ''
+  let attn = ''
 
   if (receipt.unit_id) {
     try {
       const unit = await getUnit(receipt.unit_id)
 
       billTo = (unit.address ?? '').trim()
+      attn = debitNoteAttn(unit)
     }
     catch {
       billTo = ''
@@ -84,7 +94,8 @@ export async function debitNoteReceiptOptions(
 
   return {
     template: 'debit-note',
-    paymentText: team.paymentText,
+    ...debitNotePrintFields(team),
+    attn: attn || undefined,
     billTo,
     clientCode: receipt.unit_code ?? '',
   }
@@ -92,10 +103,24 @@ export async function debitNoteReceiptOptions(
 
 function receiptAsDebitNote(data: TuitionReceiptPrintData): TuitionInvoicePrintData {
   const paidBy = data.paidBy.trim()
-  const paymentText = [data.paymentText?.trim(), paidBy ? `PAID BY: ${paidBy}` : ''].filter(Boolean).join('\n')
+
+  const paidLine = paidBy ? `PAID BY: ${paidBy}` : ''
+
+  const paymentText = data.debitNoteTemplate === 'abc'
+    ? paidLine
+    : [data.paymentText?.trim(), paidLine].filter(Boolean).join('\n')
 
   return {
     template: 'debit-note',
+    debitNoteTemplate: data.debitNoteTemplate,
+    letterheadName: data.letterheadName,
+    letterheadAddress: data.letterheadAddress,
+    letterheadContact: data.letterheadContact,
+    dueText: data.dueText,
+    remittance: data.remittance,
+    signatory: data.signatory,
+    attn: data.attn,
+    logoUrl: data.logoUrl,
     invoiceNo: data.receiptNo,
     issueDate: data.receiptDate,
     studentName: data.studentName,
@@ -113,7 +138,7 @@ function receiptAsDebitNote(data: TuitionReceiptPrintData): TuitionInvoicePrintD
 
 export function tuitionReceiptPrintData(
   receipt: TuitionReceipt,
-  options?: Partial<Pick<TuitionReceiptPrintData, 'logoUrl' | 'header' | 'template' | 'paymentText' | 'billTo' | 'clientCode'>>,
+  options?: Partial<Pick<TuitionReceiptPrintData, 'logoUrl' | 'header' | 'template' | 'paymentText' | 'debitNoteTemplate' | 'letterheadName' | 'letterheadAddress' | 'letterheadContact' | 'dueText' | 'remittance' | 'signatory' | 'attn' | 'billTo' | 'clientCode'>>,
 ): TuitionReceiptPrintData {
   const studentName = receipt.payer_name || receipt.unit_name || ''
 
@@ -126,6 +151,14 @@ export function tuitionReceiptPrintData(
     currency: receipt.currency,
     template: options?.template,
     paymentText: options?.paymentText,
+    debitNoteTemplate: options?.debitNoteTemplate,
+    letterheadName: options?.letterheadName,
+    letterheadAddress: options?.letterheadAddress,
+    letterheadContact: options?.letterheadContact,
+    dueText: options?.dueText,
+    remittance: options?.remittance,
+    signatory: options?.signatory,
+    attn: options?.attn,
     billTo: options?.billTo,
     clientCode: options?.clientCode,
     logoUrl: options?.logoUrl,

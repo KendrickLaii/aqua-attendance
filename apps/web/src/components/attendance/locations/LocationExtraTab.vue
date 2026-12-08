@@ -28,7 +28,7 @@ const { brand } = useBranding()
         v-if="brand.key === 'cpa'"
         class="text-caption text-medium-emphasis mb-2"
       >
-        Debit notes print invoice_payment from this JSON under the total. Leave it out and the note shows a reminder to add it.
+        The print dialog chooses DRJ or ABC. This JSON is the same for both. DRJ prints invoice_payment. ABC prints letterhead_name, letterhead_address, letterhead_contact, the remittance lines invoice_beneficiary, invoice_account_no, invoice_fps_id, invoice_bank_name, invoice_branch_address, invoice_bank_code, invoice_swift, and invoice_signatory. Attn is Guardian 1. The address line is the client's Address.
       </p>
       <VTextarea
         v-model="form.details_json"

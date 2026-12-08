@@ -41,13 +41,13 @@ import {
   locationTitle,
 } from '@/utils/invoiceDisplay'
 import {
-  type TuitionInvoicePrintVersion,
+  type TuitionInvoicePrintChoice,
   invoiceMonthLabel,
   openTuitionInvoicePrintPlaceholder,
   printTuitionInvoice,
   tuitionInvoicePrintData,
 } from '@/utils/printTuitionInvoice'
-import { debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { debitNoteAttn, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import { type CancellableTableSort, type SortValue, compareSortValues, cycleSort } from '@/utils/tableSort'
 
 const props = withDefaults(defineProps<{
@@ -667,7 +667,7 @@ function locationName(id: string): string {
 async function printOptionsFor(
   invoice: TuitionInvoice,
   names?: { payableTo?: string; payeeName?: string },
-  printVersion?: TuitionInvoicePrintVersion,
+  choice?: TuitionInvoicePrintChoice,
 ) {
   const location = locations.value.find(l => l.id === invoice.location_id)
 
@@ -677,11 +677,14 @@ async function printOptionsFor(
 
   let billTo = ''
 
+  let attn = ''
+
   if (brand.value.invoicePrintTemplate === 'debit-note' && invoice.unit_id) {
     try {
       const unit = await getUnit(invoice.unit_id)
 
       billTo = (unit.address ?? '').trim()
+      attn = debitNoteAttn(unit)
     }
     catch {
       billTo = ''
@@ -690,13 +693,15 @@ async function printOptionsFor(
 
   return {
     logoUrl: await resolvePrintLogoUrl(location?.icon_url || location?.main_photo_url || ''),
-    paymentText: team?.paymentText || undefined,
+    ...debitNotePrintFields(team),
+    debitNoteTemplate: choice?.layout,
+    attn: attn || undefined,
     billTo: billTo || undefined,
     header: location ? invoicePrintHeaderFromLocation(location) : undefined,
     payableTo: names?.payableTo,
     payeeName: names?.payeeName,
     template: brand.value.invoicePrintTemplate,
-    printVersion,
+    printVersion: choice?.version,
   }
 }
 
@@ -725,13 +730,13 @@ async function loadLocations() {
 async function printWithNames(
   invoice: TuitionInvoice,
   names?: { payableTo?: string; payeeName?: string },
-  printVersion?: TuitionInvoicePrintVersion,
+  choice?: TuitionInvoicePrintChoice,
 ) {
   const printWindow = openTuitionInvoicePrintPlaceholder()
 
   await printTuitionInvoice(
     printWindow,
-    tuitionInvoicePrintData(invoice, await printOptionsFor(invoice, names, printVersion)),
+    tuitionInvoicePrintData(invoice, await printOptionsFor(invoice, names, choice)),
   )
 }
 
@@ -739,14 +744,14 @@ const versionInvoice = ref<TuitionInvoice | null>(null)
 const versionDialogOpen = ref(false)
 
 // Runs inside the version button's click, so the print window may open here.
-function printWithVersion(version: TuitionInvoicePrintVersion) {
+function printWithVersion(choice: TuitionInvoicePrintChoice) {
   const invoice = versionInvoice.value
 
   versionInvoice.value = null
   if (!invoice)
     return
 
-  printWithNames(invoice, undefined, version).catch(e => {
+  printWithNames(invoice, undefined, choice).catch(e => {
     generateError.value = formatApiError(e, 'Could not open print window.')
   })
 }

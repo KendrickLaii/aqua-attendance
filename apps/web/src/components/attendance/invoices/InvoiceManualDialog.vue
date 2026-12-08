@@ -34,13 +34,13 @@ import {
   periodFromMonthLabels,
 } from '@/utils/invoiceDisplay'
 import {
-  type TuitionInvoicePrintVersion,
+  type TuitionInvoicePrintChoice,
   invoiceMonthLabel,
   openTuitionInvoicePrintPlaceholder,
   printTuitionInvoice,
   tuitionInvoicePrintData,
 } from '@/utils/printTuitionInvoice'
-import { debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { debitNoteAttn, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import {
   type InvoiceJobOption,
   deleteInvoiceJob,
@@ -737,7 +737,7 @@ const dialogTitle = computed(() => {
 
 async function printOptionsFor(
   invoice: { location_id: string; unit_id?: string | null },
-  printVersion?: TuitionInvoicePrintVersion,
+  choice?: TuitionInvoicePrintChoice,
 ) {
   const location = props.locations.find(l => l.id === invoice.location_id)
 
@@ -747,11 +747,14 @@ async function printOptionsFor(
 
   let billTo = ''
 
+  let attn = ''
+
   if (brand.value.invoicePrintTemplate === 'debit-note' && invoice.unit_id) {
     try {
       const unit = await getUnit(invoice.unit_id)
 
       billTo = (unit.address ?? '').trim()
+      attn = debitNoteAttn(unit)
     }
     catch {
       billTo = ''
@@ -760,11 +763,13 @@ async function printOptionsFor(
 
   return {
     logoUrl: await resolvePrintLogoUrl(location?.icon_url || location?.main_photo_url || ''),
-    paymentText: team?.paymentText || undefined,
+    ...debitNotePrintFields(team),
+    debitNoteTemplate: choice?.layout,
+    attn: attn || undefined,
     billTo: billTo || undefined,
     header: location ? invoicePrintHeaderFromLocation(location) : undefined,
     template: brand.value.invoicePrintTemplate,
-    printVersion,
+    printVersion: choice?.version,
     payableTo: (manualForm.value.payableTo ?? '').trim(),
     payeeName: (manualForm.value.payeeName ?? '').trim(),
   }
@@ -904,7 +909,7 @@ async function persistManualInvoice(draft: ManualInvoiceDraft) {
 
 async function saveAndPrintManualInvoice(
   draft: ManualInvoiceDraft,
-  printVersion?: TuitionInvoicePrintVersion,
+  choice?: TuitionInvoicePrintChoice,
   openedWindow?: Window,
 ) {
   manualPrinting.value = true
@@ -939,7 +944,7 @@ async function saveAndPrintManualInvoice(
 
     await printTuitionInvoice(
       printWindow,
-      tuitionInvoicePrintData(saved, await printOptionsFor(saved, printVersion)),
+      tuitionInvoicePrintData(saved, await printOptionsFor(saved, choice)),
     )
     open.value = false
     emit('created')
@@ -991,7 +996,7 @@ async function printManualInvoice() {
 }
 
 // Runs inside the version button's click, so the print window may open here.
-function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
+function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
   const draft = pendingDraft.value
 
   pendingDraft.value = null
@@ -1008,7 +1013,7 @@ function onPrintVersionChosen(version: TuitionInvoicePrintVersion) {
     return
   }
 
-  void saveAndPrintManualInvoice(draft, version, printWindow)
+  void saveAndPrintManualInvoice(draft, choice, printWindow)
 }
 </script>
 

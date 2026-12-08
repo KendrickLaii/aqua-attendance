@@ -11,6 +11,14 @@ const INVOICE_LOGO_URL = ''
 
 export type TuitionInvoicePrintVersion = 'full' | 'detailed'
 
+export type TuitionInvoicePrintLayout = 'drj' | 'abc'
+
+/** Chosen in the print dialog. Layout and version are independent of the team JSON. */
+export interface TuitionInvoicePrintChoice {
+  layout: TuitionInvoicePrintLayout
+  version: TuitionInvoicePrintVersion
+}
+
 export interface TuitionInvoicePrintLine {
   month: string
   course: string
@@ -38,6 +46,14 @@ export interface TuitionInvoicePrintData {
   letterheadUrl?: string
   footerImageUrl?: string
   paymentText?: string
+  debitNoteTemplate?: 'drj' | 'abc'
+  letterheadName?: string
+  letterheadAddress?: string
+  letterheadContact?: string
+  dueText?: string
+  remittance?: { label: string; value: string }[]
+  signatory?: string
+  attn?: string
   header?: TuitionInvoicePrintHeader
   remark?: string
   topRemark?: string
@@ -105,6 +121,14 @@ export function tuitionInvoicePrintData(
     letterheadUrl?: string
     footerImageUrl?: string
     paymentText?: string
+    debitNoteTemplate?: 'drj' | 'abc'
+    letterheadName?: string
+    letterheadAddress?: string
+    letterheadContact?: string
+    dueText?: string
+    remittance?: { label: string; value: string }[]
+    signatory?: string
+    attn?: string
     billTo?: string
     header?: TuitionInvoicePrintHeader
     payableTo?: string
@@ -129,6 +153,14 @@ export function tuitionInvoicePrintData(
     letterheadUrl: options?.letterheadUrl,
     footerImageUrl: options?.footerImageUrl,
     paymentText: options?.paymentText,
+    debitNoteTemplate: options?.debitNoteTemplate,
+    letterheadName: options?.letterheadName,
+    letterheadAddress: options?.letterheadAddress,
+    letterheadContact: options?.letterheadContact,
+    dueText: options?.dueText,
+    remittance: options?.remittance,
+    signatory: options?.signatory,
+    attn: options?.attn,
     header: options?.header,
     remark: invoice.notes ?? '',
     topRemark: invoice.top_notes ?? '',
@@ -532,13 +564,15 @@ export function renderTuitionInvoicePrintWindow(printWindow: Window, data: Tuiti
 }
 
 export async function printTuitionInvoice(printWindow: Window, data: TuitionInvoicePrintData) {
-  const logoUrl = data.template === 'debit-note'
+  const useDrjArt = data.template === 'debit-note' && data.debitNoteTemplate !== 'abc'
+
+  const logoUrl = useDrjArt
     ? DRJ_DEBIT_NOTE_LOGO
     : (data.logoUrl || INVOICE_LOGO_URL)
 
   const inlinedLogo = logoUrl ? await inlineLogoForPrint(logoUrl) : ''
 
-  const inlinedLetterhead = data.template === 'debit-note'
+  const inlinedLetterhead = useDrjArt
     ? await inlineLogoForPrint(DRJ_DEBIT_NOTE_LETTERHEAD)
     : ''
 
