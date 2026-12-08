@@ -127,7 +127,8 @@ async def test_staff_request_rules_and_cancel(
         },
         headers=headers,
     )
-    assert past.status_code == 422
+    assert past.status_code == 201, past.text
+    assert past.json()["status"] == "pending"
 
     other_branch = await client.post(
         "/api/staff-shifts/requests",
@@ -393,3 +394,35 @@ async def test_staff_team_week_is_own_team_only(
     assert other["id"] not in ids
     assert [row["title"] for row in body["shifts"]] == ["Colleague"]
     assert "requests" not in body
+
+
+async def test_approve_allows_a_past_date(
+    client: AsyncClient, admin_token: str, sample_location: dict
+):
+    from datetime import time
+
+    from app.models.shift_request import ShiftRequest, ShiftRequestStatus
+    from tests.conftest import TestSessionLocal
+
+    staff = await _create_staff(client, admin_token, sample_location["id"])
+    async with TestSessionLocal() as db:
+        row = ShiftRequest(
+            unit_id=uuid.UUID(staff["id"]),
+            location_id=uuid.UUID(sample_location["id"]),
+            shift_date=date.fromisoformat(PAST),
+            start_time=time(10, 0),
+            end_time=time(19, 0),
+            color="#4CAF50",
+            status=ShiftRequestStatus.pending.value,
+        )
+        db.add(row)
+        await db.commit()
+        request_id = row.id
+
+    approved = await client.post(
+        f"/api/shift-requests/{request_id}/approve",
+        headers=_auth(admin_token),
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    assert approved.json()["shift_date"] == PAST

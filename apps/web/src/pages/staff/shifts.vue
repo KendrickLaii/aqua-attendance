@@ -200,8 +200,6 @@ async function handleLogout() {
 }
 
 function openRequest(date: string) {
-  if (date < today)
-    return
   requestDate.value = date
   requestError.value = ''
   requestForm.location_id = locations.value[0]?.id ?? ''
@@ -568,7 +566,6 @@ async function cancelRequest(id: string) {
               </div>
 
               <VBtn
-                v-if="date >= today"
                 size="small"
                 variant="text"
                 class="mt-auto"

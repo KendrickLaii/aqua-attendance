@@ -6,7 +6,7 @@ export const STAFF_SHIFT_LOGIN_HINT =
 export const STAFF_SHIFT_WEEK_HINT =
   'Confirmed 嘅更唔可以自己改。撳 Request 交申請，要等辦公室 Approve，先會變成正式更。'
 
-export const STAFF_SHIFT_REQUEST_DAY_HINT = '申請呢一日嘅更。過去嘅日子唔可以再交。'
+export const STAFF_SHIFT_REQUEST_DAY_HINT = '申請呢一日嘅更。忘記交可以補過去的日子，要等辦公室批准。'
 
 export const STAFF_SHIFT_REQUEST_DIALOG_HINT =
   '交出去之後係 Pending。辦公室 Approve 之後先算正式更。'

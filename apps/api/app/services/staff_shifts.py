@@ -7,7 +7,6 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.attendance_tz import attendance_today
 from app.models.location import Location
 from app.models.shift import Shift, ShiftTemplate
 from app.models.shift_request import ShiftRequest, ShiftRequestStatus
@@ -38,8 +37,6 @@ async def assert_request_slot(
     template_id: uuid.UUID | None,
     exclude_request_id: uuid.UUID | None = None,
 ) -> None:
-    if shift_date < attendance_today():
-        raise HTTPException(status_code=422, detail="shift_date cannot be in the past")
     if location_id not in await allowed_location_ids(db, unit):
         raise HTTPException(status_code=422, detail="location is not assigned to this staff member")
     if not await db.scalar(select(Location.id).where(Location.id == location_id)):
