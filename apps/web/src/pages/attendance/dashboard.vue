@@ -802,58 +802,44 @@ async function confirmAutoCheckout() {
               class="on-site-check"
             />
             <div class="on-site-body">
-              <div class="d-flex flex-wrap align-center justify-space-between gap-2">
-                <div class="on-site-who">
-                  <div class="text-body-1 font-weight-medium">
-                    {{ unit.full_name }}
-                  </div>
-                  <div class="text-caption text-medium-emphasis">
-                    {{ unit.code }}
-                    · {{ typeLabel(unit.unit_type) }}
-                  </div>
+              <div class="on-site-grid">
+                <div class="on-site-staff">
+                  <span class="text-body-1 font-weight-medium">{{ unit.full_name }}</span>
+                  <span class="text-caption text-medium-emphasis">{{ unit.code }}</span>
                 </div>
-                <VChip
-                  v-if="onSiteKind(unit) === 'on_site_today'"
-                  color="success"
-                  size="small"
-                  label
-                  prepend-icon="ri-map-pin-user-line"
-                >
-                  On site today
-                </VChip>
-                <VChip
-                  v-else-if="onSiteKind(unit) === 'past_closing'"
-                  color="warning"
-                  size="small"
-                  label
-                  prepend-icon="ri-time-line"
-                >
-                  Past closing
-                </VChip>
-                <VChip
-                  v-else
-                  color="error"
-                  size="small"
-                  label
-                  prepend-icon="ri-error-warning-line"
-                >
-                  Possible missed checkout
-                </VChip>
+                <div class="on-site-side">
+                  <span>{{ teamName(unit) || '—' }}</span>
+                  <VChip
+                    v-if="onSiteKind(unit) === 'on_site_today'"
+                    color="success"
+                    size="small"
+                    label
+                    prepend-icon="ri-map-pin-user-line"
+                  >
+                    On site today
+                  </VChip>
+                  <VChip
+                    v-else-if="onSiteKind(unit) === 'past_closing'"
+                    color="warning"
+                    size="small"
+                    label
+                    prepend-icon="ri-time-line"
+                  >
+                    Past closing
+                  </VChip>
+                  <VChip
+                    v-else
+                    color="error"
+                    size="small"
+                    label
+                    prepend-icon="ri-error-warning-line"
+                  >
+                    Possible missed checkout
+                  </VChip>
+                </div>
+                <div>{{ onSiteWhen(unit) || '—' }}</div>
+                <div>{{ unit.last_event_location || '—' }}</div>
               </div>
-              <dl class="on-site-facts">
-                <div v-if="teamName(unit)">
-                  <dt>{{ t('Location') }}</dt>
-                  <dd>{{ teamName(unit) }}</dd>
-                </div>
-                <div>
-                  <dt>Last check-in</dt>
-                  <dd>{{ unit.last_event_location || '—' }}</dd>
-                </div>
-                <div>
-                  <dt>When</dt>
-                  <dd>{{ onSiteWhen(unit) || '—' }}</dd>
-                </div>
-              </dl>
             </div>
           </div>
         </div>
@@ -914,35 +900,25 @@ async function confirmAutoCheckout() {
   min-width: 0;
 }
 
-.on-site-who {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.on-site-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 2px;
+  align-items: center;
 }
 
-.on-site-facts {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 0;
-}
-
-.on-site-facts > div {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
+.on-site-staff,
+.on-site-side {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  align-items: start;
+  min-width: 0;
 }
 
-.on-site-facts dt {
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  font-size: 0.75rem;
-  line-height: 1.4;
-}
-
-.on-site-facts dd {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
+.on-site-staff span,
+.on-site-side > span,
+.on-site-grid > div {
   overflow-wrap: anywhere;
-  white-space: normal;
 }
 </style>
