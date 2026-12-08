@@ -57,6 +57,8 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
   image-names:
     name: Image names (lowercase for GHCR)
