@@ -36,6 +36,7 @@
 
 ### 變更
 
+- CPA 列印的 DRJ 按鈕讀 Team code 或名稱係 DRJ 的 Extra Details。ABC 按鈕讀 Team code 或名稱係 ABC 的 logo 同信頭。匯款資料（`invoice_beneficiary` 起）讀這張單所屬 Team。客戶、Attn、地址同明細仍然係這張單。
 - 補習社（aqua）網頁側欄、登入頁、載入畫面、瀏覽器圖示，以及手機 app 的 icon、splash、登入標誌，改用盈達標誌。CPA 仍然用 E 標誌。網頁載入畫面的盈達標誌只在確認是補習社後出現，CPA 載入時只有轉圈。
 - 個人工時表改成 Time Record Sheet。欄位是 Date、Shift、Client ID、Time、Location (ENG)、Hour (*)、Note，七欄固定寬度放在 A4 直向。Date 印星期加日/月/年。Client ID 有編號印編號，否則印名稱。
 - 服務（課程）表加 Team 欄，在 Name 同 Subject 之間。

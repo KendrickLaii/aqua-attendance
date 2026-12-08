@@ -32,7 +32,8 @@
 **CPA** http://35.73.36.116/attendance/invoices
 
 - 列印先選四個其中一個：DRJ 或 ABC，再加 Version 1（Full）或 Version 2（有價錢同數量）
-- 公司名、地址、電話、匯款資料跟這張單的 Team，可以 DRJ 版面配 ABC 的資料
+- 按 DRJ 就用 DRJ 的信頭。按 ABC 就用 ABC 的信頭
+- 匯款資料跟這張單所屬 Team。客戶、Attn、地址同明細仍然係這張單
 - 選 ABC 時，單號直接印發票編號，日期寫成 November 2, 2026
 - Attn 印監護人 1 的姓名。地址欄印在下面，例如 (by email)
 - ABC 的 DEBIT NOTE 標題有底線。簽名公司名下面有一條橫線
