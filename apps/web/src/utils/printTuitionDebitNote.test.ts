@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildDebitNotePrintHtml, debitNoteAttn, debitNoteTeamCopy } from './printTuitionDebitNote'
+import { buildDebitNotePrintHtml, debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from './printTuitionDebitNote'
 import type { TuitionInvoicePrintData } from './printTuitionInvoice'
 
 function debitNote(over: Partial<TuitionInvoicePrintData> = {}): TuitionInvoicePrintData {
@@ -209,5 +209,28 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /NO\./)
     assert.match(html, /R-18/)
     assert.doesNotMatch(html, /DN NO:/)
+  })
+
+  it('picks the ABC or DRJ team by code, then by name', () => {
+    const can = { code: 'CAN', name_en: 'CAN test', name_zh: null, details: {} }
+    const abc = { code: 'AB1', name_en: 'ABC Ltd', name_zh: null, details: { letterhead_name: 'ABC' } }
+    const drj = { code: 'DRJ', name_en: 'DRJ International', name_zh: null, details: {} }
+
+    assert.equal(debitNoteFirmLocation([can, abc, drj], 'abc'), abc)
+    assert.equal(debitNoteFirmLocation([can, abc, drj], 'drj'), drj)
+    assert.equal(debitNoteFirmLocation([can], 'abc'), undefined)
+  })
+
+  it('prints the ABC letterhead and the bill team beneficiary', () => {
+    const fields = debitNotePrintFields(
+      debitNoteTeamCopy({ details: { letterhead_name: 'ABC LTD', invoice_beneficiary: 'ABC LTD' } }),
+      debitNoteTeamCopy({ details: { invoice_beneficiary: 'CAN LTD', invoice_account_no: '123' } }),
+    )
+
+    assert.equal(fields.letterheadName, 'ABC LTD')
+    assert.deepEqual(fields.remittance, [
+      { label: 'Beneficiary', value: 'CAN LTD' },
+      { label: 'Account No.', value: '123' },
+    ])
   })
 })

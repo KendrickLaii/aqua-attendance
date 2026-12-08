@@ -40,7 +40,7 @@ import {
   printTuitionInvoice,
   tuitionInvoicePrintData,
 } from '@/utils/printTuitionInvoice'
-import { debitNoteAttn, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import {
   type InvoiceJobOption,
   deleteInvoiceJob,
@@ -741,7 +741,17 @@ async function printOptionsFor(
 ) {
   const location = props.locations.find(l => l.id === invoice.location_id)
 
-  const team = location && brand.value.invoicePrintTemplate === 'debit-note'
+  const layout = choice?.layout ?? (brand.value.invoicePrintTemplate === 'debit-note' ? 'drj' : undefined)
+
+  const stationery = (layout
+    ? debitNoteFirmLocation(props.locations, layout)
+    : undefined) ?? location
+
+  const team = stationery && brand.value.invoicePrintTemplate === 'debit-note'
+    ? debitNoteTeamCopy(stationery)
+    : null
+
+  const billTeam = location && brand.value.invoicePrintTemplate === 'debit-note'
     ? debitNoteTeamCopy(location)
     : null
 
@@ -761,9 +771,11 @@ async function printOptionsFor(
     }
   }
 
+  const logoLocation = layout === 'abc' ? stationery : location
+
   return {
-    logoUrl: await resolvePrintLogoUrl(location?.icon_url || location?.main_photo_url || ''),
-    ...debitNotePrintFields(team),
+    logoUrl: await resolvePrintLogoUrl(logoLocation?.icon_url || logoLocation?.main_photo_url || ''),
+    ...debitNotePrintFields(team, layout === 'abc' ? billTeam : undefined),
     debitNoteTemplate: choice?.layout,
     attn: attn || undefined,
     billTo: billTo || undefined,

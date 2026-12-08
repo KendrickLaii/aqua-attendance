@@ -39,6 +39,43 @@ function detailString(details: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** DRJ and ABC buttons use that firm's Team, not the invoice's Team. */
+export function debitNoteFirmLocation<T extends {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+  details?: Record<string, unknown> | null
+}>(locations: T[], layout: 'drj' | 'abc'): T | undefined {
+  const token = layout === 'abc' ? 'ABC' : 'DRJ'
+
+  const labeled = locations.map(location => ({
+    location,
+    code: (location.code ?? '').trim().toUpperCase(),
+    name: `${location.name_en ?? ''} ${location.name_zh ?? ''}`.toUpperCase(),
+  }))
+
+  const byCode = labeled.find(row => row.code === token)
+
+  if (byCode)
+    return byCode.location
+
+  const byName = labeled.find(row => new RegExp(`\\b${token}\\b`).test(row.name))
+
+  if (byName)
+    return byName.location
+
+  if (layout !== 'abc')
+    return undefined
+
+  const withLetterhead = locations.filter(location => {
+    const name = location.details?.letterhead_name
+
+    return typeof name === 'string' && name.trim().length > 0
+  })
+
+  return withLetterhead.length === 1 ? withLetterhead[0] : undefined
+}
+
 export function debitNoteTeamCopy(location: {
   details?: Record<string, unknown> | null
 }): DebitNoteTeamCopy {
@@ -57,22 +94,27 @@ export function debitNoteTeamCopy(location: {
   }
 }
 
-/** Team JSON for either layout. The print dialog chooses DRJ or ABC. */
-export function debitNotePrintFields(team: DebitNoteTeamCopy | null | undefined): Pick<
+/** Letterhead comes from the button's firm. Remittance comes from the bill's Team when given. */
+export function debitNotePrintFields(
+  team: DebitNoteTeamCopy | null | undefined,
+  billTeam?: DebitNoteTeamCopy | null,
+): Pick<
   TuitionInvoicePrintData,
   'paymentText' | 'letterheadName' | 'letterheadAddress' | 'letterheadContact' | 'dueText' | 'remittance' | 'signatory'
 > {
-  if (!team)
+  if (!team && !billTeam)
     return {}
 
+  const remittance = billTeam?.remittance ?? team?.remittance
+
   return {
-    paymentText: team.paymentText || undefined,
-    letterheadName: team.letterheadName,
-    letterheadAddress: team.letterheadAddress,
-    letterheadContact: team.letterheadContact,
-    dueText: team.dueText || undefined,
-    remittance: team.remittance,
-    signatory: team.signatory,
+    paymentText: team?.paymentText || undefined,
+    letterheadName: team?.letterheadName,
+    letterheadAddress: team?.letterheadAddress,
+    letterheadContact: team?.letterheadContact,
+    dueText: team?.dueText || undefined,
+    remittance,
+    signatory: team?.signatory,
   }
 }
 
