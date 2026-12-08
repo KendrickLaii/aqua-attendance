@@ -100,7 +100,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 - 請求可帶明確的 `event_type`（`check_in` / `check_out`）；未帶時依 `attendance_status` 自動切換：`checked_out` → `check_in`；`checked_in` → `check_out`
 - 若最後一次 event 在**前一日（Asia/Hong_Kong）**，下一次掃描一律從 `check_in` 開始（處理跨夜）
 - 管理員可透過 `POST /api/attendance/manual` 手動校正；亦可 `POST /api/attendance/{id}/void` 作廢事件
-- 儀表板「currently on site」橫額只講有幾多人和叫人開名單。名單每人分行顯示註冊 Team（`registered_location`）、最後打卡地點（`last_event_location`）同時間。最後事件係香港今日只顯示時間，否則顯示日期加時間。長文字換行。關閉當日的說明放在名單下面。
+- 儀表板「currently on site」橫額只講有幾多人和叫人開名單。名單每人兩行：第一行姓名同註冊 Team（`registered_location`），第二行打卡時間同最後打卡地點（`last_event_location`）。最後事件係香港今日只顯示時間，否則顯示日期加時間。長文字換行。關閉當日的說明放在名單下面。
 
 ### 1.5 防重複掃描（Debounce）
 
@@ -276,7 +276,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 #### 手動發票
 
-- `POST /api/tuition-invoices/manual`：自由行項目；行上加 `purchase_id` 可結算堂費購買（私補主路徑）— 行上打的 `fee` 就係實收價（購買可無價），堂數永遠用 purchase 嘅數量；建立即 `issued` 並派號，可列印、之後 Mark paid / Void。`fee` 可以係負數（credit note）；綁 `purchase_id` 嘅行不准負數。新單預設行數同上限嚟自品牌：`aqua` 開 1 行、最多 5 行（同之前一樣）；`cpa` 開 1 行、最多 100 行。列印：`aqua` 用現有學費發票（補到 5 行）；`cpa` 用 DRJ debit note（BILL TO 名稱一行、地址下一行，地址太長會在逗號後面換行，同一段地址不會被拆開，名稱不附編號，DN NO 係客戶編號/單號/年份，日期係日/月/年，描述、金額、總額係單上資料）。信頭用你提供的 letterhead 圖，logo 在左、信頭在右。頁尾仍是 SVG。付款方法讀該 Team 的 `details.invoice_payment`，冇填就留空。退款單兩邊都用原本嘅 credit note。
+- `POST /api/tuition-invoices/manual`：自由行項目；行上加 `purchase_id` 可結算堂費購買（私補主路徑）— 行上打的 `fee` 就係實收價（購買可無價），堂數永遠用 purchase 嘅數量；建立即 `issued` 並派號，可列印、之後 Mark paid / Void。`fee` 可以係負數（credit note）；綁 `purchase_id` 嘅行不准負數。新單預設行數同上限嚟自品牌：`aqua` 開 1 行、最多 5 行（同之前一樣）；`cpa` 開 1 行、最多 100 行。列印：`aqua` 用現有學費發票（補到 5 行）；`cpa` 用 DRJ debit note（BILL TO 名稱一行、地址下一行，地址太長會在逗號後面換行，同一段地址不會被拆開，名稱不附編號，DN NO 係客戶編號/單號/年份，日期係日/月/年，描述、金額、總額係單上資料）。信頭用你提供的 letterhead 圖，logo 在左、信頭在右。頁尾仍是 SVG。付款方法讀該 Team 的 `details.invoice_payment`，冇填就留空。列印視窗有四個按鈕：DRJ Version 1、DRJ Version 2、ABC Version 1、ABC Version 2。版面由按鈕決定。信頭、匯款同 `invoice_payment` 都讀這張單所屬 Team 的 Extra Details，所以可以 DRJ 版面配 ABC 的 JSON。ABC 按鈕：logo 用該 Team 已上傳的圖，信頭文字讀 `letterhead_name`、`letterhead_address`、`letterhead_contact`；標題在 Bill to 上面；D/N no. 直接印發票編號；日期係 `November 2, 2026` 呢種寫法；Attn 印監護人 1 的姓名，地址欄印在 Attn 下面；表格高度同 DRJ 一樣，Version 2 同樣加 Price 同 Qty；頁尾唔再印 DRJ 圖，改印 `This debit note is due on presents.`、匯款資料（`invoice_beneficiary`、`invoice_account_no`、`invoice_fps_id`、`invoice_bank_name`、`invoice_branch_address`、`invoice_bank_code`、`invoice_swift`）同 `invoice_signatory`。退款單兩邊都用原本嘅 credit note。
 - 幣種／備註（Migration **056**）：`tuition_invoices.currency`（`String(3)` NOT NULL 預設 `HKD`；schema 白名單 HKD／USD／CNY／EUR／GBP／SGD／JPY，其他 422）同 `top_notes`（Remark 1，可空；`notes` 即 Remark 2）。Manual create／PATCH 可帶兩者，PATCH 只准喺行項目可改嘅狀態（`draft`／`issued`）改；Generate 出嚟嘅單一律 HKD；由發票開 credit note 時前端預填原幣種。Web 只有 `invoicePrintTemplate === 'debit-note'`（CPA）先見 Currency、Remark 1（底部 Remark 改叫 Remark 2）同列印版本選擇；金額一律用 `formatInvoiceMoney(value, currency)`（符號 HK$／US$／RMB／€／£／S$／JP¥，兩位小數），列表統計卡用 `formatMoneyByCurrency` 按幣種合計（HKD 先、其後跟清單次序）。CPA 四格是 Bills、Invoice amount（未取消單合計）、Paid、To collect。Aqua 仍然是 To collect、Paid、Drafts、Bills。統計卡底下只留月份（或 All months），不重複 Team 名稱；頁頂副題同 Team 篩選仍然有。CPA 手動發票只有 **Add line** 和 **Space**。Add line 留空（沒有說明、價錢、數量）會存成價錢 0 的空行，列印高度同正常行；打了說明和價錢就係費用。**Space** 列印成半行高（3.3mm），用來隔開上一項，加新行或加堂不會蓋掉它。Aqua 的空行仍然不儲存。Credit note 不會帶這兩種行。Debit note 列印：Remark 1 喺 `DEBIT NOTE` 標題下、Remark 2 喺明細表下；`AMOUNT (符號)`、`Total 符號`跟單幣種；真實行金額（Version 2 連單價／數量）為 0 印 `-`，空白補行維持空白。列印前彈出 `InvoicePrintVersionDialog`：Version 1 Full（DESCRIPTION／AMOUNT）、Version 2 `detailed`（DESCRIPTION／PRICE／QTY／AMOUNT）；`window.open` 必須喺版本按鈕 click 內同步呼叫。
 - `PATCH /api/tuition-invoices/{id}`：未 Paid 可改 `lines`／notes／staff／退款抬頭；Generated 行會保留 `enrollment_id`／SKU。Paid 或 Cancelled 連編號、行項目都唔准改 → 422，但 `payable_to_name`／`payee_name` 仍可改。
 - purchase 檢查在派號**之前**：購買須存在、屬所選學生、未被出單；失敗不消耗編號。void 手動發票後其 purchase 回復可出單。行項目 GET 會帶 `purchase_id`（如該行結算咗一條購買），Edit 要原封交返去，唔好拆咗連結。
@@ -326,10 +326,10 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 - 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。
 - Admin 直接開更：同人同日可以有多更；時間重疊只喺 UI 提示，後端唔擋。新增／修改視窗 Notes 下面、Cancel 同一行可以選客戶，規則同員工申請一樣：必須是這個 Team 已有的客戶，空白可以儲存。
-- 員工申請：唔可以係過去日期（香港日）；地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。客戶可選：`GET /api/staff-shifts/clients?location_id=&q=` 只列該 Team 已啟用客戶，可打編號或名稱。`client_unit_id` 不是這個 Team 的客戶、已停用、或根本不存在，回 **422**。空白可以提交。
+- 員工申請：可以係過去日期（忘記交可以補）。地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。客戶可選：`GET /api/staff-shifts/clients?location_id=&q=` 只列該 Team 已啟用客戶，可打編號或名稱。`client_unit_id` 不是這個 Team 的客戶、已停用、或根本不存在，回 **422**。空白可以提交。
 - 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
 - **Mobile 員工掃碼**（Migration **050**）：同一個 staff token 可以登入 mobile app。`staff_profiles.can_take_attendance`（預設 true，舊員工 migration 後都係 true）決定員工可唔可以用 app 掃其他人嘅 QR 打卡；Admin 喺員工資料嘅「Can take attendance (mobile scanner)」checkbox 取消。被停權員工 `/api/staff-shifts/attendance/*` 全部 403。掃碼地點必須係**該員工**嘅註冊／可打卡地點（`allowed_location_ids`，403「Location not allowed for this staff」），之後仍過被掃 unit 自己嘅 scan_locations 檢查。員工掃嘅事件記 `attendance_events.recorded_by_unit_id`（`recorded_by_user_id` 為空），CSV export 多一欄。`GET /api/staff-shifts/attendance` 只回**今日（香港日）由該員工掃**嘅紀錄，冇手動更正／作廢權限。
-- 批准：`POST /api/shift-requests/{id}/approve` 複製一行入 `shifts`（連 `notes` 同客戶），`created_by_id` 係批核嘅 admin。拒絕可填原因，員工喺自己頁睇到。批核前申請清單顯示 Notes；批准後更表同員工頁都顯示 Notes。被拒的申請員工可以刪走，批核清單只保留 pending。補習社同 CPA 都是這樣。
+- 批准：`POST /api/shift-requests/{id}/approve` 複製一行入 `shifts`（連 `notes` 同客戶），`created_by_id` 係批核嘅 admin。申請日期已過仍然可以批准。拒絕可填原因，員工喺自己頁睇到。批核前申請清單顯示 Notes；批准後更表同員工頁都顯示 Notes。被拒的申請員工可以刪走，批核清單只保留 pending。補習社同 CPA 都是這樣。
 - 員工 `DELETE /api/staff-shifts/requests/{id}`：pending 取消，rejected 也可以刪走。其他狀態回 409。
 - `GET /api/shifts?start=&end=` 包頭包尾，最多 62 日；`location_id` 只篩更嘅分店。
 - `POST /api/shifts/copy-week`：`source_week_start`、`target_week_start` 必須係星期一；目標週已有「同人同分店同日同時間」嘅更、或員工已 inactive → 跳過；回 `{created, skipped}`，重複撳唔會抄多份。
@@ -344,7 +344,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 **員工**（`/staff/shifts`，唔入側欄；admin 登入頁有 Staff shift login）
 
-- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。登入卡有 Back to sign in，返回 ERP 登入頁。用員工編號 + PIN 登入，上面只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。過去日期唔可以再申請。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
+- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。登入卡有 Back to sign in，返回 ERP 登入頁。用員工編號 + PIN 登入，上面只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。忘記交可以補過去的日子，交了仍要等辦公室批准。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
 - 個人週曆下面有 **Shift Schedule**（`GET /api/staff-shifts/team-week`）：只讀，同一週，只顯示自己所屬 Team（登記地點或可打卡地點）的已確認更，包括同事。其他 Team 的更、待批申請、新增／匯出／複製都不在這頁。
 - PIN：員工編輯框 Generate shift PIN / Reset shift PIN。儲存員工之後先可以產生。明文只顯示一次，要即場交俾員工。
 

@@ -14,6 +14,8 @@
 
 ### 新增
 
+- ABC 借項通知單的 DEBIT NOTE 標題加底線，簽名公司名下面加一條橫線。
+- CPA 列印視窗有四個按鈕：DRJ／ABC，各有 Version 1（Full）同 Version 2（價錢同數量）。版面由按鈕決定，唔再讀 `debit_note_template`。信頭、匯款、`invoice_payment` 仍然讀這張單所屬 Team 的 Extra Details，所以可以用 DRJ 版面配 ABC 的 JSON。ABC 版用該 Team 已上傳的 logo；D/N no. 直接印發票編號；日期寫成 `November 2, 2026`；Attn 印監護人 1 的姓名，地址欄印在 Attn 下面；表格高度同 DRJ；頁尾唔印 DRJ 圖。
 - 員工更表登入卡加 Back to sign in，返回 ERP 登入頁。
 - Staff Management 可按 Team（Aqua 叫 Location）篩選。篩選列不再留一個空的 Type 欄。
 - 儀表板「currently on site」名單每人分行顯示 Team、最後打卡地點和時間。長文字換行，不再省略。說明改放名單下面。
@@ -41,6 +43,8 @@
 
 ### 修正
 
+- 員工可以補交過去日期的更，仍然要等辦公室批准。辦公室批准已過日期的申請也可以。地點和時間重疊的檢查不變。
+- 主頁「仍在場」名單每人兩行：姓名同 Team，時間同最後打卡地點。
 - 地點／Team 卡片的英文名和中文名太長時會換行，最多兩行，不再蓋住右邊的小標誌。
 - 香港日的時間篩選改用 UTC 瞬間比較，日結自動簽退也改存同一個 UTC 瞬間。庫存異動列表和異動彙總用同一個香港日。SQLite 把時區當文字排，凌晨 0 點到 8 點的打卡會掉出當日範圍，Day-end、當日彙總、員工掃描列表和庫存異動日期篩選在這段時間會是空的。PostgreSQL 正式機原本就按瞬間比較。
 - **Team 權限缺口**：`/api/student-profiles/{unit_id}` 讀、建、改、刪都檢查學生的登記 Team，其他 Team 回 403。`GET /api/attendance-summaries/{id}` 檢查 Team；`/overview/stats` 只計自己 Team。`POST /api/attendance-summaries/generate` 只重算和清理自己 Team 的 unit（之前會重算全公司，也會刪其他 Team 的孤兒列）。`POST /api/auto-checkout/run` 和 `/status` 只處理自己 Team 的 unit。新增 `tests/test_team_scope.py` 案例。
