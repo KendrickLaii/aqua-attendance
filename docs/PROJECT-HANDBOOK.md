@@ -257,13 +257,13 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 | 層級 | 資料表 | 說明 |
 | ------ | ------ | ------ |
-| Invoice | `tuition_invoices` | `kind = tuition` 時一學生一曆月一張；唯一 `(unit_id, period_start, period_end)`。`kind = manual` 為手動發票（`unit_id` 可空、`manual_student_name` 給 walk-in）。狀態 `draft` / `issued` / `paid` / `void`。發出後有 `invoice_no`（字串）與 `issued_at`，編號**每中心獨立系列**（`location_id`），唯一鍵 `(location_id, invoice_no)`。`total < 0` 視為 credit note。`payable_to_name`／`payee_name` 印喺退款單（CHEQUE PAYABLE TO / NAME）。 |
+| Invoice | `tuition_invoices` | `kind = tuition` 時，補習社一學生一曆月一張。CPA 按服務的 Team 分，同一學生同一月份每個 Team 一張。未出草稿的唯一鍵是 `(unit_id, period_start, period_end, location_id)`（062）。`kind = manual` 為手動發票（`unit_id` 可空、`manual_student_name` 給 walk-in）。狀態 `draft` / `issued` / `paid` / `void`。發出後有 `invoice_no`（字串）與 `issued_at`，編號**每中心獨立系列**（`location_id`），唯一鍵 `(location_id, invoice_no)`。`total < 0` 視為 credit note。`payable_to_name`／`payee_name` 印喺退款單（CHEQUE PAYABLE TO / NAME）。 |
 | Line | `tuition_invoice_lines` | 出賬當下快照 SKU 代碼、中文名、`billing_unit`、單價、數量、金額；手動行另有 `month_label`。 |
 | Purchase | `enrollment_purchases` | 堂費購買記錄：堂數、單價（可空＝出單時先定，私補）、購買日、`billed_invoice_line_id`；出單後與發票行雙向連結。 |
 
 #### 產生規則
 
-- `POST /api/tuition-invoices/generate?year=&month=`：可加 `location_id`。冇揀 Team 時，superadmin 出全部，admin／user 只出自己被指派的 Team。納入該月與 **active** 或 **completed**（讀完／自動 Leave）報名日期視窗重疊的列；跳過 cancelled（員工 Leave）、完全落在該月外、未啟用 SKU；月費行另跳過 SKU `price` 為空（堂費不受 SKU 價限制，價錢在 purchase）。
+- `POST /api/tuition-invoices/generate?year=&month=`：可加 `location_id`。冇揀 Team 時，superadmin 出全部，admin／user 只出自己被指派的 Team。納入該月與 **active** 或 **completed**（讀完／自動 Leave）報名日期視窗重疊的列；跳過 cancelled（員工 Leave）、完全落在該月外、未啟用 SKU；月費行另跳過 SKU `price` 為空（堂費不受 SKU 價限制，價錢在 purchase）。補習社的單跟客戶登記 Team，一個學生一個月一張。CPA 的單跟服務項目的 Team（`course_skus.location_id`），客戶只用來決定計誰；同一個客戶同一個月份可以有多張，每張一個 Team。已開在登記 Team 的草稿，再 Generate 時會把該服務的行搬到服務 Team；已經 Issue 的舊單不搬。CPA 只選一個 Team（或 admin／user 自動限在自己 Team）時：舊草稿上其他 Team 仍然有效的行保留，等該 Team 或全部 Team Generate 才搬；搬走時會改動或刪除另一個 Team 的草稿。`needs_credit_note` 只列選定 Team 的 issued／paid 單，並用客戶所有 Team 的有效報名判斷是否已停。
 - 已 `issued`／`paid` 的該月發票跳過；`draft` 可重產（替換行項目）。沒有有效報名的 `draft` 會刪除。
 - **未 Paid 可 Edit**（`draft`／`issued`）：PATCH `lines` 重算 `total`，編號預設不變。Generated 行保留 `enrollment_id`／SKU，避免 Edit 之後可以刪走仍有帳單的報名。Edit **不會**改 Courses：唔會改班價、學生價錢、入班日期，亦**不會** Join class。在單上 Add a class 只係多一行收費，名冊同 In class 人數不變。要入班必須去 Courses 撳 Join class，再 Generate。堂費 package 原本無價時，第一次出單寫入的 fee 會記在該次購買（`enrollment_purchases.unit_price`），唔係改 SKU。`paid`／`void` 連編號、備註、開單人、行項目都唔准改 → 422。例外：`payable_to_name`／`payee_name` 即使已 Paid 仍可改（補印退款抬頭）。Paid 之後用負數 Manual invoice（credit note）或先 Void receipt 變返 Issued。
 - `void`：PATCH 不能改回 draft。再 Generate 時，若仍有重疊的 active 報名則復活成 draft（清走舊 `invoice_no`／`issued_at`，再 Issue 派新號）；若已無有效報名則保持 void。要張單唔出返嚟：**先 Leave class／改 Courses，再 Generate**。
@@ -1306,7 +1306,7 @@ docker compose -f docker-compose.prod.yml logs -n 100 db
 # 目前 DB 版本
 docker compose -f docker-compose.prod.yml exec api alembic current
 
-# 最新可用版本（目前最新為 061）
+# 最新可用版本（目前最新為 062）
 docker compose -f docker-compose.prod.yml exec api alembic heads
 
 # 手動升級到最新
@@ -1322,7 +1322,7 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head --sql
 | 升級中途失敗 | 先看錯誤；**升級前務必有備份**（§6.5）。必要時 `alembic downgrade -1` 回退一步後修正 |
 | 很舊的 DB（含 003 之前 `user_id` attendance 列） | 可能需手動遷移 |
 
-> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 061**（061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
+> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 062**（062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
 >
 > 本機開發請用 `python -m alembic upgrade head`（從 `apps/api`）。生產 container 內 `alembic` 已在 PATH，可用 `docker compose ... exec api alembic upgrade head`。
 
@@ -1703,7 +1703,7 @@ Superadmin 在 Location Management → **Attachments** 上傳圖片，按 `YYYY-
 
 #### Migration 狀態
 
-目前 Alembic head：**061**（申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）。
+目前 Alembic head：**062**（學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）。
 
 ### 10.2 核心 ER 圖
 

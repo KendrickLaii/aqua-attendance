@@ -1,17 +1,29 @@
 # 系統更新紀錄（用戶版）
 
-俾用戶睇嘅更新公告，最新喺最上面，可以直接複製去 WhatsApp。技術細節見 [CHANGELOG.md](CHANGELOG.md)。
+給用戶看的更新公告，最新在最上面，可以直接貼到 WhatsApp。技術細節見 [CHANGELOG.md](CHANGELOG.md)。
 
-寫法：同一日只得一個日期。`###` 只寫短題（例如發票、申請更）。做法寫在 `-`。不要加【正式機】或【測試機】。每個頁面網址前面標 **CPA** 或 **補習社**，兩邊都有就兩條都標。新改動如果取代舊句，改舊句，只留最新。
+寫法：用戶一眼看懂，用書面語。一句寫結果，限制和例外另起一行。不寫程式怎樣判斷。畫面上的名稱用英文，跟側欄和按鈕一致，例如 Invoice、Shift、Team、Client、Service、Generate、Draft、Issue；補習社用 Location、Student、Course。`###` 只用這些短名。同一日只有一個日期。不要加【正式機】或【測試機】。每個頁面網址前面標 **CPA** 或 **補習社**，兩邊都有就兩條都標。新改動如果取代舊句，改舊句，只留最新。舊日期不必整篇重寫。
 
 - **CPA**：<http://35.73.36.116>
 - **補習社**：<http://57.180.114.85>
 
 ---
 
+## 09/12/2026
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+- Generate 出來的 Invoice 跟隨 Service 的 Team。S001 屬於 ECPA，這張單就出現在 ECPA
+- 同一個 Client 同一個月份可以有多張 Invoice，每張屬於一個 Team
+- 尚未 Issue 的 Draft，再按 Generate 會搬到 Service 的 Team。已經 Issue 的 Invoice 留在原來的 Team
+- 只選一個 Team 按 Generate，舊 Draft 上屬於其他 Team 的項目會保留，等那個 Team 按 Generate 才搬過去
+- 只選一個 Team 按 Generate，不會把其他 Team 已 Issue 的 Invoice 列入要開 Credit Note 的提示
+
 ## 08/12/2026
 
-### 申請更
+### Shifts
 
 **CPA** http://35.73.36.116/attendance/shifts
 
@@ -19,7 +31,7 @@
 
 - 員工忘記申請可以補交過去的日期，仍然要等辦公室批准。辦公室批准過去的更也可以
 
-### 主頁
+### Dashboard
 
 **CPA** http://35.73.36.116/attendance/dashboard
 
@@ -27,13 +39,13 @@
 
 - 仍在場的人改成兩行。第一行是姓名和 Team，第二行是時間和地點
 
-### 發票
+### Invoices
 
 **CPA** http://35.73.36.116/attendance/invoices
 
-- 列印先選四個其中一個：DRJ 或 ABC，再加 Version 1（Full）或 Version 2（有價錢同數量）
+- 列印先選四個其中一個：DRJ 或 ABC，再加 Version 1（Full）或 Version 2（有價錢和數量）
 - 按 DRJ 就用 DRJ 的信頭。按 ABC 就用 ABC 的信頭
-- 匯款資料跟這張單所屬 Team。客戶、Attn、地址同明細仍然係這張單
+- 匯款資料跟這張單所屬 Team。Client、Attn、地址和明細仍然是這張單的資料
 - 選 ABC 時，單號直接印發票編號，日期寫成 November 2, 2026
 - Attn 印監護人 1 的姓名。地址欄印在下面，例如 (by email)
 - ABC 的 DEBIT NOTE 標題有底線。簽名公司名下面有一條橫線
