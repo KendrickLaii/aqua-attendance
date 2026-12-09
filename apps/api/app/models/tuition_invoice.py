@@ -21,16 +21,18 @@ class TuitionInvoice(Base):
     __tablename__ = "tuition_invoices"
     __table_args__ = (
         # At most one OPEN DRAFT tuition invoice per student per billing
-        # period. Issued/paid/void invoices are exempt so Generate can add a
-        # supplementary draft (補單) next to an already-issued bill. Manual
-        # invoices share the month period (and credit notes use their date),
-        # so they must stay exempt or a student could never get two manual
-        # invoices in the same month (e.g. re-bill after a void).
+        # period per team. Issued/paid/void invoices are exempt so Generate
+        # can add a supplementary draft (補單) next to an already-issued bill.
+        # Manual invoices share the month period (and credit notes use their
+        # date), so they must stay exempt or a student could never get two
+        # manual invoices in the same month (e.g. re-bill after a void).
+        # Aqua still opens one draft: every class uses the registered team.
         Index(
             "uq_tuition_invoices_unit_period",
             "unit_id",
             "period_start",
             "period_end",
+            "location_id",
             unique=True,
             postgresql_where=text("kind = 'tuition' AND status = 'draft'"),
             sqlite_where=text("kind = 'tuition' AND status = 'draft'"),

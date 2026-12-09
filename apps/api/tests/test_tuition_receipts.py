@@ -3,7 +3,14 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from app.config import settings
 from tests.test_tuition_invoices import _auth, _create_sku, _create_spu, _enroll
+
+
+@pytest.fixture(autouse=True)
+def _tuition_brand_is_aqua(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Receipts here pay generated bills on the student's registered team."""
+    monkeypatch.setattr(settings, "APP_BRAND", "aqua")
 
 
 async def _issue(client: AsyncClient, token: str, invoice_id: str) -> dict:

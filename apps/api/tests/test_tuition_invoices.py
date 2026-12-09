@@ -31,6 +31,12 @@ def _auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+@pytest.fixture(autouse=True)
+def _tuition_brand_is_aqua(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Generate tests describe the tuition-centre rule unless a test opts into CPA."""
+    monkeypatch.setattr(settings, "APP_BRAND", "aqua")
+
+
 async def _create_spu(client: AsyncClient, admin_token: str, location_id: str | None = None) -> dict:
     if location_id is None:
         loc = await client.post(
@@ -2378,6 +2384,112 @@ async def test_generate_respects_location_and_does_not_delete_other_campus_draft
     assert len(after) == 2
     locations = {inv["location_id"] for inv in after}
     assert locations == {sample_location["id"], sample_location_b["id"]}
+
+
+@pytest.mark.asyncio
+async def test_cpa_generate_splits_one_student_by_service_team(
+    client: AsyncClient,
+    admin_token: str,
+    sample_unit: dict,
+    sample_location: dict,
+    sample_location_b: dict,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "APP_BRAND", "cpa")
+    home = await _create_spu(client, admin_token, sample_location["id"])
+    other = await _create_spu(client, admin_token, sample_location_b["id"])
+    sku_home = await _create_sku(client, admin_token, home["id"], price=800)
+    sku_other = await _create_sku(client, admin_token, other["id"], price=150)
+    for sku_id in (sku_home["id"], sku_other["id"]):
+        await _enroll(
+            client, admin_token, sample_unit["id"], sku_id,
+            start_date="2026-06-01", end_date="2026-06-30",
+        )
+
+    created = await _generate(client, admin_token, 2026, 6)
+    assert created["created"] == 2
+    invoices = await _june_invoices(client, admin_token)
+    assert len(invoices) == 2
+    by_location = {inv["location_id"]: inv for inv in invoices}
+    assert float(by_location[sample_location["id"]]["total"]) == 800
+    assert float(by_location[sample_location_b["id"]]["total"]) == 150
+    assert sample_unit["registered_location_id"] == sample_location["id"]
+
+    again = await _generate(client, admin_token, 2026, 6, location_id=sample_location_b["id"])
+    assert again["created"] == 0
+    assert again["deleted"] == 0
+    assert len(await _june_invoices(client, admin_token)) == 2
+
+
+@pytest.mark.asyncio
+async def test_cpa_team_generate_ignores_other_team_issued_invoice(
+    client: AsyncClient,
+    admin_token: str,
+    sample_unit: dict,
+    sample_location: dict,
+    sample_location_b: dict,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "APP_BRAND", "cpa")
+    home = await _create_spu(client, admin_token, sample_location["id"])
+    other = await _create_spu(client, admin_token, sample_location_b["id"])
+    sku_home = await _create_sku(client, admin_token, home["id"], price=800)
+    sku_other = await _create_sku(client, admin_token, other["id"], price=150)
+    for sku_id in (sku_home["id"], sku_other["id"]):
+        await _enroll(
+            client, admin_token, sample_unit["id"], sku_id,
+            start_date="2026-06-01", end_date="2026-06-30",
+        )
+    await _generate(client, admin_token, 2026, 6)
+    home_invoice = next(
+        inv for inv in await _june_invoices(client, admin_token)
+        if inv["location_id"] == sample_location["id"]
+    )
+    issued = await client.patch(
+        f"/api/tuition-invoices/{home_invoice['id']}",
+        json={"status": "issued"},
+        headers=_auth(admin_token),
+    )
+    assert issued.status_code == 200, issued.text
+
+    for team_id in (sample_location["id"], sample_location_b["id"]):
+        result = await _generate(client, admin_token, 2026, 6, location_id=team_id)
+        assert result["needs_credit_note"] == []
+
+
+@pytest.mark.asyncio
+async def test_cpa_team_generate_keeps_other_team_line_on_old_draft(
+    client: AsyncClient,
+    admin_token: str,
+    sample_unit: dict,
+    sample_location: dict,
+    sample_location_b: dict,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    home = await _create_spu(client, admin_token, sample_location["id"])
+    other = await _create_spu(client, admin_token, sample_location_b["id"])
+    sku_home = await _create_sku(client, admin_token, home["id"], price=800)
+    sku_other = await _create_sku(client, admin_token, other["id"], price=150)
+    for sku_id in (sku_home["id"], sku_other["id"]):
+        await _enroll(
+            client, admin_token, sample_unit["id"], sku_id,
+            start_date="2026-06-01", end_date="2026-06-30",
+        )
+    # Aqua rules leave the old draft on the registered team with both lines.
+    await _generate(client, admin_token, 2026, 6)
+    [old_draft] = await _june_invoices(client, admin_token)
+    assert float(old_draft["total"]) == 950
+
+    monkeypatch.setattr(settings, "APP_BRAND", "cpa")
+    await _generate(client, admin_token, 2026, 6, location_id=sample_location["id"])
+    [kept] = await _june_invoices(client, admin_token)
+    assert kept["location_id"] == sample_location["id"]
+    assert float(kept["total"]) == 950
+
+    await _generate(client, admin_token, 2026, 6, location_id=sample_location_b["id"])
+    by_location = {inv["location_id"]: inv for inv in await _june_invoices(client, admin_token)}
+    assert float(by_location[sample_location["id"]]["total"]) == 800
+    assert float(by_location[sample_location_b["id"]]["total"]) == 150
 
 
 @pytest.mark.asyncio

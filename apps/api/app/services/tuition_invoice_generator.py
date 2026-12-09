@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.models.course_enrollment import CourseEnrollment, EnrollmentPurchase
 from app.models.course_sku import CourseSku
 from app.models.tuition_invoice import TuitionInvoice, TuitionInvoiceLine, TuitionInvoiceStatus
@@ -179,6 +180,42 @@ def _credit_reason(
     return "not_billable"
 
 
+def _service_team_billing() -> bool:
+    """CPA bills follow the service team. Aqua keeps one bill per student."""
+    return settings.APP_BRAND == "cpa"
+
+
+def _bill_team(enrollment: CourseEnrollment) -> UUID:
+    if _service_team_billing() and enrollment.sku is not None:
+        return enrollment.sku.location_id
+    return enrollment.unit.registered_location_id
+
+
+def _bill_key(unit_id: UUID, team_id: UUID | None) -> tuple[UUID, UUID | None]:
+    if _service_team_billing():
+        return (unit_id, team_id)
+    return (unit_id, None)
+
+
+def _team_in_scope(team_id: UUID | None, location_id: UUID | None, location_ids: set[UUID] | None) -> bool:
+    if location_id is not None:
+        return team_id == location_id
+    if location_ids is not None:
+        return team_id in location_ids
+    return True
+
+
+def _keep_lines(invoice: TuitionInvoice, kept: list[TuitionInvoiceLine]) -> bool:
+    """Drop every line not in kept and refresh the total. True if any went."""
+    removed = False
+    for line in list(invoice.lines):
+        if not any(line is keep for keep in kept):
+            invoice.lines.remove(line)
+            removed = True
+    invoice.total = sum((line.amount for line in invoice.lines), Decimal("0.00"))
+    return removed
+
+
 def _location_limit(column, location_id: UUID | None, location_ids: set[UUID] | None):
     """One team, the caller's teams, or no extra filter."""
     if location_id is not None:
@@ -216,7 +253,9 @@ async def generate_monthly_tuition_invoices(
         Unit.is_active.is_(True),
         Unit.status == UnitStatus.active.value,
     ]
-    enrollment_limit = _location_limit(Unit.registered_location_id, location_id, location_ids)
+    billable_clauses = list(enrollment_clauses)
+    team_column = CourseSku.location_id if _service_team_billing() else Unit.registered_location_id
+    enrollment_limit = _location_limit(team_column, location_id, location_ids)
     if enrollment_limit is not None:
         enrollment_clauses.append(enrollment_limit)
 
@@ -251,21 +290,23 @@ async def generate_monthly_tuition_invoices(
     unit_infos: dict = {}
     line_purchase_links: list[tuple[TuitionInvoiceLine, EnrollmentPurchase]] = []
     for enrollment in enrollments:
+        team_id = _bill_team(enrollment)
+        key = _bill_key(enrollment.unit_id, team_id)
         unit_infos[enrollment.unit_id] = enrollment.unit
-        unit_locations[enrollment.unit_id] = enrollment.unit.registered_location_id
+        unit_locations[key] = team_id
         billable_enrollment_ids[enrollment.unit_id].add(enrollment.id)
         lines, links = _lines_from_enrollment(enrollment, ctx)
         if not lines:
             continue
-        by_unit[enrollment.unit_id].extend(lines)
-        by_unit_links[enrollment.unit_id].extend(links)
+        by_unit[key].extend(lines)
+        by_unit_links[key].extend(links)
 
     leftover_clauses = [
         CourseSku.billing_unit == "per_session",
         EnrollmentPurchase.purchased_at < first_day,
         EnrollmentPurchase.billed_invoice_line_id.is_(None),
     ]
-    leftover_limit = _location_limit(Unit.registered_location_id, location_id, location_ids)
+    leftover_limit = _location_limit(team_column, location_id, location_ids)
     if leftover_limit is not None:
         leftover_clauses.append(leftover_limit)
     leftover_result = await db.execute(
@@ -292,9 +333,20 @@ async def generate_monthly_tuition_invoices(
         TuitionInvoice.period_end == last_day,
         TuitionInvoice.kind == "tuition",
     ]
-    existing_limit = _location_limit(TuitionInvoice.location_id, location_id, location_ids)
-    if existing_limit is not None:
-        existing_clauses.append(existing_limit)
+    scoped = location_id is not None or location_ids is not None
+    if _service_team_billing() and scoped:
+        # Keep other-team drafts for students in this run so a line can move
+        # off the registered team. In-scope drafts with nothing left are deleted.
+        scope = _location_limit(TuitionInvoice.location_id, location_id, location_ids)
+        unit_ids = {enrollment.unit_id for enrollment in enrollments}
+        if unit_ids and scope is not None:
+            existing_clauses.append(or_(scope, TuitionInvoice.unit_id.in_(unit_ids)))
+        elif scope is not None:
+            existing_clauses.append(scope)
+    else:
+        existing_limit = _location_limit(TuitionInvoice.location_id, location_id, location_ids)
+        if existing_limit is not None:
+            existing_clauses.append(existing_limit)
 
     existing_result = await db.execute(
         select(TuitionInvoice)
@@ -302,8 +354,34 @@ async def generate_monthly_tuition_invoices(
         .where(*existing_clauses)
     )
     existing_by_unit: dict = defaultdict(list)
+    existing_by_key: dict = defaultdict(list)
     for invoice in existing_result.scalars().all():
+        if invoice.unit_id is None:
+            continue
         existing_by_unit[invoice.unit_id].append(invoice)
+        existing_by_key[_bill_key(invoice.unit_id, invoice.location_id)].append(invoice)
+
+    # A CPA team run only loads that team's services. Credit-note checks and
+    # old drafts still need to see the student's services on other teams.
+    split_scope = _service_team_billing() and scoped
+    all_billable: dict = billable_enrollment_ids
+    enrollment_teams: dict[UUID, UUID] = {}
+    if split_scope and existing_by_unit:
+        billable_result = await db.execute(
+            select(CourseEnrollment.id, CourseEnrollment.unit_id, CourseSku.location_id)
+            .join(CourseSku, CourseEnrollment.sku_id == CourseSku.id)
+            .join(Unit, CourseEnrollment.unit_id == Unit.id)
+            .where(*billable_clauses, CourseEnrollment.unit_id.in_(set(existing_by_unit)))
+        )
+        all_billable = defaultdict(set)
+        for enrollment_id, unit_id, team_id in billable_result.all():
+            all_billable[unit_id].add(enrollment_id)
+            enrollment_teams[enrollment_id] = team_id
+
+    def _reported(invoice: TuitionInvoice) -> bool:
+        if invoice.status not in _LOCKED:
+            return False
+        return not split_scope or _team_in_scope(invoice.location_id, location_id, location_ids)
 
     # Units referenced by locked invoices but missing from unit_infos (no
     # billable enrollment this run) still need code/name for the credit-note
@@ -324,9 +402,9 @@ async def generate_monthly_tuition_invoices(
     # — never auto-credited.
     locked_line_enrollment_ids: set[UUID] = set()
     for unit_id, invoices in existing_by_unit.items():
-        billable = billable_enrollment_ids.get(unit_id, set())
+        billable = all_billable.get(unit_id, set())
         for invoice in invoices:
-            if invoice.status not in _LOCKED:
+            if not _reported(invoice):
                 continue
             for line in invoice.lines:
                 if (
@@ -349,10 +427,10 @@ async def generate_monthly_tuition_invoices(
 
     needs_credit_note: list[dict[str, object]] = []
     for unit_id, invoices in existing_by_unit.items():
-        billable = billable_enrollment_ids.get(unit_id, set())
+        billable = all_billable.get(unit_id, set())
         unit = unit_infos.get(unit_id)
         for invoice in invoices:
-            if invoice.status not in _LOCKED:
+            if not _reported(invoice):
                 continue
             for line in invoice.lines:
                 if (
@@ -383,37 +461,67 @@ async def generate_monthly_tuition_invoices(
     deleted = 0
     deleted_invoices: list[tuple[UUID, str | None]] = []
     supplements: list[dict[str, object]] = []
+    moved_enrollment_ids: set[UUID] = set()
+    written_invoices: list[TuitionInvoice] = []
 
-    for unit_id in set(by_unit) | set(existing_by_unit):
-        invoices = existing_by_unit.get(unit_id, [])
+    keys = set(by_unit)
+    if _service_team_billing():
+        for key in existing_by_key:
+            if _team_in_scope(key[1], location_id, location_ids):
+                keys.add(key)
+    else:
+        keys |= set(existing_by_key)
+
+    for key in keys:
+        unit_id, team_id = key
+        invoices = existing_by_key.get(key, [])
         locked = [i for i in invoices if i.status in _LOCKED]
         draft = next((i for i in invoices if i.status == TuitionInvoiceStatus.draft.value), None)
         voids = [i for i in invoices if i.status == TuitionInvoiceStatus.void.value]
+        covered_invoices = (
+            [i for i in existing_by_unit.get(unit_id, []) if i.status in _LOCKED]
+            if _service_team_billing()
+            else locked
+        )
 
         # Enrollments already billed on a locked invoice are covered; only
         # the uncovered delta may be written. Per-session lines are already
         # filtered by their purchase link, so they always pass through.
         covered_enrollment_ids = {
             line.enrollment_id
-            for invoice in locked
+            for invoice in covered_invoices
             for line in invoice.lines
             if line.enrollment_id is not None and line.billing_unit != "per_session"
         }
         delta_lines = [
             line
-            for line in by_unit.get(unit_id, [])
+            for line in by_unit.get(key, [])
             if line.enrollment_id not in covered_enrollment_ids
         ]
         delta_ids = {id(line) for line in delta_lines}
         delta_links = [
             (line, purchase)
-            for line, purchase in by_unit_links.get(unit_id, [])
+            for line, purchase in by_unit_links.get(key, [])
             if id(line) in delta_ids
         ]
         line_purchase_links.extend(delta_links)
 
+        # Lines for another team's service stay on an old draft until that
+        # team (or every team) is generated.
+        kept_lines = []
+        if split_scope and draft is not None:
+            kept_lines = [
+                line
+                for line in draft.lines
+                if line.enrollment_id in all_billable.get(unit_id, set())
+                and not _team_in_scope(enrollment_teams.get(line.enrollment_id), location_id, location_ids)
+            ]
+
         if not delta_lines:
-            if draft is not None:
+            if draft is not None and kept_lines:
+                if _keep_lines(draft, kept_lines):
+                    updated += 1
+            elif draft is not None:
                 deleted_invoices.append((draft.id, draft.invoice_no))
                 await db.delete(draft)
                 deleted += 1
@@ -422,7 +530,8 @@ async def generate_monthly_tuition_invoices(
                 skipped += 1
             continue
 
-        total = sum((line.amount for line in delta_lines), Decimal("0.00"))
+        total = sum((line.amount for line in [*kept_lines, *delta_lines]), Decimal("0.00"))
+        bill_location = team_id if _service_team_billing() else unit_locations.get(key)
         invoice = draft
         if invoice is None and voids:
             # Revive the most recently cancelled invoice rather than
@@ -433,7 +542,7 @@ async def generate_monthly_tuition_invoices(
         if is_new:
             invoice = TuitionInvoice(
                 unit_id=unit_id,
-                location_id=unit_locations.get(unit_id),
+                location_id=bill_location,
                 period_start=first_day,
                 period_end=last_day,
                 status=TuitionInvoiceStatus.draft.value,
@@ -444,11 +553,11 @@ async def generate_monthly_tuition_invoices(
             created += 1
         else:
             was_void = invoice.status == TuitionInvoiceStatus.void.value
-            invoice.lines.clear()
+            _keep_lines(invoice, kept_lines)
             invoice.total = total
             invoice.status = TuitionInvoiceStatus.draft.value
             if invoice.location_id is None:
-                invoice.location_id = unit_locations.get(unit_id)
+                invoice.location_id = bill_location
             if was_void:
                 # A voided invoice has already been printed with its old
                 # number. Re-issuing it must use a fresh number, not reuse
@@ -458,6 +567,11 @@ async def generate_monthly_tuition_invoices(
             for line in delta_lines:
                 invoice.lines.append(line)
             updated += 1
+
+        written_invoices.append(invoice)
+        for line in delta_lines:
+            if line.enrollment_id is not None:
+                moved_enrollment_ids.add(line.enrollment_id)
 
         if locked:
             unit = unit_infos.get(unit_id)
@@ -482,6 +596,25 @@ async def generate_monthly_tuition_invoices(
                     "is_new": is_new,
                 }
             )
+
+    if _service_team_billing() and moved_enrollment_ids:
+        for invoices in existing_by_key.values():
+            for invoice in list(invoices):
+                if invoice in written_invoices or invoice.status != TuitionInvoiceStatus.draft.value:
+                    continue
+                removed = False
+                for line in list(invoice.lines):
+                    if line.enrollment_id in moved_enrollment_ids:
+                        invoice.lines.remove(line)
+                        removed = True
+                if not removed:
+                    continue
+                if invoice.lines:
+                    invoice.total = sum((line.amount for line in invoice.lines), Decimal("0.00"))
+                    continue
+                deleted_invoices.append((invoice.id, invoice.invoice_no))
+                await db.delete(invoice)
+                deleted += 1
 
     try:
         await db.flush()
