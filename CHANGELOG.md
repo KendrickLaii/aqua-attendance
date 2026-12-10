@@ -18,7 +18,7 @@
 
 - **Daily Timesheet 選員工自動帶資料**：頁頂改為選 Staff / Partner Name（姓名 · 編號），編號、Firm Grade、Primary Approver、標準工時從 Staff Management 帶出，唯讀。一般員工只有自己；Admin 及管 Team 職級可選自己 Team 的員工代填（`/api/timesheets/mine*` 加 `staff_unit_id`）。新端點 `GET /api/timesheets/access`。
 - **All Timesheets 改為報表**：沒有 Approve／Query／HR 操作，管 Team 職級亦可開（側欄不再限 `JobAdmin`）。照 Excel 多角色紀錄 22 欄，加 8 張 KPI 卡（EP、EQR、Manager、Senior & Staff、Leadership %、OT、PIE、警示）。`/api/timesheets/review` 的 `status` 加 `any`，`scope=all` 開放給管 Team 職級。
-- **Approvals**：HR / Admin Verified 移到這裡（Admin）。Admin 可切換「Assigned to me」／「My teams (admin)」，沒有連 Staff 時自動切到 Team。顯示代填人。
+- **Approvals**：表格改成跟 All Timesheets 同一套欄位（Status 加 Excel 22 欄），最前保留勾選。HR / Admin Verified 仍在這一欄，Admin 可改，其他人只讀。Admin 可切換「Assigned to me」／「My teams (admin)」，沒有連 Staff 時自動切到 Team。顯示代填人。
 - **Summary Dashboard 照 Excel**：加 A 類別、B OT／OTL／CPD／假期對數、C 審計階段 PIE／Non-PIE、D 角色及 Leadership ratio、E 預算對實際（期間 OT、Budget Used %、各階段時數）。原本的 By Staff 及警示表保留。
 - **Job Management 各頁**：Status 移到表格第一欄；日期篩選加快捷（Today、This week、Last week、Last 7 days、This month、Last month、Last 30 days）。
 - **Job Management 表單**：專案、工時列和新增清單的對話框改為欄位名稱在輸入框上方，並按 Engagement、People、日期分組。Client 的 Entity Category 與 HKEX Stock Code 移到基本資料後面。新增按鈕帶圖示。
