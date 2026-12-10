@@ -14,6 +14,8 @@
 
 ### 新增
 
+- **Job Management 第 3 步：Jobs**（CPA 工時）：migration 065 加 `jobs`，每個 Job 屬於一位 Client 及一個 Team，編號同 Team 內唯一，有負責合夥人、EQR、經理、預算工時、報告日；歸檔截止日（報告日 + 60 日）自動計算。`/api/jobs` 辦公室帳號可看自己 Team，Admin 可新增修改刪除。新頁 `/attendance/job-management/jobs`，版面同 Client Management。有 Job 的 Client 及 Team 不可刪除。
+- **Job Management 員工連結**：migration 064 加 `users.staff_unit_id`（一個帳號對一位 Staff），Users 頁可選 Staff record；Staff 表單加 Audit grade 及 Default approver。只在 CPA 而且 Job Management 開時顯示。有員工用的職級不可刪除。
 - **Job Management 第 2 步：Lists**（CPA 工時）：migration 063 加 `job_list_items`，放審計職級、專案角色、工時類別、審計階段、工作地點、人事狀態、非收費及假期代號。`GET /api/job-lists`（辦公室帳號）第一次讀時寫入 Excel 的預設值；新增、修改、刪除限 Admin。內置項目只可改名、改次序。新頁 `/attendance/job-management/lists`（Admin）。見手冊 §1.16、§10.4。
 - **Job Management 第 1 步：Guide**（CPA 工時）：runtime flag `JOB_MANAGEMENT_ENABLED`（預設 `false`），`GET /api/features` 加 `job_management`。側欄加 Job Management 群組，現時只有 Guide（`/attendance/job-management/guide`），所有登入角色可開。品牌 `aqua` 隱藏這組。`deploy/docker-compose.prod.yml` 加 `JOB_MANAGEMENT_ENABLED`。見手冊 §1.16。
 - ABC 借項通知單的 DEBIT NOTE 標題加底線，簽名公司名下面加一條橫線。

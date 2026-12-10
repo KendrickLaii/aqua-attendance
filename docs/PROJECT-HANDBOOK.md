@@ -165,7 +165,9 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `GET /api/features` | 無（feature flags；`{"inventory": bool, "job_management": bool}`） |
 | `GET /api/branding` | 無（per-server 品牌；`{"brand": "aqua"}`，見 §1.15） |
 | `GET /api/job-lists` | 辦公室帳號（`user` 以上）。第一次讀而表是空時寫入預設清單。`JOB_MANAGEMENT_ENABLED=false` 時 **404** |
-| `POST/PATCH/DELETE /api/job-lists[/{id}]` | Admin。同一清單名稱重複（不分大小寫）或活動代號重複 **409**；內置項目刪除、停用、改收費或改類別 **409**；類別下仍有活動時刪除 **409** |
+| `POST/PATCH/DELETE /api/job-lists[/{id}]` | Admin。同一清單名稱重複（不分大小寫）或活動代號重複 **409**；內置項目刪除、停用、改收費或改類別 **409**；類別下仍有活動時刪除 **409**；有員工用的職級刪除 **409** |
+| `GET /api/jobs`、`GET /api/jobs/{id}` | 辦公室帳號；只限自己 Team（其他 Team 的單筆回 403）。`JOB_MANAGEMENT_ENABLED=false` 時 **404** |
+| `POST/PATCH/DELETE /api/jobs[/{id}]` | Admin；只限自己 Team（搬去其他 Team 亦要有權限）。同 Team 編號重複 **409** |
 | `GET/POST /api/invoice-jobs`、`DELETE /api/invoice-jobs/{id}` | Admin。CPA 發票行 JOB 下拉。同名（不分大小寫）POST 回已有列；刪除只移走選項，已印發票的字保留 |
 | `GET/POST/PATCH/DELETE /api/inventory/...` | Admin（`admin`／`superadmin`，同其他 Admin 端點一致）；`INVENTORY_ENABLED=false` 時全部 **404** |
 | `GET/POST /api/inventory/warehouses`、`PATCH/DELETE /api/inventory/warehouses/{id}` | Admin；被引用時 DELETE **409**（改為停用）；code 重複 **409** |
@@ -530,7 +532,9 @@ CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_D
 **已做**
 
 - Guide（`/attendance/job-management/guide`）：靜態說明頁，所有登入角色可開。內容取自 Excel 第 1 張並改寫成系統做法：開始前、填寫工時、狀態、誰審批、各職級要寫多細、合規檢查、為何要記錄工時。中英並列，英文為主。
-- Lists（`/attendance/job-management/lists`，Admin；側欄用 CASL subject `JobAdmin`，`user` 角色看不到）：7 個分頁，全公司共用，存在 `job_list_items`（§10.4）。API 第一次讀而表是空時寫入 Excel 第 6 張及第 5 張非收費代號的預設值（`app/services/job_lists.py`），所以新 DB、測試、正式機都一樣。內置項目（有 `system_key`）：角色 7 個、類別 6 個（兩個收費）、階段 7 個、人事狀態 3 個、活動 13 個（NC-CPD、NC-SOQM、NC-ADMIN、NC-BD、LV-AL、LV-OTL、LV-SL、LV-STUDY、LV-EXAM、LV-BL、LV-NPL、LV-PH、LV-TYPHOON）；只可改名、改次序、改活動代號，不可刪、停用、改收費或搬類別。職級及工作地點沒有內置項，可自由增刪。活動必須有代號（自動轉大寫）及所屬類別。刪除只建議用在未被使用的項目；之後工時頁引用後會改為擋刪除。
+- Lists（`/attendance/job-management/lists`，Admin；側欄用 CASL subject `JobAdmin`，`user` 角色看不到）：7 個分頁，全公司共用，存在 `job_list_items`（§10.4）。API 第一次讀而表是空時寫入 Excel 第 6 張及第 5 張非收費代號的預設值（`app/services/job_lists.py`），所以新 DB、測試、正式機都一樣。內置項目（有 `system_key`）：角色 7 個、類別 6 個（兩個收費）、階段 7 個、人事狀態 3 個、活動 13 個（NC-CPD、NC-SOQM、NC-ADMIN、NC-BD、LV-AL、LV-OTL、LV-SL、LV-STUDY、LV-EXAM、LV-BL、LV-NPL、LV-PH、LV-TYPHOON）；只可改名、改次序、改活動代號，不可刪、停用、改收費或搬類別。職級及工作地點沒有內置項，可自由增刪。活動必須有代號（自動轉大寫）及所屬類別。刪除只建議用在未被使用的項目；有員工用的職級刪除回 409（改為停用）；之後工時頁引用後其他清單亦會擋刪除。
+- 員工連結（064）：`users.staff_unit_id` 一個登入帳號對一位 Staff（唯一），在 Users 頁「Staff record」選；只可連自己 Team 的 Staff，已被其他帳號連上回 409。Staff 表單加 Audit grade（Lists 的 Grades）及 Default approver（另一位 Staff，不可是自己），存在 `staff_profiles.audit_grade_id`／`default_approver_id`。以上欄位只在 CPA 而且 `jobManagement` 開時顯示；現有 Position 不變。
+- Jobs（`/attendance/job-management/jobs`，065）：畫面照 Client Management（標題、Refresh／Add Job、搜尋＋Team＋Status 篩選、表格、分頁、900px 表單）。欄位：Team、Client（`unit_type = student`）、Job code（同 Team 內不分大小寫唯一，409）、Engagement type & period、Entity category（PIE／Non-PIE）、Stock code、Year end（文字，如 31-Dec）、Engagement partner／EQR／Engagement manager（Staff，可空）、Budget hours、Audit report date、Status（Active／Closed）、Notes。Archive by = 報告日 + 60 日，API 計算不儲存；已過期而 Job 仍 Active 時紅字。辦公室帳號可看自己 Team 的 Job，新增／修改／刪除限 Admin。有 Job 的 Client 及 Team 不可刪除（409）。
 
 **資料關係（規劃）**：Client（沿用 Client Management）→ Job（屬於一位 Client 及一個 Team）→ 工時（一位 Staff 在某日為某 Job 或非收費活動記的時數）。登入帳號 `users` 可連一位 Staff（一對一），連了才可以填工時及審批。
 
@@ -538,7 +542,7 @@ CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_D
 
 1. Guide（已做）。
 2. Lists（已做）：審計職級、專案角色、工時類別、審計階段、工作地點、人事狀態、非收費活動。全公司共用。規則要用的項目（收費類別、質量覆核角色、第 6 階段、補假、培訓等）有固定代號，只可改名不可刪。
-3. Jobs：畫面同 Client Management。欄位：Client、Team、編號（同 Team 內唯一）、上市或非上市、股票代號、專案類型與年度、年結日、負責合夥人、質量覆核、經理（三者選 Staff）、預算工時、報告日期；歸檔截止日 = 報告日 + 60 日，只顯示。同時在 Staff 表單加審計職級及預設審批人，在 Users 頁加「對應員工」。現有 Position 不改。
+3. Jobs（已做）：畫面同 Client Management。欄位：Client、Team、編號（同 Team 內唯一）、上市或非上市、股票代號、專案類型與年度、年結日、負責合夥人、質量覆核、經理（三者選 Staff）、預算工時、報告日期；歸檔截止日 = 報告日 + 60 日，只顯示。同時在 Staff 表單加審計職級及預設審批人，在 Users 頁加「對應員工」。現有 Position 不改。
 4. My Timesheet：每日每 Job 一行；只列自己 Team 的進行中 Job。存檔時抄下當時的審計職級。狀態 Draft → Submitted → Approved／Queried；已提交不可改，Queried 退回修改，Approved 鎖定。
 5. Review：審批人由規則決定。收費行：助理或高級 → 該 Job 經理；經理 → 該 Job 負責合夥人；合夥人或質量覆核 → 本人預設審批人。非收費或假期 → 本人預設審批人。管理員另有全部待審（含找不到審批人的行）。人事核對為獨立欄位。
 6. Dashboard：篩選期間、Team、員工、Job。補假結餘及培訓時數只按人計。
@@ -1336,7 +1340,7 @@ docker compose -f docker-compose.prod.yml logs -n 100 db
 # 目前 DB 版本
 docker compose -f docker-compose.prod.yml exec api alembic current
 
-# 最新可用版本（目前最新為 063）
+# 最新可用版本（目前最新為 065）
 docker compose -f docker-compose.prod.yml exec api alembic heads
 
 # 手動升級到最新
@@ -1352,7 +1356,7 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head --sql
 | 升級中途失敗 | 先看錯誤；**升級前務必有備份**（§6.5）。必要時 `alembic downgrade -1` 回退一步後修正 |
 | 很舊的 DB（含 003 之前 `user_id` attendance 列） | 可能需手動遷移 |
 
-> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 063**（063 Job Management 下拉選項 `job_list_items`；062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
+> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 065**（065 Job Management `jobs`；064 登入帳號連 Staff、員工審計職級及預設審批人；063 Job Management 下拉選項 `job_list_items`；062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
 >
 > 本機開發請用 `python -m alembic upgrade head`（從 `apps/api`）。生產 container 內 `alembic` 已在 PATH，可用 `docker compose ... exec api alembic upgrade head`。
 
@@ -1733,7 +1737,7 @@ Superadmin 在 Location Management → **Attachments** 上傳圖片，按 `YYYY-
 
 #### Migration 狀態
 
-目前 Alembic head：**063**（063 Job Management 下拉選項 `job_list_items`，見 §10.4；062 學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）。
+目前 Alembic head：**065**（065 Job Management `jobs`；064 `users.staff_unit_id`、`staff_profiles.audit_grade_id`／`default_approver_id`；063 Job Management 下拉選項 `job_list_items`，見 §10.4；062 學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）。
 
 ### 10.2 核心 ER 圖
 
@@ -2538,11 +2542,11 @@ erDiagram
     inventory_items ||--o{ inventory_credit_note_lines : "credited"
 ```
 
-> **備註**：`device_profiles` 與 `goods_profiles` 為未來擴充表，此處省略。Inventory 相關表見 §10.3，Job Management 見 §10.4。完整 migration 歷史見 `apps/api/alembic/versions/` 同 §10.1（目前 head **063**）。
+> **備註**：`device_profiles` 與 `goods_profiles` 為未來擴充表，此處省略。Inventory 相關表見 §10.3，Job Management 見 §10.4。完整 migration 歷史見 `apps/api/alembic/versions/` 同 §10.1（目前 head **065**）。
 
 ### 10.4 Job Management ER 圖（063–）
 
-只給 CPA（§1.16）。`job_list_items` 一張表放所有下拉選項，用 `list_key` 分開；活動（`activity`）用 `parent_id` 指向所屬類別（`category`）。有 `system_key` 的列是內置項目，規則及報表靠它找，只可改名。
+只給 CPA（§1.16）。`job_list_items` 一張表放所有下拉選項，用 `list_key` 分開；活動（`activity`）用 `parent_id` 指向所屬類別（`category`）。有 `system_key` 的列是內置項目，規則及報表靠它找，只可改名。`jobs` 一行一個審計項目，屬於一位 Client（`units`，student）及一個 Team（`locations`）；三個負責人都指 `units`（staff）。`users.staff_unit_id` 把登入帳號連到 Staff。
 
 ```mermaid
 erDiagram
@@ -2557,5 +2561,36 @@ erDiagram
         int sort_order
         bool is_active
     }
+    jobs {
+        uuid id PK
+        uuid location_id FK "Team, RESTRICT"
+        uuid client_id FK "units (student), RESTRICT"
+        string code "unique per location_id"
+        string engagement
+        string entity_category "pie/non_pie"
+        string stock_code
+        string year_end
+        uuid partner_id FK "units (staff), SET NULL"
+        uuid eqr_id FK "units (staff), SET NULL"
+        uuid manager_id FK "units (staff), SET NULL"
+        numeric budget_hours
+        date report_date "archive deadline = +60d, computed"
+        string status "active/closed"
+        text notes
+    }
+    users {
+        uuid id PK
+        uuid staff_unit_id FK "units (staff), unique, SET NULL"
+    }
+    staff_profiles {
+        uuid id PK
+        uuid audit_grade_id FK "job_list_items (grade), SET NULL"
+        uuid default_approver_id FK "units (staff), SET NULL"
+    }
     job_list_items ||--o{ job_list_items : "category has activities"
+    job_list_items ||--o{ staff_profiles : "grade"
+    locations ||--o{ jobs : "runs"
+    units ||--o{ jobs : "client / partner / EQR / manager"
+    units ||--o| users : "login for staff"
+    units ||--o{ staff_profiles : "default approver"
 ```
