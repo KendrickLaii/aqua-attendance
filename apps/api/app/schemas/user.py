@@ -62,6 +62,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(default="", max_length=255)
     role: Role = Role.admin
     location_ids: list[uuid.UUID] = Field(default_factory=list)
+    staff_unit_id: uuid.UUID | None = None
 
     @field_validator('password')
     @classmethod
@@ -86,6 +87,7 @@ class UserUpdate(BaseModel):
     role: Role | None = None
     is_active: bool | None = None
     location_ids: list[uuid.UUID] | None = None
+    staff_unit_id: uuid.UUID | None = None
 
     @field_validator('password')
     @classmethod
@@ -102,6 +104,7 @@ class UserOut(BaseModel):
     is_active: bool
     location_ids: list[uuid.UUID] = Field(default_factory=list)
     sees_all_teams: bool = False
+    staff_unit_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
 

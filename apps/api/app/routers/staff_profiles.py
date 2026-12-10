@@ -13,6 +13,7 @@ from app.models.staff_profile import StaffProfile
 from app.schemas.staff_profile import StaffProfileCreate, StaffProfileOut, StaffProfileUpdate, ShiftPinResetOut
 from app.services import audit_log as audit_log_svc
 from app.services.auth import hash_password
+from app.services.job_lists import check_staff_job_fields
 
 router = APIRouter(prefix="/staff-profiles", tags=["staff-profiles"])
 
@@ -49,6 +50,7 @@ async def create_staff_profile(
     existing = await db.execute(select(StaffProfile).where(StaffProfile.id == unit_id))
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Staff profile already exists")
+    await check_staff_job_fields(db, unit_id, body.audit_grade_id, body.default_approver_id)
 
     profile = StaffProfile(id=unit_id, **body.model_dump())
     db.add(profile)
@@ -80,6 +82,9 @@ async def update_staff_profile(
     update_data = body.model_dump(exclude_unset=True)
     if update_data.get("can_take_attendance") is None:
         update_data.pop("can_take_attendance", None)
+    await check_staff_job_fields(
+        db, unit_id, update_data.get("audit_grade_id"), update_data.get("default_approver_id")
+    )
     old_values = {field: getattr(profile, field) for field in update_data}
     for field, value in update_data.items():
         setattr(profile, field, value)

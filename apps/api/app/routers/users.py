@@ -5,12 +5,13 @@ from sqlalchemy import delete, func, or_, select
 
 from app.deps import AdminOnly, DB, SuperAdminOnly
 from app.models.location import Location
+from app.models.unit import Unit
 from app.models.user import Role, User
 from app.models.user_location import UserLocation
 from app.schemas.user import UserCreate, UserOut, UserUpdate
 from app.services.auth import hash_password
 from app.services import audit_log as audit_svc
-from app.services.team_access import assigned_team_ids
+from app.services.team_access import assigned_team_ids, require_team
 from app.utils.search import ilike_contains
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -59,6 +60,21 @@ async def _assert_manageable_user(db: DB, actor: User, user: User) -> set[uuid.U
             detail="You can only manage user accounts in your teams",
         )
     return allowed
+
+
+async def _check_staff_link(db: DB, actor: User, staff_unit_id: uuid.UUID | None, user_id: uuid.UUID | None) -> None:
+    if staff_unit_id is None:
+        return
+    staff = await db.get(Unit, staff_unit_id)
+    if staff is None or staff.unit_type != "staff":
+        raise HTTPException(status_code=422, detail="Pick a staff record to link")
+    await require_team(db, actor, staff.registered_location_id)
+    query = select(User.username).where(User.staff_unit_id == staff_unit_id)
+    if user_id is not None:
+        query = query.where(User.id != user_id)
+    taken_by = await db.scalar(query)
+    if taken_by is not None:
+        raise HTTPException(status_code=409, detail=f"{staff.full_name} is already linked to user {taken_by}")
 
 
 async def _replace_locations(db: DB, user: User, location_ids: list[uuid.UUID]) -> None:
@@ -158,6 +174,7 @@ async def create_user(body: UserCreate, actor: AdminOnly, db: DB, request: Reque
         if not body.location_ids:
             raise HTTPException(status_code=422, detail="Choose one of your teams")
         _reject_outside_teams(body.location_ids, allowed)
+    await _check_staff_link(db, actor, body.staff_unit_id, None)
 
     user = User(
         username=body.username,
@@ -165,6 +182,7 @@ async def create_user(body: UserCreate, actor: AdminOnly, db: DB, request: Reque
         hashed_password=hash_password(body.password),
         full_name=body.full_name,
         role=role_name,
+        staff_unit_id=body.staff_unit_id,
     )
     db.add(user)
     await db.flush()
@@ -224,6 +242,9 @@ async def update_user(user_id: uuid.UUID, body: UserUpdate, actor: AdminOnly, db
             kept = [location_id for location_id in current if location_id not in allowed]
             chosen = [location_id for location_id in dict.fromkeys(location_ids) if location_id in allowed]
             location_ids = kept + chosen
+
+    if "staff_unit_id" in update_data:
+        await _check_staff_link(db, actor, update_data["staff_unit_id"], user.id)
 
     if "email" in update_data:
         dup = await db.execute(

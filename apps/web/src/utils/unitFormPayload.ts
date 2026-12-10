@@ -47,6 +47,8 @@ export interface UnitFormState {
     commission_rate: string
     work_schedule: string
     supervisor_id: string
+    audit_grade_id: string
+    default_approver_id: string
     employment_notes: string
     can_take_attendance: boolean
   }
@@ -118,6 +120,8 @@ export function emptyUnitForm(defaults?: { registered_location_id?: string; scan
       commission_rate: '',
       work_schedule: '',
       supervisor_id: '',
+      audit_grade_id: '',
+      default_approver_id: '',
       employment_notes: '',
       can_take_attendance: true,
     },
@@ -223,6 +227,8 @@ export function buildUnitSavePayload(form: UnitFormState): UnitSavePayload {
       commission_rate: normalizeFormNumber(form.staff_profile.commission_rate),
       work_schedule: normalizeFormString(form.staff_profile.work_schedule),
       supervisor_id: normalizeFormString(form.staff_profile.supervisor_id),
+      audit_grade_id: normalizeFormString(form.staff_profile.audit_grade_id || ''),
+      default_approver_id: normalizeFormString(form.staff_profile.default_approver_id || ''),
       employment_notes: normalizeFormString(form.staff_profile.employment_notes),
       can_take_attendance: form.staff_profile.can_take_attendance,
     },

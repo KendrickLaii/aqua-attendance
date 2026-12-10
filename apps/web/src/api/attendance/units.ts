@@ -41,6 +41,8 @@ export interface StaffProfileOut {
   commission_rate: number | null
   work_schedule: string | null
   supervisor_id: string | null
+  audit_grade_id: string | null
+  default_approver_id: string | null
   employment_notes: string | null
   can_take_attendance: boolean
   shift_pin_set: boolean
@@ -104,6 +106,8 @@ export interface StaffProfileInput {
   commission_rate?: number | null
   work_schedule?: string | null
   supervisor_id?: string | null
+  audit_grade_id?: string | null
+  default_approver_id?: string | null
   employment_notes?: string | null
   can_take_attendance?: boolean
 }

@@ -6,11 +6,13 @@ so admins may rename them but not delete, deactivate or re-parent them.
 
 import uuid
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.job_list_item import JobListItem
+from app.models.unit import Unit
 
 GRADES = (
     "Partner / Practising Director",
@@ -120,6 +122,22 @@ def _default_rows() -> list[JobListItem]:
             parent_id=categories[category_key].id,
         )
     return rows
+
+
+async def check_staff_job_fields(
+    db: AsyncSession, staff_id: uuid.UUID | None, audit_grade_id: uuid.UUID | None, default_approver_id: uuid.UUID | None
+) -> None:
+    """Reject a grade that is not in the Grades list, or an approver that is not another staff."""
+    if audit_grade_id is not None:
+        grade = await db.get(JobListItem, audit_grade_id)
+        if grade is None or grade.list_key != "grade":
+            raise HTTPException(status_code=422, detail="Pick an audit grade from Lists.")
+    if default_approver_id is not None:
+        if default_approver_id == staff_id:
+            raise HTTPException(status_code=422, detail="Staff cannot be their own approver.")
+        approver = await db.get(Unit, default_approver_id)
+        if approver is None or approver.unit_type != "staff":
+            raise HTTPException(status_code=422, detail="The default approver must be a staff member.")
 
 
 async def ensure_job_lists_seeded(db: AsyncSession) -> None:

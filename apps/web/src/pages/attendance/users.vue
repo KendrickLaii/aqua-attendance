@@ -9,6 +9,7 @@ import {
 } from '@core/utils/validators'
 import type { AttendanceUser } from '@/api/attendance/auth'
 import { type LocationItem, listLocations } from '@/api/attendance/locations'
+import { listAllUnits } from '@/api/attendance/units'
 import { createUser, deleteUser, listUsersWithTotal, updateUser } from '@/api/attendance/users'
 import ChangePasswordDialog from '@/components/attendance/ChangePasswordDialog.vue'
 import { formatApiError } from '@/utils/formatApiDetail'
@@ -23,7 +24,7 @@ const pageSizeOptions = [10, 20, 40, 60, 100]
 const SEARCH_DEBOUNCE_MS = 300
 
 const { authStore, ensureAccess } = useAttendanceAdminGate()
-const { t } = useBranding()
+const { brand, t } = useBranding()
 
 const users = ref<AttendanceUser[]>([])
 const totalCount = ref(0)
@@ -45,7 +46,25 @@ const form = reactive({
   role: 'admin' as string,
   is_active: true,
   location_ids: [] as string[],
+  staff_unit_id: null as string | null,
 })
+
+const { featureFlags } = useFeatureFlags()
+const showStaffLink = computed(() => brand.value.key === 'cpa' && featureFlags.value.jobManagement)
+const staffOptions = ref<{ title: string; value: string }[]>([])
+
+async function loadStaffOptions() {
+  if (!showStaffLink.value)
+    return
+  try {
+    const staff = await listAllUnits({ unit_type: 'staff' })
+
+    staffOptions.value = staff.map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
+  }
+  catch {
+    staffOptions.value = []
+  }
+}
 
 const teamOptions = ref<LocationItem[]>([])
 const saving = ref(false)
@@ -111,7 +130,7 @@ const roleSelectItems = computed(() => {
 onMounted(async () => {
   if (!(await ensureAccess()))
     return
-  await Promise.all([loadUsers(), listLocations().then(rows => { teamOptions.value = rows }).catch(() => { teamOptions.value = [] })])
+  await Promise.all([loadUsers(), loadStaffOptions(), listLocations().then(rows => { teamOptions.value = rows }).catch(() => { teamOptions.value = [] })])
 })
 
 async function loadUsers(isRefresh = false, resetPage = false) {
@@ -172,6 +191,7 @@ function openCreate() {
     role: authStore.isSuperAdmin ? 'admin' : 'user',
     is_active: true,
     location_ids: [],
+    staff_unit_id: null,
   })
   dialogOpen.value = true
   nextTick(() => userFormRef.value?.resetValidation())
@@ -191,6 +211,7 @@ function openEdit(u: AttendanceUser) {
     location_ids: authStore.isSuperAdmin
       ? [...(u.location_ids ?? [])]
       : (u.location_ids ?? []).filter(id => teamOptions.value.some(team => team.id === id)),
+    staff_unit_id: u.staff_unit_id ?? null,
   })
   dialogOpen.value = true
   nextTick(() => userFormRef.value?.resetValidation())
@@ -213,12 +234,14 @@ async function handleSave() {
         is_active: boolean
         location_ids: string[]
         password?: string
+        staff_unit_id?: string | null
       } = {
         email: form.email.trim(),
         full_name: form.full_name.trim(),
         role: form.role,
         is_active: form.is_active,
         location_ids: form.role === 'superadmin' ? [] : [...form.location_ids],
+        ...(showStaffLink.value ? { staff_unit_id: form.staff_unit_id || null } : {}),
       }
 
       if (form.password.trim())
@@ -233,6 +256,7 @@ async function handleSave() {
         full_name: form.full_name.trim(),
         role: form.role,
         location_ids: form.role === 'superadmin' ? [] : [...form.location_ids],
+        ...(showStaffLink.value ? { staff_unit_id: form.staff_unit_id || null } : {}),
       })
     }
     closeEditDialog()
@@ -625,6 +649,18 @@ function canDeleteUser(u: AttendanceUser) {
           variant="outlined"
           :hint="`Leave this empty and the account can sign in, but every page stays empty until a superadmin assigns a ${t('location')}.`"
           persistent-hint
+          class="mb-3"
+        />
+        <VAutocomplete
+          v-if="showStaffLink"
+          v-model="form.staff_unit_id"
+          :items="staffOptions"
+          label="Staff record"
+          hint="Needed to fill in and approve timesheets in Job Management"
+          persistent-hint
+          clearable
+          density="compact"
+          variant="outlined"
           class="mb-3"
         />
         <VSwitch

@@ -19,6 +19,8 @@ class StaffProfileCreate(BaseModel):
     commission_rate: float | None = Field(default=None, ge=0, le=100)
     work_schedule: str | None = Field(default=None, max_length=255)
     supervisor_id: uuid.UUID | None = None
+    audit_grade_id: uuid.UUID | None = None
+    default_approver_id: uuid.UUID | None = None
     employment_notes: str | None = None
     can_take_attendance: bool = True
 
@@ -38,6 +40,8 @@ class StaffProfileUpdate(BaseModel):
     commission_rate: float | None = Field(default=None, ge=0, le=100)
     work_schedule: str | None = Field(default=None, max_length=255)
     supervisor_id: uuid.UUID | None = None
+    audit_grade_id: uuid.UUID | None = None
+    default_approver_id: uuid.UUID | None = None
     employment_notes: str | None = None
     can_take_attendance: bool | None = None
 
@@ -58,6 +62,8 @@ class StaffProfileOut(BaseModel):
     commission_rate: float | None = None
     work_schedule: str | None = None
     supervisor_id: uuid.UUID | None = None
+    audit_grade_id: uuid.UUID | None = None
+    default_approver_id: uuid.UUID | None = None
     employment_notes: str | None = None
     can_take_attendance: bool = True
     shift_pin_set: bool = False

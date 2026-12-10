@@ -43,6 +43,15 @@ class StaffProfile(Base):
     work_schedule: Mapped[str | None] = mapped_column(String(255), nullable=True)
     supervisor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id"), nullable=True)
 
+    # Job Management (CPA): audit grade from Lists, and who approves this staff's
+    # non-chargeable time and own-level chargeable time.
+    audit_grade_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("job_list_items.id", ondelete="SET NULL"), nullable=True
+    )
+    default_approver_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("units.id", ondelete="SET NULL"), nullable=True
+    )
+
     # Notes
     employment_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 

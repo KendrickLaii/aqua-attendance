@@ -20,6 +20,7 @@ export interface AttendanceUser {
   is_active: boolean
   location_ids?: string[]
   sees_all_teams?: boolean
+  staff_unit_id?: string | null
   created_at: string
   updated_at: string
 }

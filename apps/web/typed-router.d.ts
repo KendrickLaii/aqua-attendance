@@ -75,6 +75,8 @@ declare module 'vue-router/auto-routes' {
     'attendance-inventory-warehouses': RouteRecordInfo<'attendance-inventory-warehouses', '/attendance/inventory/warehouses', Record<never, never>, Record<never, never>>,
     'attendance-inventory-workflow': RouteRecordInfo<'attendance-inventory-workflow', '/attendance/inventory/workflow', Record<never, never>, Record<never, never>>,
     'attendance-invoices': RouteRecordInfo<'attendance-invoices', '/attendance/invoices', Record<never, never>, Record<never, never>>,
+    'attendance-job-management-guide': RouteRecordInfo<'attendance-job-management-guide', '/attendance/job-management/guide', Record<never, never>, Record<never, never>>,
+    'attendance-job-management-lists': RouteRecordInfo<'attendance-job-management-lists', '/attendance/job-management/lists', Record<never, never>, Record<never, never>>,
     'attendance-locations': RouteRecordInfo<'attendance-locations', '/attendance/locations', Record<never, never>, Record<never, never>>,
     'attendance-log': RouteRecordInfo<'attendance-log', '/attendance/log', Record<never, never>, Record<never, never>>,
     'attendance-login': RouteRecordInfo<'attendance-login', '/attendance/login', Record<never, never>, Record<never, never>>,

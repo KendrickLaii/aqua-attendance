@@ -10,9 +10,11 @@ import {
   listAllCourseEnrollments,
   listCourseSkus,
 } from '@/api/attendance/courses'
+import { listJobListItems } from '@/api/attendance/jobLists'
 import {
   type Unit,
   createUnit,
+  listAllUnits,
   resetStaffShiftPin,
   updateStaffProfile,
   updateStudentProfile,
@@ -121,6 +123,35 @@ const statusOptions = [
 const { brand, t } = useBranding()
 const isCpa = computed(() => brand.value.key === 'cpa')
 
+const { featureFlags } = useFeatureFlags()
+const showJobFields = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'staff')
+const gradeOptions = ref<{ title: string; value: string }[]>([])
+const approverOptions = ref<{ title: string; value: string }[]>([])
+const jobOptionsError = ref('')
+
+async function loadJobOptions() {
+  jobOptionsError.value = ''
+  try {
+    const [grades, staff] = await Promise.all([
+      listJobListItems({ list_key: 'grade' }),
+      listAllUnits({ unit_type: 'staff', is_active: true }),
+    ])
+
+    gradeOptions.value = grades.map(g => ({ title: g.label, value: g.id }))
+    approverOptions.value = staff
+      .filter(s => s.id !== props.editingUnit?.id)
+      .map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
+  }
+  catch (e) {
+    jobOptionsError.value = formatApiError(e, 'Could not load audit grades and approvers.')
+  }
+}
+
+watch([open, showJobFields], ([isOpen, show]) => {
+  if (isOpen && show)
+    loadJobOptions()
+})
+
 const typeOptions = computed(() => [
   { title: t('Student'), value: 'student' },
   { title: 'Staff', value: 'staff' },
@@ -182,6 +213,8 @@ watch(() => form.unit_type, type => {
     form.staff_profile.commission_rate = ''
     form.staff_profile.work_schedule = ''
     form.staff_profile.supervisor_id = ''
+    form.staff_profile.audit_grade_id = ''
+    form.staff_profile.default_approver_id = ''
     form.staff_profile.employment_notes = ''
   }
   if (type !== 'student') {
@@ -270,6 +303,8 @@ function fillForm(unit: Unit) {
       commission_rate: stp?.commission_rate != null ? String(stp.commission_rate) : '',
       work_schedule: stp?.work_schedule ?? '',
       supervisor_id: stp?.supervisor_id ?? '',
+      audit_grade_id: stp?.audit_grade_id ?? '',
+      default_approver_id: stp?.default_approver_id ?? '',
       employment_notes: stp?.employment_notes ?? '',
       can_take_attendance: stp?.can_take_attendance ?? true,
     },
@@ -889,6 +924,47 @@ async function handleSave() {
             />
           </VCol>
         </VRow>
+
+        <template v-if="showJobFields">
+          <h5 class="text-caption text-medium-emphasis mb-2 mt-4">
+            Job Management
+          </h5>
+          <VAlert
+            v-if="jobOptionsError"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mb-3"
+          >
+            {{ jobOptionsError }}
+          </VAlert>
+          <VRow class="dense-form-row">
+            <VCol
+              cols="12"
+              sm="6"
+            >
+              <VSelect
+                v-model="form.staff_profile.audit_grade_id"
+                :items="gradeOptions"
+                label="Audit grade"
+                clearable
+              />
+            </VCol>
+            <VCol
+              cols="12"
+              sm="6"
+            >
+              <VAutocomplete
+                v-model="form.staff_profile.default_approver_id"
+                :items="approverOptions"
+                label="Default approver"
+                hint="Approves this staff's non-chargeable and leave time"
+                persistent-hint
+                clearable
+              />
+            </VCol>
+          </VRow>
+        </template>
 
         <template v-if="canSeePay">
         <h5 class="text-caption text-medium-emphasis mb-2 mt-4">
