@@ -6,6 +6,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）更新到 `main-5d13e47`。Admin 的 Approvals 預設是 My teams，Job Management 表格的 Status 欄收窄。更新前備份 `attendance_20261210_210619.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-fa24b9c`。Approvals 的 Admin 切換不再擠在一起，空的輸入欄游標不再消失或變白。更新前備份 `attendance_20261210_203151.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-d77a836`。Approvals 表格改成跟 All Timesheets 同一套欄位。更新前備份 `attendance_20261210_200120.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-b954916`，Alembic 067 → 068。更新前備份 `attendance_20261210_191618.sql.gz`。示範的 demo.kenneth、demo.raymond、demo.david、demo.grace、demo.iris 職級已是管 Team，demo.may、demo.jason 不是。補習社未更新。
