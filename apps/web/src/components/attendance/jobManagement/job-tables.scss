@@ -1,4 +1,15 @@
 .jm-data {
+  th.col-status,
+  td.col-status {
+    width: 1%;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  td.col-status .v-chip {
+    padding-inline: 8px !important;
+  }
+
   thead th {
     font-size: 0.75rem;
     font-weight: 600;

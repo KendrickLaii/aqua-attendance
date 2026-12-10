@@ -763,7 +763,9 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           <VTable class="ts-table jm-data">
             <thead>
               <tr>
-                <th>Status</th>
+                <th class="col-status">
+                  Status
+                </th>
                 <th>Staff / Partner Name</th>
                 <th>Work Date</th>
                 <th>Engagement / Activity ID</th>
@@ -778,7 +780,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
                 v-for="entry in data.alert_lines"
                 :key="entry.id"
               >
-                <td>
+                <td class="col-status">
                   <VChip
                     size="small"
                     label

@@ -293,7 +293,9 @@ function deadlineClass(job: Job) {
         <VTable class="jobs-table jm-data">
           <thead>
             <tr>
-              <th>Status</th>
+              <th class="col-status">
+                Status
+              </th>
               <th>Engagement / Activity ID</th>
               <th>Company / Activity Name</th>
               <th>Engagement Type & Period</th>
@@ -488,8 +490,8 @@ function deadlineClass(job: Job) {
   white-space: nowrap;
 }
 
-.jobs-table :deep(th),
-.jobs-table :deep(td) {
+.jobs-table :deep(th:not(.col-status)),
+.jobs-table :deep(td:not(.col-status)) {
   min-width: 8.5rem;
 }
 

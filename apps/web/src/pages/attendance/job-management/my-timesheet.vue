@@ -416,7 +416,9 @@ async function submitWeek() {
           <VTable class="ts-table jm-data">
             <thead>
               <tr>
-                <th>Status</th>
+                <th class="col-status">
+                  Status
+                </th>
                 <th>Work Date</th>
                 <th>Time Category</th>
                 <th>Engagement / Activity ID</th>
@@ -441,12 +443,12 @@ async function submitWeek() {
                 v-for="entry in entries"
                 :key="entry.id"
               >
-                <td>
-                  <VChip
-                    size="small"
-                    label
-                    :color="timesheetStatusColor(entry.status)"
-                  >
+                  <td class="col-status">
+                    <VChip
+                      size="small"
+                      label
+                      :color="timesheetStatusColor(entry.status)"
+                    >
                     {{ timesheetStatusLabel(entry.status) }}
                   </VChip>
                   <div

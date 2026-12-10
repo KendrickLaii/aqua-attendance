@@ -209,7 +209,9 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
           <VTable class="ts-table jm-data">
             <thead>
               <tr>
-                <th>Status</th>
+                <th class="col-status">
+                  Status
+                </th>
                 <th>Staff / Partner Name</th>
                 <th>Firm Grade / Position</th>
                 <th>Work Date</th>
@@ -245,7 +247,7 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
                 v-for="entry in entries"
                 :key="entry.id"
               >
-                <td>
+                <td class="col-status">
                   <VChip
                     size="small"
                     label

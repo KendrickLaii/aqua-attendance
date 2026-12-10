@@ -300,7 +300,9 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
                   @update:model-value="toggleAll"
                 />
               </th>
-              <th>Status</th>
+              <th class="col-status">
+                Status
+              </th>
               <th>Staff / Partner Name</th>
               <th>Firm Grade / Position</th>
               <th>Work Date</th>
@@ -346,7 +348,7 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
                   :aria-label="`Select ${entry.work_date}`"
                 />
               </td>
-              <td>
+              <td class="col-status">
                 <VChip
                   size="small"
                   label

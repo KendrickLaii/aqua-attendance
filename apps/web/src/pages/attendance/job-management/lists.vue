@@ -268,7 +268,9 @@ async function confirmDelete() {
       >
         <thead>
           <tr>
-            <th>Status</th>
+            <th class="col-status">
+              Status
+            </th>
             <th v-if="tab === 'activity'">
               Code
             </th>
@@ -294,7 +296,7 @@ async function confirmDelete() {
             :key="item.id"
             :class="{ 'text-disabled': !item.is_active }"
           >
-            <td>
+            <td class="col-status">
               <VChip
                 size="small"
                 :color="item.is_active ? 'success' : undefined"
