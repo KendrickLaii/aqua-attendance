@@ -6,6 +6,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）更新到 `main-ba078dd`。All Timesheets 和 Approvals 的 Status 欄不再被備註撐寬。更新前備份 `attendance_20261210_212239.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-5d13e47`。Admin 的 Approvals 預設是 My teams，Job Management 表格的 Status 欄收窄。更新前備份 `attendance_20261210_210619.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-fa24b9c`。Approvals 的 Admin 切換不再擠在一起，空的輸入欄游標不再消失或變白。更新前備份 `attendance_20261210_203151.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-d77a836`。Approvals 表格改成跟 All Timesheets 同一套欄位。更新前備份 `attendance_20261210_200120.sql.gz`。補習社未更新。
