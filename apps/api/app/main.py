@@ -168,7 +168,10 @@ async def health(db: AsyncSession = Depends(get_db)) -> dict:
 @app.get("/api/features")
 async def features() -> dict:
     """Runtime feature flags for the web app (public, no auth)."""
-    return {"inventory": settings.INVENTORY_ENABLED}
+    return {
+        "inventory": settings.INVENTORY_ENABLED,
+        "job_management": settings.JOB_MANAGEMENT_ENABLED,
+    }
 
 
 @app.get("/api/branding")

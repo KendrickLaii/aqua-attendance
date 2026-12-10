@@ -35,7 +35,7 @@ export const brands: Record<string, Brand> = {
     loginTitle: 'AQUA Attendance',
     footerName: 'AQUA',
     logo: yingdaLogo,
-    hiddenRoutes: ['attendance-clients', 'attendance-staff'],
+    hiddenRoutes: ['attendance-clients', 'attendance-staff', 'attendance-job-management'],
     terms: {},
     manualInvoiceDefaultLines: 1,
     manualInvoiceMaxLines: 5,

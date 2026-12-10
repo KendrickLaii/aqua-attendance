@@ -20,14 +20,21 @@ async def test_branding_reports_app_brand(client: AsyncClient, monkeypatch: pyte
 async def test_features_reports_inventory_enabled(client: AsyncClient):
     resp = await client.get("/api/features")
     assert resp.status_code == 200
-    assert resp.json() == {"inventory": True}
+    assert resp.json() == {"inventory": True, "job_management": False}
 
 
 async def test_features_reports_inventory_disabled(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "INVENTORY_ENABLED", False)
     resp = await client.get("/api/features")
     assert resp.status_code == 200
-    assert resp.json() == {"inventory": False}
+    assert resp.json() == {"inventory": False, "job_management": False}
+
+
+async def test_features_reports_job_management_enabled(client: AsyncClient, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "JOB_MANAGEMENT_ENABLED", True)
+    resp = await client.get("/api/features")
+    assert resp.status_code == 200
+    assert resp.json()["job_management"] is True
 
 
 async def test_inventory_routes_404_when_disabled(

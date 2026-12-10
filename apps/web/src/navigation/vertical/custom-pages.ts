@@ -99,6 +99,13 @@ export default [
     ],
   },
   {
+    title: 'Job Management',
+    icon: { icon: 'ri-timer-line' },
+    children: [
+      { title: 'Guide', to: 'attendance-job-management-guide', icon: { icon: 'ri-compass-3-line' } },
+    ],
+  },
+  {
     title: 'Invoices',
     icon: { icon: 'ri-bill-line' },
     to: 'attendance-invoices',

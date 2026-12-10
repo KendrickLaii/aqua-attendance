@@ -35,6 +35,7 @@ function collectRouteNames(
 
 export interface NavFeatureFlags {
   inventory: boolean
+  jobManagement: boolean
 }
 
 function navTargetStartsWith(to: unknown, prefix: string): boolean {
@@ -72,6 +73,9 @@ export function filterNavByFeatures(
 
   if (!flags.inventory)
     result = result.filter(item => !itemOrDescendantStartsWith(item as { to?: unknown; children?: unknown[] }, 'attendance-inventory'))
+
+  if (!flags.jobManagement)
+    result = result.filter(item => !itemOrDescendantStartsWith(item as { to?: unknown; children?: unknown[] }, 'attendance-job-management'))
 
   if (hiddenRoutes.length) {
     result = result.filter(item =>

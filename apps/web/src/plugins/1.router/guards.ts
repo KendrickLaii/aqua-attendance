@@ -78,6 +78,12 @@ export const setupGuards = (router: _RouterTyped<RouteNamedMap & { [key: string]
           return { name: 'attendance-dashboard' }
       }
 
+      if (loggedIn && to.path.startsWith('/attendance/job-management')) {
+        await loadFeatureFlags()
+        if (!featureFlags.value.jobManagement)
+          return { name: 'attendance-dashboard' }
+      }
+
       // Brand-hidden routes: blocked pages redirect to the dashboard
       if (loggedIn && routeName) {
         await loadBranding()

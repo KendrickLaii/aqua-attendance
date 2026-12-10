@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     INVENTORY_INVOICE_OVERDUE_DAYS: int = 30
     INVENTORY_ALERT_INTERVAL_HOURS: int = 24
 
+    # CPA audit timesheets (Job Management sidebar group)
+    JOB_MANAGEMENT_ENABLED: bool = False
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
