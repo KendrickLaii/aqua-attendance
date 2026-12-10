@@ -1,26 +1,33 @@
 import uuid
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy import select
 
-from app.deps import DB, CurrentUser
+from app.deps import DB, AdminOnly, CurrentUser
 from app.models.job_list_item import JobListItem
 from app.models.staff_profile import StaffProfile
 from app.models.timesheet_entry import TimesheetEntry
 from app.models.unit import Unit
-from app.models.user import User
+from app.models.user import Role, User
 from app.schemas.timesheet import (
     MyTimesheetOut,
     MyTimesheetStaff,
     TimesheetEntryInput,
     TimesheetEntryOut,
+    TimesheetHrStatus,
+    TimesheetReviewAction,
+    TimesheetStatus,
     TimesheetSubmit,
 )
 from app.services import timesheets as svc
+from app.services.team_access import assigned_team_ids, require_team, team_filter
 
 router = APIRouter(prefix="/timesheets", tags=["job-management"])
 
 MAX_RANGE_DAYS = 93
+REVIEW_LIMIT = 1000
 
 
 async def _my_staff(db: DB, user: User) -> Unit:
@@ -150,7 +157,122 @@ async def submit_my_entries(body: TimesheetSubmit, user: CurrentUser, db: DB) ->
         entry.approver_unit_id = await svc.pick_approver(db, entry, staff.id)
         entry.reviewed_at = None
         entry.reviewed_by_user_id = None
+        entry.review_note = None
     await db.commit()
     ids = [entry.id for entry in entries]
     refreshed = await svc.load_entries(db, TimesheetEntry.id.in_(ids))
     return svc.present(refreshed, date.today())
+
+
+def _is_admin(user: User) -> bool:
+    return user.role in (Role.admin.value, Role.superadmin.value)
+
+
+async def _admin_scope(db: DB, user: User):
+    """Admins review lines of staff registered in their teams; superadmin sees all."""
+    teams = await assigned_team_ids(db, user)
+    if teams is None:
+        return None
+    staff_in_teams = select(Unit.id).where(team_filter(Unit.registered_location_id, teams))
+    return TimesheetEntry.staff_unit_id.in_(staff_in_teams)
+
+
+@router.get("/review", response_model=list[TimesheetEntryOut])
+async def review_queue(
+    user: CurrentUser,
+    db: DB,
+    scope: Literal["mine", "all"] = "mine",
+    entry_status: TimesheetStatus | None = Query(default="submitted", alias="status"),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    staff_unit_id: uuid.UUID | None = None,
+) -> list[TimesheetEntryOut]:
+    clauses = []
+    if scope == "mine":
+        if user.staff_unit_id is None:
+            raise HTTPException(status_code=409, detail="Ask an admin to link your login to your staff record first.")
+        clauses.append(TimesheetEntry.approver_unit_id == user.staff_unit_id)
+    else:
+        if not _is_admin(user):
+            raise HTTPException(status_code=403, detail="Only admins can see every team's timesheets.")
+        limit = await _admin_scope(db, user)
+        if limit is not None:
+            clauses.append(limit)
+    if entry_status is not None:
+        clauses.append(TimesheetEntry.status == entry_status)
+    else:
+        clauses.append(TimesheetEntry.status != "draft")
+    if date_from is not None:
+        clauses.append(TimesheetEntry.work_date >= date_from)
+    if date_to is not None:
+        clauses.append(TimesheetEntry.work_date <= date_to)
+    if staff_unit_id is not None:
+        clauses.append(TimesheetEntry.staff_unit_id == staff_unit_id)
+    entries = await svc.load_entries(db, *clauses, limit=REVIEW_LIMIT)
+    return svc.present(entries, date.today(), await svc.daily_normal_hours(db, entries))
+
+
+async def _reviewable(db: DB, user: User, ids: list[uuid.UUID]) -> list[TimesheetEntry]:
+    entries = await svc.load_entries(db, TimesheetEntry.id.in_(ids))
+    if len(entries) != len(set(ids)):
+        raise HTTPException(status_code=404, detail="Some timesheet lines were not found")
+    admin_limit = await _admin_scope(db, user) if _is_admin(user) else None
+    allowed_by_team: set[uuid.UUID] = set()
+    if _is_admin(user):
+        query = select(TimesheetEntry.id).where(TimesheetEntry.id.in_(ids))
+        if admin_limit is not None:
+            query = query.where(admin_limit)
+        allowed_by_team = set((await db.scalars(query)).all())
+    for entry in entries:
+        if user.staff_unit_id is not None and entry.staff_unit_id == user.staff_unit_id:
+            raise HTTPException(status_code=403, detail="You cannot review your own timesheet.")
+        is_approver = user.staff_unit_id is not None and entry.approver_unit_id == user.staff_unit_id
+        if not is_approver and entry.id not in allowed_by_team:
+            raise HTTPException(status_code=403, detail="You are not the approver for some of these lines.")
+        if entry.status != "submitted":
+            raise HTTPException(status_code=409, detail="Only submitted lines can be approved or queried.")
+    return entries
+
+
+async def _finish_review(
+    db: DB, user: User, body: TimesheetReviewAction, new_status: str, note: str | None
+) -> list[TimesheetEntryOut]:
+    entries = await _reviewable(db, user, body.ids)
+    now = datetime.now(timezone.utc)
+    for entry in entries:
+        entry.status = new_status
+        entry.reviewed_by_user_id = user.id
+        entry.reviewed_at = now
+        entry.review_note = note
+    await db.commit()
+    refreshed = await svc.load_entries(db, TimesheetEntry.id.in_(body.ids))
+    return svc.present(refreshed, date.today(), await svc.daily_normal_hours(db, refreshed))
+
+
+@router.post("/review/approve", response_model=list[TimesheetEntryOut])
+async def approve_entries(body: TimesheetReviewAction, user: CurrentUser, db: DB) -> list[TimesheetEntryOut]:
+    return await _finish_review(db, user, body, "approved", (body.note or "").strip() or None)
+
+
+@router.post("/review/query", response_model=list[TimesheetEntryOut])
+async def query_entries(body: TimesheetReviewAction, user: CurrentUser, db: DB) -> list[TimesheetEntryOut]:
+    note = (body.note or "").strip()
+    if not note:
+        raise HTTPException(status_code=422, detail="Say what needs to change.")
+    return await _finish_review(db, user, body, "queried", note)
+
+
+@router.patch("/review/{entry_id}/hr", response_model=TimesheetEntryOut)
+async def set_hr_status(entry_id: uuid.UUID, body: TimesheetHrStatus, user: AdminOnly, db: DB) -> TimesheetEntryOut:
+    entries = await svc.load_entries(db, TimesheetEntry.id == entry_id)
+    if not entries:
+        raise HTTPException(status_code=404, detail="Timesheet line not found")
+    staff = await db.get(Unit, entries[0].staff_unit_id)
+    await require_team(db, user, staff.registered_location_id if staff else None)
+    if body.hr_status_id is not None:
+        item = await db.get(JobListItem, body.hr_status_id)
+        if item is None or item.list_key != "hr_status":
+            raise HTTPException(status_code=422, detail="Pick an HR status from Lists.")
+    entries[0].hr_status_id = body.hr_status_id
+    await db.commit()
+    return await _present_one(db, entry_id)

@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -95,12 +95,34 @@ async def validate_entry(db: AsyncSession, user: User, body: TimesheetEntryInput
     return values
 
 
-def compute_alerts(entries: list[TimesheetEntry], today: date) -> dict[uuid.UUID, list[TimesheetAlert]]:
+DailyHours = dict[tuple[uuid.UUID, date], Decimal]
+
+
+async def daily_normal_hours(db: AsyncSession, entries: list[TimesheetEntry]) -> DailyHours:
+    """Normal hours per staff and day across every line, not just the ones on screen."""
+    if not entries:
+        return {}
+    staff_ids = {entry.staff_unit_id for entry in entries}
+    days = {entry.work_date for entry in entries}
+    rows = await db.execute(
+        select(TimesheetEntry.staff_unit_id, TimesheetEntry.work_date, func.sum(TimesheetEntry.normal_hours))
+        .where(TimesheetEntry.staff_unit_id.in_(staff_ids), TimesheetEntry.work_date.in_(days))
+        .group_by(TimesheetEntry.staff_unit_id, TimesheetEntry.work_date)
+    )
+    return {(staff_id, day): Decimal(total or 0) for staff_id, day, total in rows.all()}
+
+
+def compute_alerts(
+    entries: list[TimesheetEntry], today: date, daily: DailyHours | None = None
+) -> dict[uuid.UUID, list[TimesheetAlert]]:
     """AFRC checks from the template's compliance column, plus the ones it missed."""
     alerts: dict[uuid.UUID, list[TimesheetAlert]] = defaultdict(list)
-    daily_normal: dict[tuple[uuid.UUID, date], Decimal] = defaultdict(Decimal)
-    for entry in entries:
-        daily_normal[(entry.staff_unit_id, entry.work_date)] += Decimal(entry.normal_hours)
+    daily_normal: DailyHours = defaultdict(Decimal)
+    if daily is not None:
+        daily_normal.update(daily)
+    else:
+        for entry in entries:
+            daily_normal[(entry.staff_unit_id, entry.work_date)] += Decimal(entry.normal_hours)
 
     for entry in entries:
         found = alerts[entry.id]
@@ -142,8 +164,8 @@ def compute_alerts(entries: list[TimesheetEntry], today: date) -> dict[uuid.UUID
     return alerts
 
 
-def present(entries: list[TimesheetEntry], today: date) -> list[TimesheetEntryOut]:
-    alerts = compute_alerts(entries, today)
+def present(entries: list[TimesheetEntry], today: date, daily: DailyHours | None = None) -> list[TimesheetEntryOut]:
+    alerts = compute_alerts(entries, today, daily)
     out = []
     for entry in entries:
         row = TimesheetEntryOut.model_validate(entry)
@@ -185,12 +207,15 @@ async def list_item_in_use(db: AsyncSession, item_id: uuid.UUID) -> bool:
     return await db.scalar(select(TimesheetEntry.id).where(or_(*(c == item_id for c in columns))).limit(1)) is not None
 
 
-async def load_entries(db: AsyncSession, *clauses) -> list[TimesheetEntry]:
-    result = await db.execute(
+async def load_entries(db: AsyncSession, *clauses, limit: int | None = None) -> list[TimesheetEntry]:
+    query = (
         select(TimesheetEntry)
         .options(*ENTRY_LOAD)
         .where(*clauses)
         .execution_options(populate_existing=True)
         .order_by(TimesheetEntry.work_date, TimesheetEntry.created_at)
     )
+    if limit is not None:
+        query = query.limit(limit)
+    result = await db.execute(query)
     return list(result.scalars().all())

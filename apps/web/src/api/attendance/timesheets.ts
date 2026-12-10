@@ -100,6 +100,33 @@ export function deleteMyEntry(id: string) {
   return $attendanceApi<void>(`/timesheets/mine/${id}`, { method: 'DELETE' })
 }
 
+export interface ReviewQueueParams {
+  scope: 'mine' | 'all'
+  status?: TimesheetStatus
+  date_from?: string
+  date_to?: string
+  staff_unit_id?: string
+}
+
+export function getReviewQueue(params: ReviewQueueParams) {
+  return $attendanceApi<TimesheetEntry[]>('/timesheets/review', { params: { ...params } })
+}
+
+export function approveEntries(ids: string[], note: string | null) {
+  return $attendanceApi<TimesheetEntry[]>('/timesheets/review/approve', { method: 'POST', body: { ids, note } })
+}
+
+export function queryEntries(ids: string[], note: string) {
+  return $attendanceApi<TimesheetEntry[]>('/timesheets/review/query', { method: 'POST', body: { ids, note } })
+}
+
+export function setEntryHrStatus(id: string, hrStatusId: string | null) {
+  return $attendanceApi<TimesheetEntry>(`/timesheets/review/${id}/hr`, {
+    method: 'PATCH',
+    body: { hr_status_id: hrStatusId },
+  })
+}
+
 export function submitMyEntries(dateFrom: string, dateTo: string) {
   return $attendanceApi<TimesheetEntry[]>('/timesheets/mine/submit', {
     method: 'POST',

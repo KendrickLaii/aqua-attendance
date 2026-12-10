@@ -26,6 +26,15 @@ class TimesheetSubmit(BaseModel):
     date_to: date
 
 
+class TimesheetReviewAction(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class TimesheetHrStatus(BaseModel):
+    hr_status_id: uuid.UUID | None = None
+
+
 class TimesheetAlert(BaseModel):
     code: str
     message: str
