@@ -56,3 +56,15 @@
     opacity: var(--v-high-emphasis-opacity) !important;
   }
 }
+
+// Chrome paints a white or missing cursor over an input whose opacity is 0.
+// An empty field has no text yet, so the input can stay visible and keep the cursor.
+.v-text-field .v-field:not(.v-field--active) input,
+.v-textarea .v-field:not(.v-field--active) textarea {
+  opacity: 1;
+}
+
+.v-text-field .v-field:not(.v-field--focused) input::placeholder,
+.v-textarea .v-field:not(.v-field--focused) textarea::placeholder {
+  opacity: 0 !important;
+}
