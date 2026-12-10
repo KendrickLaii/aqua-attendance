@@ -9,6 +9,18 @@
 
 ---
 
+## 10/12/2026
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+- DRJ 的 Invoice 列印標題改為 DEBIT NOTE。Credit Note 和 Official Receipt 的標題不變
+- 右上角公司名稱和地址放大。DN NO 和 DATE 略為左移
+- 明細在說明之前先空一行。DESCRIPTION(S) 靠左，AMOUNT 靠右。金額對齊該項說明的最後一行
+- Remark 2 在 Total 左邊。Total 保持在表格右下方。付款說明在 Remark 2 下面
+- Team 的付款說明裡，用兩個星號包住的字會印成粗體，例如 **DRJ Limited**
+
 ## 09/12/2026
 
 ### Invoices

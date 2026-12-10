@@ -36,6 +36,7 @@
 
 ### 變更
 
+- CPA DRJ debit note 列印：信頭 PNG 加高到約 52mm；DN NO／DATE 從右緣左移約 15mm；正數單標題改印 DEBIT NOTE。表頭 DESCRIPTION(S) 靠左、AMOUNT 靠右；表身先空一行；金額貼住該行描述最後一行。Remark 2 在 Total 左側，Total 固定在金額欄下緣。`invoice_payment` 的 `**文字**` 印成粗體。
 - CPA Generate 按服務的 Team 開單，不再跟客戶的登記 Team。同一個客戶同一個月份可以有多張草稿，每張一個 Team。補習社仍然一個學生一個月一張。已經 Issue 的舊單不會自動搬走（Migration **062**）。只選一個 Team 跑 Generate 時，舊草稿上其他 Team 仍然有效的行會保留，等該 Team 或全部 Team Generate 才搬；`needs_credit_note` 只列選定 Team 的已出單，並按客戶全部有效報名判斷，不會把其他 Team 的服務當成已停。
 - CPA 列印的 DRJ 按鈕讀 Team code 或名稱係 DRJ 的 Extra Details。ABC 按鈕讀 Team code 或名稱係 ABC 的 logo 同信頭。匯款資料（`invoice_beneficiary` 起）讀這張單所屬 Team。客戶、Attn、地址同明細仍然係這張單。
 - 補習社（aqua）網頁側欄、登入頁、載入畫面、瀏覽器圖示，以及手機 app 的 icon、splash、登入標誌，改用盈達標誌。CPA 仍然用 E 標誌。網頁載入畫面的盈達標誌只在確認是補習社後出現，CPA 載入時只有轉圈。
