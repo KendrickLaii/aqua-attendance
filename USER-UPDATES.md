@@ -23,7 +23,7 @@
 
 - 側欄 Staff Management 下面新增 Job Management，用來記錄每日工時和審批，格式跟 AFRC Daily Timesheet Excel 一樣
 - 先看 Policy Guide。What to do 分頁按步驟說明要按哪一頁
-- 各頁表格的第一欄是 Status。日期旁邊有 Today、This week、Last week、This month 等快捷按鈕
+- 各頁表格的第一欄是 Status，欄寬只包住狀態標籤。日期旁邊有 Today、This week、Last week、This month 等快捷按鈕
 - 現時有一套示範資料可以試用，之後會刪除。示範資料都在 Demo Team，名稱後面有 (Demo)，Staff 和 Client 編號以 CCTH-DEMO- 開頭，Engagement 編號以 DEMO- 開頭，請不要用來記錄真實工時
 
 ### Engagement Master
