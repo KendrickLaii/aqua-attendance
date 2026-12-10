@@ -44,7 +44,7 @@
 - 列出等你審批的工時。可以 Approve，或者寫明原因後 Query 退回給員工修改
 - 自己的工時不可以自己審批
 - 表格欄位跟 All Timesheets 一樣。最前多一欄勾選，用來 Approve 或 Query
-- Admin 可以切換到 My teams (admin)，查看整個 Team 的工時，並在 HR / Admin Verified 這一欄標記
+- Admin 可以在 Assigned to me 和 My teams (admin) 之間切換。My teams (admin) 查看整個 Team 的工時，並可在 HR / Admin Verified 這一欄標記
 
 ### All Timesheets
 
