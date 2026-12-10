@@ -29,6 +29,7 @@ from app.routers import (
     inventory_reports,
     inventory_sales,
     job_lists,
+    jobs,
     location_attachments,
     locations,
     notifications,
@@ -156,6 +157,7 @@ app.include_router(staff_shifts.router, prefix="/api")
 app.include_router(staff_shifts.admin_router, prefix="/api")
 app.include_router(staff_attendance.router, prefix="/api")
 app.include_router(job_lists.router, prefix="/api", dependencies=[Depends(require_job_management_enabled)])
+app.include_router(jobs.router, prefix="/api", dependencies=[Depends(require_job_management_enabled)])
 
 
 

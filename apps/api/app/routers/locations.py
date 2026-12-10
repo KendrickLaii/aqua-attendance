@@ -8,6 +8,7 @@ from app.models.user import Role
 from app.models.user_location import UserLocation
 from app.services.team_access import assigned_team_ids, require_team, team_filter
 from app.models.attendance import AttendanceEvent
+from app.models.job import Job
 from app.models.location import Location
 from app.models.location_attachment import LocationAttachment
 from app.models.unit import Unit, unit_scan_locations
@@ -173,6 +174,11 @@ async def delete_location(location_id: uuid.UUID, _admin: SuperAdminOnly, db: DB
         raise HTTPException(
             status_code=409,
             detail="Location is referenced by units or attendance records. Set it inactive instead of deleting.",
+        )
+    if await db.scalar(select(Job.id).where(Job.location_id == location_id).limit(1)):
+        raise HTTPException(
+            status_code=409,
+            detail="This team has jobs in Job Management. Set it inactive instead of deleting.",
         )
 
     attachment_keys = (
