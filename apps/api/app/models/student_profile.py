@@ -26,6 +26,9 @@ class StudentProfile(Base):
     # Academic information
     school_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     grade_class: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # CPA Job Management: the company's listing. An engagement copies these and can override them.
+    entity_category: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    stock_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
     student_id: Mapped[str | None] = mapped_column(String(100), nullable=True, unique=True)
 
     # Guardian information (structured JSON)

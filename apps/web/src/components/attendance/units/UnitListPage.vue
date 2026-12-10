@@ -10,12 +10,29 @@ import { formatLastAttendance } from '@/utils/attendanceDisplay'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { useBranding } from '@/composables/useBranding'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 const props = defineProps<{
   fixedType?: 'student' | 'staff'
 }>()
 
 const { brand, t } = useBranding()
+const { featureFlags } = useFeatureFlags()
+const showClientListing = computed(() => props.fixedType === 'student' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
+
+function listingLabel(unit: Unit) {
+  const profile = unit.student_profile
+
+  const category = profile?.entity_category === 'pie'
+    ? 'PIE (Listed)'
+    : profile?.entity_category === 'non_pie'
+      ? 'Non-PIE'
+      : ''
+
+  const stock = profile?.stock_code ?? ''
+
+  return [category, stock].filter(Boolean).join(' · ') || '-'
+}
 
 const showClientImport = computed(() => props.fixedType === 'student' && brand.value.key === 'cpa')
 const importDialogOpen = ref(false)
@@ -575,7 +592,7 @@ function rowStatusChip(p: Unit) {
                 class="col-school"
                 width="130"
               >
-                School / Class
+                {{ showClientListing ? 'Entity / HKEX' : 'School / Class' }}
               </th>
               <th class="col-actions">
                 Actions
@@ -634,7 +651,7 @@ function rowStatusChip(p: Unit) {
                 {{ p.phone || '-' }}
               </td>
               <td class="col-school">
-                {{ p.student_profile?.school_name ? `${p.student_profile.school_name} / ${p.student_profile.grade_class || '-'}` : '-' }}
+                {{ showClientListing ? listingLabel(p) : (p.student_profile?.school_name ? `${p.student_profile.school_name} / ${p.student_profile.grade_class || '-'}` : '-') }}
               </td>
               <td class="col-actions">
                 <div class="d-flex flex-nowrap align-center">

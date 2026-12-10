@@ -1,0 +1,30 @@
+.jm-data {
+  thead th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: rgba(var(--v-theme-on-surface), 0.62);
+    background: rgba(var(--v-theme-on-surface), 0.04);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    vertical-align: top;
+    height: auto;
+  }
+
+  tbody tr:hover td {
+    background: rgba(var(--v-theme-primary), 0.04);
+  }
+
+  .text-end {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.jm-data .wrap {
+  white-space: normal;
+  min-width: 10rem;
+  max-width: 18rem;
+}

@@ -434,6 +434,8 @@ declare global {
   const throttledRef: typeof import('@vueuse/core')['throttledRef']
   const throttledWatch: typeof import('@vueuse/core')['throttledWatch']
   const timeToMinutes: typeof import('./src/utils/shiftDisplay')['timeToMinutes']
+  const timesheetStatusColor: typeof import('./src/utils/timesheetDisplay')['timesheetStatusColor']
+  const timesheetStatusLabel: typeof import('./src/utils/timesheetDisplay')['timesheetStatusLabel']
   const toIsoDate: typeof import('./src/utils/shiftDisplay')['toIsoDate']
   const toQrDataUrl: typeof import('./src/utils/qrCodeDataUrl')['toQrDataUrl']
   const toRaw: typeof import('vue')['toRaw']
@@ -683,6 +685,7 @@ declare global {
   const watchWithFilter: typeof import('@vueuse/core')['watchWithFilter']
   const weekDates: typeof import('./src/utils/shiftDisplay')['weekDates']
   const weekFromQuery: typeof import('./src/utils/shiftDisplay')['weekFromQuery']
+  const weekdayLabel: typeof import('./src/utils/timesheetDisplay')['weekdayLabel']
   const weekdayOptions: typeof import('./src/utils/courseRosterDisplay')['weekdayOptions']
   const whenever: typeof import('@vueuse/core')['whenever']
   const zhForEdit: typeof import('./src/utils/inventoryGoods')['zhForEdit']
@@ -1118,6 +1121,8 @@ declare module 'vue' {
     readonly throttledRef: UnwrapRef<typeof import('@vueuse/core')['throttledRef']>
     readonly throttledWatch: UnwrapRef<typeof import('@vueuse/core')['throttledWatch']>
     readonly timeToMinutes: UnwrapRef<typeof import('./src/utils/shiftDisplay')['timeToMinutes']>
+    readonly timesheetStatusColor: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetStatusColor']>
+    readonly timesheetStatusLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetStatusLabel']>
     readonly toIsoDate: UnwrapRef<typeof import('./src/utils/shiftDisplay')['toIsoDate']>
     readonly toQrDataUrl: UnwrapRef<typeof import('./src/utils/qrCodeDataUrl')['toQrDataUrl']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>
@@ -1366,6 +1371,7 @@ declare module 'vue' {
     readonly watchWithFilter: UnwrapRef<typeof import('@vueuse/core')['watchWithFilter']>
     readonly weekDates: UnwrapRef<typeof import('./src/utils/shiftDisplay')['weekDates']>
     readonly weekFromQuery: UnwrapRef<typeof import('./src/utils/shiftDisplay')['weekFromQuery']>
+    readonly weekdayLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['weekdayLabel']>
     readonly weekdayOptions: UnwrapRef<typeof import('./src/utils/courseRosterDisplay')['weekdayOptions']>
     readonly whenever: UnwrapRef<typeof import('@vueuse/core')['whenever']>
     readonly zhForEdit: UnwrapRef<typeof import('./src/utils/inventoryGoods')['zhForEdit']>

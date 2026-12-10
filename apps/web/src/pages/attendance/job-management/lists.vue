@@ -13,13 +13,13 @@ import { formatApiError } from '@/utils/formatApiDetail'
 definePage({ meta: { action: 'manage', subject: 'JobAdmin' } })
 
 const LISTS: { key: JobListKey; title: string; hint: string }[] = [
-  { key: 'category', title: 'Categories', hint: 'Time categories. Chargeable ones need a Job on the timesheet. 工時類別，可收費類別必須揀 Job。' },
-  { key: 'activity', title: 'Activities', hint: 'Non-chargeable and leave codes, each under a category. 非收費及假期代碼，每個屬於一個類別。' },
-  { key: 'role', title: 'Roles', hint: 'Engagement roles on a timesheet line. 工時行上的審計角色。' },
-  { key: 'phase', title: 'Phases', hint: 'Audit phases. 審計階段。' },
-  { key: 'grade', title: 'Grades', hint: 'Audit grades for staff. 員工審計職級。' },
-  { key: 'location', title: 'Locations', hint: 'Where the work was done. 工作地點。' },
-  { key: 'hr_status', title: 'HR status', hint: 'HR check result on a timesheet. HR 覆核狀態。' },
+  { key: 'category', title: 'Time Category', hint: 'Time categories. Chargeable ones need an Engagement / Activity ID. 工時類別，可收費類別必須揀 Engagement。' },
+  { key: 'activity', title: 'Non-Chargeable Activity', hint: 'Non-chargeable and leave codes, each under a Time Category. 非收費及假期代碼，每個屬於一個類別。' },
+  { key: 'role', title: 'Role on Engagement', hint: 'Role on a timesheet line. 工時行上的審計角色。' },
+  { key: 'phase', title: 'Audit Phase (AFRC)', hint: 'Audit phases from AFRC Annex D. 審計階段。' },
+  { key: 'grade', title: 'Staff Grade / Position', hint: 'Firm grades for staff. 員工職級。' },
+  { key: 'location', title: 'Work Location', hint: 'Where the work was done. 工作地點。' },
+  { key: 'hr_status', title: 'HR / Admin Status', hint: 'HR / Admin verification on a timesheet. HR 覆核狀態。' },
 ]
 
 const { ensureAccess } = useAttendanceAdminGate()
@@ -180,7 +180,7 @@ async function confirmDelete() {
     >
       <VCol>
         <div class="text-h5 font-weight-medium">
-          Lists
+          Reference Lists
         </div>
         <div class="text-body-2 text-medium-emphasis">
           Dropdown values for timesheets and jobs, shared by every Team. Built-in items can be renamed but not removed. 所有 Team 共用；內置項目只可改名。
@@ -259,6 +259,7 @@ async function confirmDelete() {
       </div>
       <VTable
         v-else
+        class="jm-data"
         density="comfortable"
       >
         <thead>
@@ -360,6 +361,8 @@ async function confirmDelete() {
       :title="editing ? `Edit ${current.title.toLowerCase()} item` : `Add to ${current.title}`"
       :saving="saving"
       :error="saveError"
+      :save-label="editing ? 'Save' : 'Add'"
+      :save-icon="editing ? 'ri-save-line' : 'ri-add-line'"
       @save="save"
       @clear-error="saveError = ''"
     >
@@ -448,3 +451,7 @@ async function confirmDelete() {
     </AttendanceConfirmDialog>
   </VContainer>
 </template>
+
+<style scoped lang="scss">
+@use "@/components/attendance/jobManagement/job-tables.scss";
+</style>

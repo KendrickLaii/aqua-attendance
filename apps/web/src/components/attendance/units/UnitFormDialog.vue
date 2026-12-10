@@ -11,6 +11,7 @@ import {
   listCourseSkus,
 } from '@/api/attendance/courses'
 import { listJobListItems } from '@/api/attendance/jobLists'
+import JobListField from '@/components/attendance/jobManagement/JobListField.vue'
 import {
   type Unit,
   createUnit,
@@ -125,6 +126,7 @@ const isCpa = computed(() => brand.value.key === 'cpa')
 
 const { featureFlags } = useFeatureFlags()
 const showJobFields = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'staff')
+const showClientListing = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'student')
 const gradeOptions = ref<{ title: string; value: string }[]>([])
 const approverOptions = ref<{ title: string; value: string }[]>([])
 const jobOptionsError = ref('')
@@ -220,6 +222,8 @@ watch(() => form.unit_type, type => {
   if (type !== 'student') {
     form.student_profile.school_name = ''
     form.student_profile.grade_class = ''
+    form.student_profile.entity_category = ''
+    form.student_profile.stock_code = ''
     form.student_profile.student_id = ''
     form.student_profile.academic_notes = ''
     form.student_profile.guardians = {}
@@ -283,6 +287,8 @@ function fillForm(unit: Unit) {
     student_profile: {
       school_name: sp?.school_name ?? '',
       grade_class: sp?.grade_class ?? '',
+      entity_category: sp?.entity_category === 'pie' || sp?.entity_category === 'non_pie' ? sp.entity_category : '',
+      stock_code: sp?.stock_code ?? '',
       student_id: sp?.student_id ?? '',
       academic_notes: sp?.academic_notes ?? '',
       guardians: sp?.guardians ?? {},
@@ -536,6 +542,42 @@ async function handleSave() {
         No active locations found. Create locations first.
       </p>
 
+      <template v-if="showClientListing">
+        <h4 class="text-subtitle-2 text-medium-emphasis mb-2 mt-4">
+          Listing
+        </h4>
+        <p class="text-caption text-medium-emphasis mb-2">
+          A new engagement copies these. Change them on that engagement when it is a subsidiary.
+        </p>
+        <VRow class="dense-form-row">
+          <VCol
+            cols="12"
+            sm="6"
+          >
+            <VSelect
+              v-model="form.student_profile.entity_category"
+              :items="[
+                { title: 'PIE (Listed)', value: 'pie' },
+                { title: 'Non-PIE', value: 'non_pie' },
+              ]"
+              label="Entity Category (AFRC)"
+              clearable
+            />
+          </VCol>
+          <VCol
+            cols="12"
+            sm="6"
+          >
+            <VTextField
+              v-model="form.student_profile.stock_code"
+              label="HKEX Stock Code"
+              placeholder="01259.HK or Private"
+              maxlength="50"
+            />
+          </VCol>
+        </VRow>
+      </template>
+
       <h4 class="text-subtitle-2 text-medium-emphasis mb-2 mt-4">
         Contact & personal
       </h4>
@@ -663,7 +705,7 @@ async function handleSave() {
         </VCol>
       </VRow>
 
-      <template v-if="form.unit_type === 'student'">
+      <template v-if="!showClientListing && form.unit_type === 'student'">
         <h4 class="text-subtitle-2 text-medium-emphasis mb-2 mt-4">
           School & guardian
         </h4>
@@ -943,11 +985,14 @@ async function handleSave() {
               cols="12"
               sm="6"
             >
-              <VSelect
-                v-model="form.staff_profile.audit_grade_id"
+              <JobListField
+                :model-value="form.staff_profile.audit_grade_id || null"
                 :items="gradeOptions"
-                label="Audit grade"
+                list-key="grade"
+                label="Firm Grade / Position"
                 clearable
+                @update:model-value="form.staff_profile.audit_grade_id = $event ?? ''"
+                @created="item => gradeOptions.push({ title: item.label, value: item.id })"
               />
             </VCol>
             <VCol
@@ -957,7 +1002,7 @@ async function handleSave() {
               <VAutocomplete
                 v-model="form.staff_profile.default_approver_id"
                 :items="approverOptions"
-                label="Default approver"
+                label="Primary Approver"
                 hint="Approves this staff's non-chargeable and leave time"
                 persistent-hint
                 clearable

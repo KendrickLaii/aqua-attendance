@@ -30,6 +30,8 @@ export interface UnitFormState {
   student_profile: {
     school_name: string
     grade_class: string
+    entity_category: '' | 'pie' | 'non_pie'
+    stock_code: string
     student_id: string
     academic_notes: string
     guardians: Record<string, unknown>
@@ -103,6 +105,8 @@ export function emptyUnitForm(defaults?: { registered_location_id?: string; scan
     student_profile: {
       school_name: '',
       grade_class: '',
+      entity_category: '',
+      stock_code: '',
       student_id: '',
       academic_notes: '',
       guardians: {},
@@ -203,6 +207,8 @@ export function buildUnitSavePayload(form: UnitFormState): UnitSavePayload {
         date_of_birth: normalizeFormString(form.date_of_birth),
         school_name: normalizeFormString(form.student_profile.school_name),
         grade_class: normalizeFormString(form.student_profile.grade_class),
+        entity_category: form.student_profile.entity_category || null,
+        stock_code: normalizeFormString(form.student_profile.stock_code),
         student_id: normalizeFormString(form.student_profile.student_id),
         academic_notes: normalizeFormString(form.student_profile.academic_notes),
         guardians: Object.keys(guardians).length > 0 ? guardians : null,

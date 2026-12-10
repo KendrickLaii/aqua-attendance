@@ -77,11 +77,24 @@ export interface MyTimesheet {
     id: string
     code: string
     full_name: string
+    audit_grade_id: string | null
     audit_grade: string | null
+    default_approver_id: string | null
     default_approver: string | null
   }
   standard_day_hours: number
   entries: TimesheetEntry[]
+}
+
+export interface MyTimesheetProfile {
+  full_name: string
+  code: string
+  audit_grade_id: string | null
+  default_approver_id: string | null
+}
+
+export function updateMyProfile(payload: MyTimesheetProfile) {
+  return $attendanceApi<MyTimesheet['staff']>('/timesheets/mine/profile', { method: 'PATCH', body: payload })
 }
 
 export function getMyTimesheet(dateFrom: string, dateTo: string) {

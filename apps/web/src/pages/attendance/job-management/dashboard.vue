@@ -5,7 +5,7 @@ import { type TimesheetDashboard, getTimesheetDashboard } from '@/api/attendance
 import { listAllUnits } from '@/api/attendance/units'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
-import { toIsoDate } from '@/utils/timesheetDisplay'
+import { toIsoDate } from '@/utils/shiftDisplay'
 
 definePage({ meta: {} })
 
@@ -56,12 +56,12 @@ const cards = computed(() => {
     return []
 
   return [
-    { label: 'Total hours', value: hours(t.total_hours) },
-    { label: 'Chargeable', value: hours(t.chargeable_hours) },
-    { label: 'PIE hours', value: hours(t.pie_hours) },
-    { label: 'OT hours', value: hours(t.ot_hours) },
-    { label: 'Utilisation', value: percent(t.utilisation) },
-    { label: 'Alerts', value: String(t.alert_count), color: t.alert_count ? 'error' : undefined },
+    { label: 'Total Logged Hours', value: hours(t.total_hours) },
+    { label: 'Chargeable Audit Hrs', value: hours(t.chargeable_hours) },
+    { label: 'PIE Engagement Hrs', value: hours(t.pie_hours) },
+    { label: 'Overtime (OT) Hrs', value: hours(t.ot_hours) },
+    { label: 'Chargeable Util. %', value: percent(t.utilisation) },
+    { label: 'AFRC Alerts', value: String(t.alert_count), color: t.alert_count ? 'error' : undefined },
   ]
 })
 
@@ -124,77 +124,63 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
 
 <template>
   <VContainer>
-    <VRow
-      class="mb-2"
-      align="center"
-    >
-      <VCol
-        cols="12"
-        md="3"
-      >
-        <div class="text-h5 font-weight-medium">
-          Dashboard
-        </div>
-        <div class="text-body-2 text-medium-emphasis">
-          {{ isAdmin ? 'Staff in your teams' : 'Your own time' }}
-          · {{ data?.totals.line_count ?? 0 }} lines
-        </div>
-      </VCol>
-      <VCol
-        cols="12"
-        md="9"
-        class="d-flex flex-wrap justify-md-end align-center gap-2"
-      >
-        <VTextField
-          v-model="dateFrom"
-          type="date"
-          label="From"
-          density="compact"
-          hide-details
-          style="max-width: 160px;"
-        />
-        <VTextField
-          v-model="dateTo"
-          type="date"
-          label="To"
-          density="compact"
-          hide-details
-          style="max-width: 160px;"
-        />
-        <VSelect
-          v-if="isAdmin"
-          v-model="filterTeam"
-          :items="teamOptions"
-          label="Team"
-          density="compact"
-          hide-details
-          style="max-width: 180px;"
-        />
-        <VAutocomplete
-          v-if="isAdmin"
-          v-model="filterStaff"
-          :items="staffFilterOptions"
-          label="Staff"
-          density="compact"
-          hide-details
-          style="max-width: 220px;"
-        />
-        <VAutocomplete
-          v-model="filterJob"
-          :items="jobOptions"
-          label="Job"
-          density="compact"
-          hide-details
-          style="max-width: 240px;"
-        />
-        <VCheckbox
-          v-model="includeDrafts"
-          label="Include drafts"
-          density="compact"
-          hide-details
-        />
-      </VCol>
-    </VRow>
+    <div class="text-h5 font-weight-medium">
+      Summary Dashboard
+    </div>
+    <div class="text-body-2 text-medium-emphasis mb-3">
+      {{ isAdmin ? 'Staff in your teams' : 'Your own time' }}
+      · {{ data?.totals.line_count ?? 0 }} lines
+    </div>
+    <div class="jm-toolbar mb-4">
+      <VTextField
+        v-model="dateFrom"
+        class="jm-field"
+        type="date"
+        label="From"
+        density="compact"
+        hide-details
+      />
+      <VTextField
+        v-model="dateTo"
+        class="jm-field"
+        type="date"
+        label="To"
+        density="compact"
+        hide-details
+      />
+      <VSelect
+        v-if="isAdmin"
+        v-model="filterTeam"
+        class="jm-field"
+        :items="teamOptions"
+        label="Team"
+        density="compact"
+        hide-details
+      />
+      <VAutocomplete
+        v-if="isAdmin"
+        v-model="filterStaff"
+        class="jm-field jm-field-wide"
+        :items="staffFilterOptions"
+        label="Staff"
+        density="compact"
+        hide-details
+      />
+      <VAutocomplete
+        v-model="filterJob"
+        class="jm-field jm-field-wide"
+        :items="jobOptions"
+        label="Job"
+        density="compact"
+        hide-details
+      />
+      <VCheckbox
+        v-model="includeDrafts"
+        label="Include drafts"
+        density="compact"
+        hide-details
+      />
+    </div>
 
     <VAlert
       v-if="notLinked"
@@ -244,36 +230,36 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         class="mb-4"
         :loading="loading"
       >
-        <VCardTitle>By staff</VCardTitle>
-        <VCardSubtitle>OTL balance = OT earned minus OTL taken in this period. Training = CPD hours.</VCardSubtitle>
+        <VCardTitle>By Staff / Partner</VCardTitle>
+        <VCardSubtitle>Net Overtime Balance = Overtime (OT) Hours minus OTL taken. CPD Hours = CPD &amp; Technical Audit Training.</VCardSubtitle>
         <div class="ts-table-scroll">
-          <VTable class="ts-table">
+          <VTable class="ts-table jm-data">
             <thead>
               <tr>
-                <th>Staff</th>
+                <th>Staff / Partner Name</th>
                 <th class="text-end">
-                  Total
+                  Total Actual Hours
                 </th>
                 <th class="text-end">
-                  Chargeable
+                  Chargeable Audit Hrs
                 </th>
                 <th class="text-end">
-                  Utilisation
+                  Chargeable Util. %
                 </th>
                 <th class="text-end">
-                  OT
+                  Overtime (OT) Hrs
                 </th>
                 <th class="text-end">
-                  OTL taken
+                  OTL Taken
                 </th>
                 <th class="text-end">
-                  OTL balance
+                  Net Overtime Balance
                 </th>
                 <th class="text-end">
-                  Training
+                  CPD Hours
                 </th>
                 <th class="text-end">
-                  Alerts
+                  AFRC Alerts
                 </th>
               </tr>
             </thead>
@@ -334,23 +320,23 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         class="mb-4"
         :loading="loading"
       >
-        <VCardTitle>Budget vs actual</VCardTitle>
-        <VCardSubtitle>To date counts every line on the job, not just this period.</VCardSubtitle>
+        <VCardTitle>Engagement budget vs actual</VCardTitle>
+        <VCardSubtitle>To date counts every line on the engagement, not just this period.</VCardSubtitle>
         <div class="ts-table-scroll">
-          <VTable class="ts-table">
+          <VTable class="ts-table jm-data">
             <thead>
               <tr>
-                <th>Job</th>
-                <th>Client</th>
-                <th>Category</th>
+                <th>Engagement / Activity ID</th>
+                <th>Company / Activity Name</th>
+                <th>Entity Category (AFRC)</th>
                 <th class="text-end">
-                  This period
+                  Period Hours
                 </th>
                 <th class="text-end">
-                  To date
+                  To Date
                 </th>
                 <th class="text-end">
-                  Budget
+                  Budgeted Hours
                 </th>
                 <th class="text-end">
                   Remaining
@@ -369,7 +355,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
                   </div>
                 </td>
                 <td>{{ row.job.client?.full_name ?? '—' }}</td>
-                <td>{{ row.job.entity_category === 'pie' ? 'PIE' : 'Non-PIE' }}</td>
+                <td>{{ row.job.entity_category === 'pie' ? 'PIE (Listed)' : 'Non-PIE' }}</td>
                 <td class="text-end">
                   {{ hours(row.period_hours) }}
                 </td>
@@ -403,18 +389,18 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         v-if="data.alert_lines.length"
         :loading="loading"
       >
-        <VCardTitle>Lines with alerts</VCardTitle>
+        <VCardTitle>AFRC Alerts</VCardTitle>
         <div class="ts-table-scroll">
-          <VTable class="ts-table">
+          <VTable class="ts-table jm-data">
             <thead>
               <tr>
-                <th>Staff</th>
-                <th>Date</th>
-                <th>Job / activity</th>
+                <th>Staff / Partner Name</th>
+                <th>Work Date</th>
+                <th>Engagement / Activity ID</th>
                 <th class="text-end">
-                  Hours
+                  Total Actual Hours
                 </th>
-                <th>Checks</th>
+                <th>AFRC Compliance Check</th>
               </tr>
             </thead>
             <tbody>
@@ -447,12 +433,30 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
 </template>
 
 <style scoped lang="scss">
+@use "@/components/attendance/jobManagement/job-tables.scss";
+.jm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.jm-field {
+  flex: 1 1 150px;
+  max-width: 200px;
+  min-width: 140px;
+}
+
+.jm-field-wide {
+  flex-basis: 220px;
+  max-width: 280px;
+}
+
 .ts-table-scroll {
   overflow-x: auto;
 }
 
-.ts-table :deep(thead th),
-.ts-table :deep(tbody td) {
+.ts-table :deep(thead th) {
   white-space: nowrap;
 }
 </style>

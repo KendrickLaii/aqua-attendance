@@ -4,11 +4,16 @@ import { formatApiError } from '@/utils/formatApiDetail'
 
 interface Option { title: string; value: string }
 
+interface ClientOption extends Option {
+  entity_category?: 'pie' | 'non_pie' | null
+  stock_code?: string | null
+}
+
 const props = defineProps<{
   modelValue: boolean
   editingJob: Job | null
   teamOptions: Option[]
-  clientOptions: Option[]
+  clientOptions: ClientOption[]
   staffOptions: Option[]
   defaultTeamId: string
 }>()
@@ -21,6 +26,8 @@ const emit = defineEmits<{
 const toast = useToast()
 const saving = ref(false)
 const saveError = ref('')
+const applyingClient = ref(false)
+const filledFromClient = ref(false)
 
 const entityOptions = [
   { title: 'Non-PIE', value: 'non_pie' },
@@ -59,10 +66,21 @@ const archiveDeadline = computed(() => {
   return d.toLocaleDateString('en-CA')
 })
 
+function applyClient(clientId: string) {
+  const client = props.clientOptions.find(item => item.value === clientId)
+  if (!client)
+    return
+  form.entity_category = client.entity_category === 'pie' ? 'pie' : 'non_pie'
+  form.stock_code = client.stock_code ?? ''
+  filledFromClient.value = true
+}
+
 watch(() => props.modelValue, open => {
   if (!open)
     return
   saveError.value = ''
+  filledFromClient.value = false
+  applyingClient.value = true
 
   const j = props.editingJob
 
@@ -82,6 +100,15 @@ watch(() => props.modelValue, open => {
     status: j?.status ?? 'active',
     notes: j?.notes ?? '',
   })
+  nextTick(() => {
+    applyingClient.value = false
+  })
+})
+
+watch(() => form.client_id, clientId => {
+  if (applyingClient.value || !props.modelValue || !clientId)
+    return
+  applyClient(clientId)
 })
 
 function text(value: string) {
@@ -90,7 +117,7 @@ function text(value: string) {
 
 async function save() {
   if (!form.location_id || !form.client_id || !form.code.trim() || !form.engagement.trim()) {
-    saveError.value = 'Team, Client, Job code and Engagement are required.'
+    saveError.value = 'Team, Client Code, Engagement / Activity ID and Engagement Type & Period are required.'
 
     return
   }
@@ -135,197 +162,241 @@ async function save() {
 <template>
   <AttendanceFormDialog
     :model-value="modelValue"
-    :title="editingJob ? `Edit job ${editingJob.code}` : 'Add Job'"
+    :title="editingJob ? `Edit ${editingJob.code}` : 'Add engagement'"
     icon="ri-briefcase-4-line"
-    :max-width="900"
+    :max-width="880"
     :saving="saving"
     :error="saveError"
+    :save-label="editingJob ? 'Save' : 'Add'"
+    :save-icon="editingJob ? 'ri-save-line' : 'ri-add-line'"
     @update:model-value="emit('update:modelValue', $event)"
     @save="save"
     @clear-error="saveError = ''"
   >
-    <h5 class="text-caption text-medium-emphasis mb-2">
-      Engagement
-    </h5>
-    <VRow class="dense-form-row">
-      <VCol
-        cols="12"
-        sm="6"
-        md="4"
-      >
-        <VSelect
-          v-model="form.location_id"
-          :items="teamOptions"
-          label="Team *"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="6"
-        md="8"
-      >
-        <VAutocomplete
-          v-model="form.client_id"
-          :items="clientOptions"
-          label="Client *"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="6"
-        md="4"
-      >
-        <VTextField
-          v-model="form.code"
-          label="Job code *"
-          placeholder="JY103-AA23"
-          maxlength="50"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="6"
-        md="8"
-      >
-        <VTextField
-          v-model="form.engagement"
-          label="Engagement type & period *"
-          placeholder="Annual Audit 2023"
-          maxlength="255"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="4"
-      >
-        <VSelect
-          v-model="form.entity_category"
-          :items="entityOptions"
-          label="Entity category"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="4"
-      >
-        <VTextField
-          v-model="form.stock_code"
-          label="Stock code"
-          placeholder="01259.HK"
-          maxlength="50"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="4"
-      >
-        <VTextField
-          v-model="form.year_end"
-          label="Year end"
-          placeholder="31-Dec"
-          maxlength="20"
-        />
-      </VCol>
-    </VRow>
+    <section class="block">
+      <h3 class="block-title">
+        Engagement
+      </h3>
+      <div class="grid">
+        <div class="span-4">
+          <label class="field-label">Team <span class="req">*</span></label>
+          <VSelect
+            v-model="form.location_id"
+            :items="teamOptions"
+            placeholder="Select a team"
+            hide-details
+          />
+        </div>
+        <div class="span-8">
+          <label class="field-label">Client <span class="req">*</span></label>
+          <VAutocomplete
+            v-model="form.client_id"
+            :items="clientOptions"
+            placeholder="Search a client"
+            hide-details
+          />
+          <p class="hint">
+            Entity Category and HKEX Stock Code are copied from this client.
+          </p>
+        </div>
+        <div class="span-4">
+          <label class="field-label">Engagement / Activity ID <span class="req">*</span></label>
+          <VTextField
+            v-model="form.code"
+            placeholder="JY103-AA23"
+            maxlength="50"
+            hide-details
+          />
+        </div>
+        <div class="span-8">
+          <label class="field-label">Engagement Type & Period <span class="req">*</span></label>
+          <VTextField
+            v-model="form.engagement"
+            placeholder="Annual Audit 2023"
+            maxlength="255"
+            hide-details
+          />
+        </div>
+        <div class="span-4">
+          <label class="field-label">Entity Category (AFRC)</label>
+          <VSelect
+            v-model="form.entity_category"
+            :items="entityOptions"
+            hide-details
+          />
+        </div>
+        <div class="span-4">
+          <label class="field-label">HKEX Stock Code</label>
+          <VTextField
+            v-model="form.stock_code"
+            placeholder="01259.HK or Private"
+            maxlength="50"
+            hide-details
+          />
+          <p
+            v-if="filledFromClient"
+            class="hint"
+          >
+            Copied from the client. Change it only for this engagement.
+          </p>
+        </div>
+        <div class="span-4">
+          <label class="field-label">FYE</label>
+          <VTextField
+            v-model="form.year_end"
+            placeholder="31-Dec"
+            maxlength="20"
+            hide-details
+          />
+        </div>
+      </div>
+    </section>
 
-    <h5 class="text-caption text-medium-emphasis mb-2 mt-4">
-      People
-    </h5>
-    <VRow class="dense-form-row">
-      <VCol
-        cols="12"
-        md="4"
-      >
-        <VAutocomplete
-          v-model="form.partner_id"
-          :items="staffOptions"
-          label="Engagement partner"
-          clearable
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        md="4"
-      >
-        <VAutocomplete
-          v-model="form.eqr_id"
-          :items="staffOptions"
-          label="EQR"
-          clearable
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        md="4"
-      >
-        <VAutocomplete
-          v-model="form.manager_id"
-          :items="staffOptions"
-          label="Engagement manager"
-          clearable
-        />
-      </VCol>
-    </VRow>
+    <section class="block">
+      <h3 class="block-title">
+        People
+      </h3>
+      <div class="grid">
+        <div class="span-4">
+          <label class="field-label">Engagement Partner (EP)</label>
+          <VAutocomplete
+            v-model="form.partner_id"
+            :items="staffOptions"
+            placeholder="Search staff"
+            clearable
+            hide-details
+          />
+        </div>
+        <div class="span-4">
+          <label class="field-label">EQR / EQCR Partner</label>
+          <VAutocomplete
+            v-model="form.eqr_id"
+            :items="staffOptions"
+            placeholder="Search staff"
+            clearable
+            hide-details
+          />
+        </div>
+        <div class="span-4">
+          <label class="field-label">Engagement Manager</label>
+          <VAutocomplete
+            v-model="form.manager_id"
+            :items="staffOptions"
+            placeholder="Search staff"
+            clearable
+            hide-details
+          />
+        </div>
+      </div>
+    </section>
 
-    <h5 class="text-caption text-medium-emphasis mb-2 mt-4">
-      Budget & dates
-    </h5>
-    <VRow class="dense-form-row">
-      <VCol
-        cols="12"
-        sm="6"
-        md="3"
-      >
-        <VTextField
-          v-model="form.budget_hours"
-          label="Budget hours"
-          type="number"
-          min="0"
-          step="0.5"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="6"
-        md="3"
-      >
-        <VTextField
-          v-model="form.report_date"
-          label="Audit report date"
-          type="date"
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="6"
-        md="3"
-      >
-        <VTextField
-          :model-value="archiveDeadline"
-          label="Archiving deadline (+60 days)"
-          readonly
-          disabled
-        />
-      </VCol>
-      <VCol
-        cols="12"
-        sm="6"
-        md="3"
-      >
-        <VSelect
-          v-model="form.status"
-          :items="statusOptions"
-          label="Status"
-        />
-      </VCol>
-      <VCol cols="12">
-        <VTextarea
-          v-model="form.notes"
-          label="Notes"
-          rows="2"
-          auto-grow
-        />
-      </VCol>
-    </VRow>
+    <section class="block">
+      <h3 class="block-title">
+        Budget and dates
+      </h3>
+      <div class="grid">
+        <div class="span-4">
+          <label class="field-label">Budgeted Hours</label>
+          <VTextField
+            v-model="form.budget_hours"
+            type="number"
+            min="0"
+            step="0.5"
+            placeholder="0"
+            hide-details
+          />
+        </div>
+        <div class="span-4">
+          <label class="field-label">Audit Report Date</label>
+          <VTextField
+            v-model="form.report_date"
+            type="date"
+            hide-details
+          />
+        </div>
+        <div class="span-4">
+          <label class="field-label">Status</label>
+          <VSelect
+            v-model="form.status"
+            :items="statusOptions"
+            hide-details
+          />
+        </div>
+        <div class="span-12">
+          <div class="deadline">
+            <span>HKSA 230 Archiving Deadline (+60d)</span>
+            <strong>{{ archiveDeadline }}</strong>
+          </div>
+        </div>
+        <div class="span-12">
+          <label class="field-label">Notes</label>
+          <VTextarea
+            v-model="form.notes"
+            rows="2"
+            auto-grow
+            placeholder="Optional"
+            hide-details
+          />
+        </div>
+      </div>
+    </section>
   </AttendanceFormDialog>
 </template>
+
+<style scoped>
+.block + .block {
+  margin-top: 16px;
+}
+
+.block-title {
+  margin-bottom: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.span-4 { grid-column: span 4; }
+.span-8 { grid-column: span 8; }
+.span-12 { grid-column: span 12; }
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.req { color: rgb(var(--v-theme-error)); }
+
+.hint {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.deadline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 700px) {
+  .span-4,
+  .span-8 {
+    grid-column: span 12;
+  }
+}
+</style>

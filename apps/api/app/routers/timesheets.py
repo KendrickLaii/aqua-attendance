@@ -3,7 +3,8 @@ from datetime import date, datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.deps import DB, AdminOnly, CurrentUser
 from app.models.job_list_item import JobListItem
@@ -13,6 +14,7 @@ from app.models.unit import Unit
 from app.models.user import Role, User
 from app.schemas.timesheet import (
     MyTimesheetOut,
+    MyTimesheetProfile,
     MyTimesheetStaff,
     TimesheetDashboardOut,
     TimesheetEntryInput,
@@ -24,6 +26,7 @@ from app.schemas.timesheet import (
 )
 from app.services import timesheets as svc
 from app.services.team_access import assigned_team_ids, require_team, team_filter
+from app.services.job_lists import check_staff_job_fields
 
 router = APIRouter(prefix="/timesheets", tags=["job-management"])
 
@@ -55,6 +58,21 @@ async def _my_entry(db: DB, staff: Unit, entry_id: uuid.UUID) -> TimesheetEntry:
     return entries[0]
 
 
+async def _staff_header(db: DB, staff: Unit) -> MyTimesheetStaff:
+    profile = await db.get(StaffProfile, staff.id)
+    grade = await db.get(JobListItem, profile.audit_grade_id) if profile and profile.audit_grade_id else None
+    approver = await db.get(Unit, profile.default_approver_id) if profile and profile.default_approver_id else None
+    return MyTimesheetStaff(
+        id=staff.id,
+        code=staff.code,
+        full_name=staff.full_name,
+        audit_grade_id=grade.id if grade else None,
+        audit_grade=grade.label if grade else None,
+        default_approver_id=approver.id if approver else None,
+        default_approver=approver.full_name if approver else None,
+    )
+
+
 async def _present_one(db: DB, entry_id: uuid.UUID) -> TimesheetEntryOut:
     entry = (await svc.load_entries(db, TimesheetEntry.id == entry_id))[0]
     same_day = await svc.load_entries(
@@ -73,9 +91,6 @@ async def my_timesheet(
 ) -> MyTimesheetOut:
     staff = await _my_staff(db, user)
     _check_range(date_from, date_to)
-    profile = await db.get(StaffProfile, staff.id)
-    grade = await db.get(JobListItem, profile.audit_grade_id) if profile and profile.audit_grade_id else None
-    approver = await db.get(Unit, profile.default_approver_id) if profile and profile.default_approver_id else None
     entries = await svc.load_entries(
         db,
         TimesheetEntry.staff_unit_id == staff.id,
@@ -83,16 +98,39 @@ async def my_timesheet(
         TimesheetEntry.work_date <= date_to,
     )
     return MyTimesheetOut(
-        staff=MyTimesheetStaff(
-            id=staff.id,
-            code=staff.code,
-            full_name=staff.full_name,
-            audit_grade=grade.label if grade else None,
-            default_approver=approver.full_name if approver else None,
-        ),
+        staff=await _staff_header(db, staff),
         standard_day_hours=float(svc.STANDARD_DAY_HOURS),
         entries=svc.present(entries, date.today()),
     )
+
+
+@router.patch("/mine/profile", response_model=MyTimesheetStaff)
+async def update_my_profile(body: MyTimesheetProfile, user: CurrentUser, db: DB) -> MyTimesheetStaff:
+    """The timesheet header. The person types it here, the same way the Excel sheet does."""
+    staff = await _my_staff(db, user)
+    name = body.full_name.strip()
+    code = body.code.strip()
+    if not name or not code:
+        raise HTTPException(status_code=422, detail="Enter your name and staff ID.")
+    taken = await db.scalar(select(Unit.id).where(func.lower(Unit.code) == code.lower(), Unit.id != staff.id))
+    if taken is not None:
+        raise HTTPException(status_code=409, detail="That staff ID is already used.")
+    await check_staff_job_fields(db, staff.id, body.audit_grade_id, body.default_approver_id)
+    staff.full_name = name
+    staff.code = code
+    profile = await db.get(StaffProfile, staff.id)
+    if profile is None:
+        profile = StaffProfile(id=staff.id)
+        db.add(profile)
+    profile.audit_grade_id = body.audit_grade_id
+    profile.default_approver_id = body.default_approver_id
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="That staff ID is already used.")
+    await db.refresh(staff)
+    return await _staff_header(db, staff)
 
 
 @router.post("/mine", response_model=TimesheetEntryOut, status_code=status.HTTP_201_CREATED)

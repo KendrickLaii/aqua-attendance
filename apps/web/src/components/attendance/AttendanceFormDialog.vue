@@ -8,6 +8,7 @@ withDefaults(
     saving?: boolean
     error?: string | null
     saveLabel?: string
+    saveIcon?: string
     hideSave?: boolean
     cancelLabel?: string
     bodyClass?: string
@@ -21,6 +22,7 @@ withDefaults(
     saving: false,
     error: '',
     saveLabel: 'Save',
+    saveIcon: undefined,
     hideSave: false,
     cancelLabel: 'Cancel',
     bodyClass: 'pa-4',
@@ -111,6 +113,7 @@ function onSave() {
           v-if="!hideSave"
           variant="flat"
           color="primary"
+          :prepend-icon="saveIcon"
           :loading="saving"
           @click="onSave"
         >

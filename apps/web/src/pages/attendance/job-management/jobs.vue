@@ -25,7 +25,7 @@ const loadError = ref('')
 useAutoClearAlerts(loadError)
 
 const locations = ref<LocationItem[]>([])
-const clientOptions = ref<{ title: string; value: string }[]>([])
+const clientOptions = ref<{ title: string; value: string; entity_category: 'pie' | 'non_pie' | null; stock_code: string | null }[]>([])
 const staffOptions = ref<{ title: string; value: string }[]>([])
 
 const searchQuery = ref('')
@@ -57,7 +57,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageS
 const pageSubtitle = computed(() => {
   if (loading.value && !refreshing.value)
     return 'Loading…'
-  let label = `${totalCount.value} job${totalCount.value === 1 ? '' : 's'}`
+  let label = `${totalCount.value} engagement${totalCount.value === 1 ? '' : 's'}`
   if (totalPages.value > 1)
     label += ` · page ${page.value} of ${totalPages.value}`
 
@@ -81,7 +81,12 @@ async function loadOptions() {
     ])
 
     locations.value = locs
-    clientOptions.value = clients.map(c => ({ title: `${c.full_name} (${c.code})`, value: c.id }))
+    clientOptions.value = clients.map(c => ({
+      title: `${c.full_name} (${c.code})`,
+      value: c.id,
+      entity_category: c.student_profile?.entity_category ?? null,
+      stock_code: c.student_profile?.stock_code ?? null,
+    }))
     staffOptions.value = staff.map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
   }
   catch (e) {
@@ -186,7 +191,7 @@ function deadlineClass(job: Job) {
         sm="8"
       >
         <div class="text-h5 font-weight-medium">
-          Jobs
+          Engagement Master
         </div>
         <div class="text-body-2 text-medium-emphasis">
           {{ pageSubtitle }}
@@ -212,7 +217,7 @@ function deadlineClass(job: Job) {
           prepend-icon="ri-add-line"
           @click="openCreate"
         >
-          Add Job
+          Add Engagement
         </VBtn>
       </VCol>
     </VRow>
@@ -228,7 +233,7 @@ function deadlineClass(job: Job) {
       >
         <VTextField
           v-model="searchQuery"
-          placeholder="Search job, engagement or client..."
+          placeholder="Search engagement ID, type or company..."
           prepend-inner-icon="ri-search-line"
           density="compact"
           hide-details
@@ -285,22 +290,22 @@ function deadlineClass(job: Job) {
 
     <VCard :loading="loading">
       <div class="jobs-table-scroll">
-        <VTable class="jobs-table">
+        <VTable class="jobs-table jm-data">
           <thead>
             <tr>
-              <th>Job code</th>
-              <th>Client</th>
-              <th>Engagement</th>
+              <th>Engagement / Activity ID</th>
+              <th>Company / Activity Name</th>
+              <th>Engagement Type & Period</th>
               <th>Team</th>
-              <th>Category</th>
-              <th>Partner</th>
-              <th>EQR</th>
-              <th>Manager</th>
+              <th>Entity Category (AFRC)</th>
+              <th>Engagement Partner (EP)</th>
+              <th>EQR / EQCR Partner</th>
+              <th>Engagement Manager</th>
               <th class="text-end">
-                Budget hrs
+                Budgeted Hours
               </th>
-              <th>Report date</th>
-              <th>Archive by</th>
+              <th>Audit Report Date</th>
+              <th>HKSA 230 Archiving Deadline</th>
               <th>Status</th>
               <th
                 v-if="canEdit"
@@ -325,7 +330,9 @@ function deadlineClass(job: Job) {
                   {{ job.client?.code }}
                 </div>
               </td>
-              <td>{{ job.engagement }}</td>
+              <td class="wrap">
+                {{ job.engagement }}
+              </td>
               <td>{{ teamLabel(job) }}</td>
               <td>
                 <VChip
@@ -333,7 +340,7 @@ function deadlineClass(job: Job) {
                   label
                   :color="job.entity_category === 'pie' ? 'warning' : undefined"
                 >
-                  {{ job.entity_category === 'pie' ? 'PIE' : 'Non-PIE' }}
+                  {{ job.entity_category === 'pie' ? 'PIE (Listed)' : 'Non-PIE' }}
                 </VChip>
                 <div
                   v-if="job.stock_code"
@@ -404,7 +411,7 @@ function deadlineClass(job: Job) {
                   prepend-icon="ri-add-line"
                   @click="openCreate"
                 >
-                  Add Job
+                  Add Engagement
                 </VBtn>
               </td>
             </tr>
@@ -453,7 +460,7 @@ function deadlineClass(job: Job) {
 
     <AttendanceConfirmDialog
       v-model="deleteConfirmOpen"
-      :title="`Delete job ${deleteTarget?.code}?`"
+      :title="`Delete engagement ${deleteTarget?.code}?`"
       :loading="deleting"
       :error="deleteError"
       @confirm="confirmDelete"
@@ -467,7 +474,8 @@ function deadlineClass(job: Job) {
 </template>
 
 <style scoped lang="scss">
-.job-row-closed {
+@use "@/components/attendance/jobManagement/job-tables.scss";
+.jobs-table :deep(tr.job-row-closed td:not(.col-actions)) {
   opacity: 0.55;
 }
 
@@ -476,18 +484,45 @@ function deadlineClass(job: Job) {
   -webkit-overflow-scrolling: touch;
 }
 
-.jobs-table :deep(thead th),
-.jobs-table :deep(tbody td) {
-  vertical-align: middle;
+.jobs-table :deep(thead th) {
   white-space: nowrap;
+}
+
+.jobs-table :deep(th),
+.jobs-table :deep(td) {
+  min-width: 8.5rem;
+}
+
+.jobs-table :deep(td .v-chip) {
+  margin-top: 6px;
 }
 
 .jobs-table :deep(.col-actions) {
   position: sticky;
   right: 0;
-  background: rgb(var(--v-theme-surface));
   width: 1%;
+  min-width: 5.5rem;
   z-index: 2;
+  white-space: nowrap;
+  background: rgb(var(--v-theme-surface));
   border-left: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  box-shadow: -8px 0 8px -8px rgba(0, 0, 0, 0.18);
+}
+
+.jobs-table :deep(thead th.col-actions) {
+  z-index: 3;
+  background:
+    linear-gradient(rgba(var(--v-theme-on-surface), 0.04), rgba(var(--v-theme-on-surface), 0.04)),
+    rgb(var(--v-theme-surface));
+}
+
+.jobs-table :deep(tbody tr:hover td.col-actions::after) {
+  background: transparent;
+}
+
+.jobs-table :deep(tbody tr:hover td.col-actions) {
+  background:
+    linear-gradient(rgba(var(--v-theme-primary), 0.06), rgba(var(--v-theme-primary), 0.06)),
+    rgb(var(--v-theme-surface));
 }
 </style>

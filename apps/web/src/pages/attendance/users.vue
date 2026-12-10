@@ -655,8 +655,8 @@ function canDeleteUser(u: AttendanceUser) {
           v-if="showStaffLink"
           v-model="form.staff_unit_id"
           :items="staffOptions"
-          label="Staff record"
-          hint="Needed to fill in and approve timesheets in Job Management"
+          label="Staff / Partner"
+          hint="Links this login to the person who fills the Daily Timesheet"
           persistent-hint
           clearable
           density="compact"

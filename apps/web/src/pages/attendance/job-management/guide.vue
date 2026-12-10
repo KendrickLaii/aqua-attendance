@@ -4,6 +4,7 @@ definePage({ meta: {} })
 const { ensureAccess } = useAttendanceAdminGate()
 
 const ready = ref(false)
+const guideTab = ref('do')
 
 onMounted(async () => {
   ready.value = await ensureAccess({ requireAdmin: false })
@@ -18,62 +19,127 @@ interface DetailLevel {
   who: Bi
   how: Bi
   example: string
-}
-
-interface ApproverRule {
-  row: Bi
   approver: Bi
 }
 
 interface Regulation {
   standard: string
   focus: Bi
+  control: Bi
+  who: Bi
 }
 
-const setup: { title: Bi; detail: Bi }[] = [
+interface ExcelStep {
+  title: Bi
+  detail: Bi
+  shot: 'master' | 'header' | 'entry' | 'hours' | 'check' | 'submit'
+}
+
+const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
   {
-    title: { en: 'Lists', zh: '下拉清單' },
+    icon: 'ri-list-settings-line',
+    title: 'Reference Lists',
+    to: '/attendance/job-management/lists',
     detail: {
-      en: 'An admin keeps the dropdowns: grades, roles, time categories, audit phases, locations and non-chargeable activities.',
-      zh: '管理員維護下拉清單：職級、專案角色、工時類別、審計階段、工作地點及非收費活動。',
+      en: 'Check the dropdowns first: firm grade, role, time category, audit phase, work location and non-chargeable codes such as NC-CPD and LV-OTL.',
+      zh: '先核對下拉清單：職級、角色、工時類別、審計階段、工作地點，以及 NC-CPD、LV-OTL 這類非收費代號。',
     },
   },
   {
-    title: { en: 'Jobs', zh: '工作' },
+    icon: 'ri-building-line',
+    title: 'Client',
+    to: '/attendance/clients',
     detail: {
-      en: 'Each job belongs to one client and one team, e.g. WY258-AA25. The partner, EQR and manager are picked from Staff.',
-      zh: '每個 Job 屬於一位 Client 及一個 Team，例如 WY258-AA25。負責合夥人、質量覆核及經理從 Staff 選擇。',
+      en: 'Open the client and set Entity Category (AFRC) and HKEX Stock Code. A listed company is PIE (Listed), for example 08148.HK.',
+      zh: '打開客戶，填 Entity Category (AFRC) 和 HKEX Stock Code。上市公司選 PIE (Listed)，例如 08148.HK。',
     },
   },
   {
-    title: { en: 'Your account', zh: '你的帳號' },
+    icon: 'ri-briefcase-4-line',
+    title: 'Engagement Master',
+    to: '/attendance/job-management/jobs',
     detail: {
-      en: 'An admin links your login to your Staff record. Your audit grade and default approver come from that record.',
-      zh: '管理員把你的登入帳號連到你的 Staff 資料。審計職級及預設審批人取自該資料。',
+      en: 'Add the engagement, for example WY258-AA25. Picking the client fills the category and stock code. Then pick the Engagement Partner, EQR and Engagement Manager.',
+      zh: '新增專案，例如 WY258-AA25。選了客戶後，類別和股票代號會自動填上。再選 Engagement Partner、EQR 和 Engagement Manager。',
+    },
+  },
+  {
+    icon: 'ri-calendar-check-line',
+    title: 'Daily Timesheet',
+    to: '/attendance/job-management/my-timesheet',
+    detail: {
+      en: 'Each person records their own day. One row per engagement. Submit the week when it is complete. You do not choose who approves it.',
+      zh: '每人填自己的工時。每個專案一行。填完就提交該週。不用自己選審批人。',
+    },
+  },
+  {
+    icon: 'ri-checkbox-multiple-line',
+    title: 'Approvals',
+    to: '/attendance/job-management/review',
+    detail: {
+      en: 'Open Approvals with the approver\'s login. Assistant and senior rows go to the Engagement Manager. Manager rows go to the Engagement Partner. Approve, or send it back with a note.',
+      zh: '用審批人的帳號打開 Approvals。助理和高級的行會到 Engagement Manager。經理的行會到 Engagement Partner。可以批准，或寫上原因退回。',
+    },
+  },
+  {
+    icon: 'ri-bar-chart-box-line',
+    title: 'Summary Dashboard',
+    to: '/attendance/job-management/dashboard',
+    detail: {
+      en: 'Use Summary Dashboard for the month\'s hours, overtime, training and budget. All Timesheets is the admin view of every submitted row in the team.',
+      zh: '用 Summary Dashboard 看該月工時、加班、培訓和預算。All Timesheets 是管理員看這個 Team 全部已提交的行。',
     },
   },
 ]
 
-const fillSteps: Bi[] = [
+const excelSteps: ExcelStep[] = [
   {
-    en: 'Add one row per job per day. If you work on two jobs on the same day, add two rows with the same date.',
-    zh: '每日每個 Job 一行。同一日做兩個 Job，就開兩行，日期相同。',
+    title: { en: 'Step 1: Check Engagement Master', zh: '第 1 步：核對專案主檔' },
+    shot: 'master',
+    detail: {
+      en: 'Confirm the engagement ID exists, for example HY363-AA26, PY231-IR26 or WY258-AA25. Managers and admins add new engagements with budgeted hours, the audit report date and the HKSA 230 archiving deadline.',
+      zh: '確認專案編號已存在，例如 HY363-AA26、PY231-IR26 或 WY258-AA25。經理及管理員新增專案時要填預算工時、審計報告日及 HKSA 230 歸檔截止日。',
+    },
   },
   {
-    en: 'Pick the time category, then the job or non-chargeable activity. Client, company, PIE status and engagement type fill in by themselves.',
-    zh: '選工時類別，再選 Job 或非收費活動。客戶、公司、上市狀態及專案類型會自動帶出。',
+    title: { en: 'Step 2: Complete the profile on Daily Timesheet', zh: '第 2 步：在工時表填個人資料' },
+    shot: 'header',
+    detail: {
+      en: 'Type your Staff / Partner ID, full name, Firm Grade and Primary Approver at the top of Daily Timesheet. These stay on your staff record.',
+      zh: '在 Daily Timesheet 頂部填 Staff / Partner ID、姓名、Firm Grade 及 Primary Approver。這些資料存在你的員工紀錄。',
+    },
   },
   {
-    en: 'For chargeable work, pick your role and audit phase, and describe the work with the working paper reference, e.g. "Revenue cut-off testing (WP D01-D04)".',
-    zh: '收費工作要選專案角色及審計階段，並寫明工作內容及工作底稿編號，例如「Revenue cut-off testing (WP D01-D04)」。',
+    title: { en: 'Step 3: Log the day, and repeat the date when the day is split', zh: '第 3 步：記當日工時；同一日拆開就重複日期' },
+    shot: 'entry',
+    detail: {
+      en: 'Enter the work date, then the time category and the engagement or activity. Client, company, PIE or Non-PIE and the engagement type fill in by themselves. Two jobs on one day means two rows with the same date. Do not merge a weekend into a weekday row.',
+      zh: '填工作日期，再選工時類別及專案或活動。客戶、公司、PIE 或 Non-PIE 及專案類型會自動帶出。同一日兩個專案就開兩行，日期相同。不要把週末併進平日那一行。',
+    },
   },
   {
-    en: 'Enter normal hours (excluding the 1-hour lunch, up to 8 a day) and overtime (beyond 8 hours, weekends and holidays). Round to 0.1 hour.',
-    zh: '填正常工時（不含 1 小時午膳，每日最多 8 小時）及加班（超過 8 小時、週末及假期）。精確到 0.1 小時。',
+    title: { en: 'Step 4: Select the role, AFRC phase and hours', zh: '第 4 步：選角色、審計階段及工時' },
+    shot: 'hours',
+    detail: {
+      en: 'For chargeable work, select the role on the engagement, the audit phase (1 to 6) and the work performed with the working paper reference. Normal hours exclude the 1-hour lunch and are up to 8 a day. Overtime is time beyond 8 hours, and weekend or holiday work. Round to 0.1 hour.',
+      zh: '收費工作要選專案角色、審計階段（1 至 6）及工作內容連工作底稿編號。正常工時不含 1 小時午膳，每日最多 8 小時。加班是超過 8 小時，以及週末或假期的工作。精確到 0.1 小時。',
+    },
   },
   {
-    en: 'Submit your week every Monday by 10:00 AM.',
-    zh: '每星期一上午 10 時前提交上一週的工時。',
+    title: { en: 'Step 5: Read the AFRC compliance check', zh: '第 5 步：看合規檢查' },
+    shot: 'check',
+    detail: {
+      en: 'A clear row shows PASS. Fix a red ALERT before you submit, for example a missing phase or role, EQR time after the report date, or fieldwork after the report date.',
+      zh: '沒有問題的行顯示 PASS。提交前先處理紅色 ALERT，例如沒有階段或角色、報告日之後的質量覆核，或報告日之後的外勤。',
+    },
+  },
+  {
+    title: { en: 'Step 6: Submit every Monday, then the approver reviews', zh: '第 6 步：每星期一提交，再由審批人覆核' },
+    shot: 'submit',
+    detail: {
+      en: 'Submit the week every Monday by 10:00 AM. The approver checks the working paper reference and approves, or sends the row back. HR can then mark the personnel status. You do not type the approver\'s name on the row.',
+      zh: '每星期一上午 10 時前提交該週。審批人核對工作底稿編號後批准，或把該行退回。人事其後可標記人事狀態。不用在該行手填審批人姓名。',
+    },
   },
 ]
 
@@ -84,25 +150,6 @@ const statuses: { name: string; meaning: Bi }[] = [
   { name: 'Approved', meaning: { en: 'Locked. It can no longer be changed.', zh: '已鎖定，不能再修改。' } },
 ]
 
-const approvers: ApproverRule[] = [
-  {
-    row: { en: 'Chargeable, role is Audit Assistant or Audit Senior', zh: '收費，角色是助理或高級' },
-    approver: { en: 'The job\'s Engagement Manager', zh: '該 Job 的經理' },
-  },
-  {
-    row: { en: 'Chargeable, role is Engagement Manager', zh: '收費，角色是經理' },
-    approver: { en: 'The job\'s Engagement Partner', zh: '該 Job 的負責合夥人' },
-  },
-  {
-    row: { en: 'Chargeable, role is Engagement Partner or EQR', zh: '收費，角色是合夥人或質量覆核' },
-    approver: { en: 'Your default approver', zh: '你的預設審批人' },
-  },
-  {
-    row: { en: 'Non-chargeable or leave', zh: '非收費或假期' },
-    approver: { en: 'Your default approver', zh: '你的預設審批人' },
-  },
-]
-
 const detailLevels: DetailLevel[] = [
   {
     who: { en: 'Audit Assistant / Audit Senior', zh: '助理／高級' },
@@ -111,6 +158,7 @@ const detailLevels: DetailLevel[] = [
       zh: '每日記錄，精確到 0.1 小時。晚上及週末的外勤或盤點記作加班。',
     },
     example: 'Bank & AR circularisation, revenue substantive testing (WP C01, D01-D05)',
+    approver: { en: 'Engagement Manager', zh: '專案經理' },
   },
   {
     who: { en: 'Audit Manager / Senior Manager', zh: '經理／高級經理' },
@@ -119,6 +167,7 @@ const detailLevels: DetailLevel[] = [
       zh: '通常每日 2 至 4 行，按督導的 Job 分開。規劃、外勤覆核、完成覆核、培訓及公司事務要分開記。',
     },
     example: 'Detailed review of revenue recognition and ECL model; coaching senior on clearance notes (WP D01-D08, H03)',
+    approver: { en: 'Engagement Partner (EP)', zh: '負責合夥人' },
   },
   {
     who: { en: 'Engagement Partner', zh: '負責合夥人' },
@@ -127,6 +176,7 @@ const detailLevels: DetailLevel[] = [
       zh: '記錄接受委聘、規劃及舞弊討論、重大判斷、審核委員會會議及簽署報告的實際時間。',
     },
     example: 'Chaired HKSA 240/315 planning meeting and approved audit strategy (WP B01-B04)',
+    approver: { en: 'Managing Partner / Quality Mgmt Partner (QMP), saved here as Primary Approver', zh: '管理合夥人或質量管理合夥人，在這裡記作 Primary Approver' },
   },
   {
     who: { en: 'Engagement Quality Reviewer', zh: '質量覆核' },
@@ -135,6 +185,7 @@ const detailLevels: DetailLevel[] = [
       zh: '每次覆核即時記錄，並須在報告日之前完成。角色選質量覆核，階段選第 5 階段。',
     },
     example: 'Final EQR evaluation of KAMs and going concern before report sign-off (WP EQCR-03)',
+    approver: { en: 'Quality Mgmt Partner (QMP), saved here as Primary Approver', zh: '質量管理合夥人，在這裡記作 Primary Approver' },
   },
 ]
 
@@ -152,37 +203,62 @@ const regulations: Regulation[] = [
   {
     standard: 'HKSQM 1 & HKSA 220 (Revised)',
     focus: {
-      en: 'Teams and partners have enough time to do quality audits. All actual hours are kept, so overruns can be seen.',
-      zh: '團隊及合夥人有足夠時間做好審計。所有實際工時都要記錄，超出預算才看得到。',
+      en: 'Whether teams and partners have enough time to perform quality audits without over-boarding.',
+      zh: '團隊及合夥人是否有足夠時間做好審計，而沒有同時承接過多工作。',
     },
+    control: {
+      en: 'Every actual hour is kept, normal and overtime, by firm grade, engagement role and PIE or Non-PIE. There is no hidden 8-hour cap, so overruns stay visible.',
+      zh: '所有實際工時都記錄，包括正常及加班，並按職級、專案角色及 PIE 或 Non-PIE 分開。不再把工時藏在 8 小時上限裡，超出預算仍看得到。',
+    },
+    who: { en: 'All audit staff, seniors, managers and partners', zh: '全體審計員工、高級、經理及合夥人' },
   },
   {
     standard: 'AFRC inspection findings',
     focus: {
-      en: 'No block-booking, no hiding hours to fit the fee budget, and no late or backdated entries.',
-      zh: '不可整段預填，不可為配合收費預算少報工時，也不可遲交或補填舊日期。',
+      en: 'Block-booking, under-reporting hours to fit the fee, and late or backdated entries.',
+      zh: '整段預填、為配合收費少報工時，以及遲交或補填舊日期。',
     },
+    control: {
+      en: 'Submit every Monday by 10:00 AM. A row submitted more than 10 days after the work date is flagged. Overtime is not suppressed.',
+      zh: '每星期一上午 10 時前提交。工作日之後超過 10 日才提交會被標出。不可少報加班。',
+    },
+    who: { en: 'All audit personnel', zh: '全體審計人員' },
   },
   {
     standard: 'HKSQM 2',
     focus: {
-      en: 'The EQR challenge happens across planning, fieldwork and completion, before the report date.',
-      zh: '質量覆核在規劃、外勤及完成階段都有進行，而且在報告日之前完成。',
+      en: 'The EQR challenged the engagement across planning, fieldwork and completion, before the audit report date.',
+      zh: '質量覆核在規劃、外勤及完成階段都有提出質疑，而且在報告日之前完成。',
     },
+    control: {
+      en: 'Use the Engagement Quality Reviewer role and phase 5. EQR hours after the audit report date are flagged.',
+      zh: '角色選質量覆核，階段選第 5 階段。報告日之後的質量覆核工時會被標出。',
+    },
+    who: { en: 'EQCR partners and technical reviewers', zh: '質量覆核合夥人及技術覆核人員' },
   },
   {
     standard: 'HKSA 230',
     focus: {
-      en: 'No audit procedures after the report date, and nothing after the 60-day archiving freeze.',
-      zh: '報告日之後不可再做審計程序，60 日歸檔之後不可再改檔案。',
+      en: 'Audit procedures or backdated papers after report sign-off, or after the 60-day archiving freeze.',
+      zh: '報告簽署後，或 60 日歸檔凍結後，仍做審計程序或補填工作底稿。',
     },
+    control: {
+      en: 'Each work date is checked against the engagement\'s audit report date and archiving deadline. After the report date, only phase 6 (file assembly) is allowed.',
+      zh: '每個工作日期都會對上該專案的報告日及歸檔截止日。報告日之後只可記第 6 階段（歸檔）。',
+    },
+    who: { en: 'The engagement team, the EP and the manager', zh: '專案團隊、負責合夥人及經理' },
   },
   {
     standard: 'AFRC Annex D',
     focus: {
-      en: 'Hours by audit phase can be matched to working papers.',
+      en: 'Hours by audit phase can be matched to the working papers.',
       zh: '各審計階段的工時可以對上工作底稿。',
     },
+    control: {
+      en: 'Chargeable rows require an audit phase and a work description with the working paper reference, for example "Revenue cut-off WP D01-D04".',
+      zh: '收費行必須選審計階段，並寫工作內容及工作底稿編號，例如「Revenue cut-off WP D01-D04」。',
+    },
+    who: { en: 'All chargeable audit personnel', zh: '全體收費審計人員' },
   },
   {
     standard: 'HKSQM 1 Human Resources',
@@ -190,6 +266,11 @@ const regulations: Regulation[] = [
       en: 'CPD hours are tracked, and overtime is reconciled with compensation leave taken.',
       zh: '追蹤持續專業進修時數，並核對加班與補假。',
     },
+    control: {
+      en: 'Non-chargeable codes are fixed, including NC-CPD, NC-SOQM, LV-OTL, LV-AL, LV-STUDY and LV-EXAM. Summary Dashboard shows CPD and the OTL balance.',
+      zh: '非收費代號是固定的，包括 NC-CPD、NC-SOQM、LV-OTL、LV-AL、LV-STUDY 及 LV-EXAM。Summary Dashboard 顯示進修時數及補假結餘。',
+    },
+    who: { en: 'All audit personnel and HR', zh: '全體審計人員及人事' },
   },
 ]
 </script>
@@ -204,7 +285,7 @@ const regulations: Regulation[] = [
         Job Management
       </p>
       <h1 class="text-h4 font-weight-medium mb-0">
-        Guide
+        Policy Guide
       </h1>
       <p class="text-body-1 text-medium-emphasis mb-2">
         使用說明
@@ -217,192 +298,266 @@ const regulations: Regulation[] = [
       </p>
     </header>
 
-    <section aria-labelledby="setup-heading">
-      <h2
-        id="setup-heading"
-        class="section-label"
-      >
-        Before you start <span class="section-zh">開始前</span>
-      </h2>
-      <ol class="setup-rail">
-        <li
-          v-for="(item, index) in setup"
-          :key="item.title.en"
-        >
-          <span
-            class="step-index"
-            aria-hidden="true"
-          >{{ String(index + 1).padStart(2, '0') }}</span>
-          <h3 class="text-subtitle-1 font-weight-medium mt-2 mb-0">
-            {{ item.title.en }}
-          </h3>
-          <span class="text-caption text-medium-emphasis d-block mb-2">{{ item.title.zh }}</span>
-          <p class="text-body-2 mb-0">
-            {{ item.detail.en }}
-          </p>
-          <span class="text-caption text-medium-emphasis d-block">{{ item.detail.zh }}</span>
-        </li>
-      </ol>
-    </section>
-
-    <section aria-labelledby="fill-heading">
-      <h2
-        id="fill-heading"
-        class="section-label"
-      >
-        Fill in your timesheet <span class="section-zh">填寫工時</span>
-      </h2>
-      <ol class="step-list">
-        <li
-          v-for="(step, index) in fillSteps"
-          :key="index"
-        >
-          <span class="text-body-2">{{ step.en }}</span>
-          <span class="text-caption text-medium-emphasis d-block">{{ step.zh }}</span>
-        </li>
-      </ol>
-
-      <h3 class="text-subtitle-1 font-weight-medium mt-6 mb-2">
-        Row status <span class="text-medium-emphasis text-body-2">狀態</span>
-      </h3>
-      <VTable density="compact">
-        <tbody>
-          <tr
-            v-for="status in statuses"
-            :key="status.name"
+    <VTabs
+      v-model="guideTab"
+      class="guide-tabs"
+      color="primary"
+      show-arrows
+    >
+      <VTab value="do">
+        What to do
+      </VTab>
+      <VTab value="rules">
+        Regulatory purpose
+      </VTab>
+      <VTab value="roles">
+        How to record
+      </VTab>
+    </VTabs>
+    <VWindow v-model="guideTab">
+      <VWindowItem value="do">
+        <section aria-labelledby="walk-heading">
+          <h2
+            id="walk-heading"
+            class="section-label"
           >
-            <td class="font-weight-medium status-name">
-              {{ status.name }}
-            </td>
-            <td>
-              <span class="text-body-2">{{ status.meaning.en }}</span>
-              <span class="text-caption text-medium-emphasis d-block">{{ status.meaning.zh }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </VTable>
-    </section>
+            What to do <span class="section-zh">怎樣做</span>
+          </h2>
+          <ol class="walk">
+            <li
+              v-for="(step, index) in walk"
+              :key="step.title"
+            >
+              <span
+                class="walk-mark"
+                aria-hidden="true"
+              >
+                <VIcon
+                  :icon="step.icon"
+                  size="20"
+                />
+              </span>
+              <div>
+                <p class="step-index mb-1">
+                  Step {{ index + 1 }}
+                </p>
+                <h3 class="text-subtitle-1 font-weight-medium mb-0">
+                  {{ step.title }}
+                </h3>
+                <p class="text-body-2 mt-2 mb-0">
+                  {{ step.detail.en }}
+                </p>
+                <span class="text-caption text-medium-emphasis d-block mb-2">{{ step.detail.zh }}</span>
+                <RouterLink
+                  class="text-primary text-body-2"
+                  :to="step.to"
+                >
+                  Open {{ step.title }}
+                </RouterLink>
+              </div>
+            </li>
+          </ol>
+        </section>
 
-    <section aria-labelledby="approver-heading">
-      <h2
-        id="approver-heading"
-        class="section-label"
-      >
-        Who approves <span class="section-zh">誰審批</span>
-      </h2>
-      <p class="text-body-2 mb-0">
-        The approver follows from the row. You do not pick one.
-      </p>
-      <span class="text-caption text-medium-emphasis d-block mb-3">審批人由該行決定，不用自己選擇。</span>
-      <VTable density="compact">
-        <thead>
-          <tr>
-            <th>Row 這一行</th>
-            <th>Approver 審批人</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="rule in approvers"
-            :key="rule.row.en"
+        <section aria-labelledby="example-heading">
+          <h2
+            id="example-heading"
+            class="section-label"
           >
-            <td>
-              <span class="text-body-2">{{ rule.row.en }}</span>
-              <span class="text-caption text-medium-emphasis d-block">{{ rule.row.zh }}</span>
-            </td>
-            <td>
-              <span class="text-body-2">{{ rule.approver.en }}</span>
-              <span class="text-caption text-medium-emphasis d-block">{{ rule.approver.zh }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </VTable>
-    </section>
+            One example <span class="section-zh">一個例子</span>
+          </h2>
+          <VCard
+            variant="outlined"
+            class="pa-4"
+          >
+            <h3 class="text-subtitle-1 font-weight-medium mb-1">
+              WY258-AA25 · Wuxi Life International Holdings Limited
+            </h3>
+            <p class="text-body-2 mb-3">
+              PIE (Listed), stock code 08148.HK, Engagement Partner Raymond Chan, Engagement Manager Kenneth Ho, audit report date 24 Apr 2026.
+            </p>
+            <ol class="step-list mb-0">
+              <li>
+                <span class="text-body-2">On 16 Mar 2026 May Wong (Audit Senior) logs fieldwork at the client site, including overtime.</span>
+                <span class="text-caption text-medium-emphasis d-block">2026-03-16，May Wong（Audit Senior）在客戶現場記外勤，包括加班。</span>
+              </li>
+              <li>
+                <span class="text-body-2">She submits that week. The row goes to Kenneth Ho. She does not type his name.</span>
+                <span class="text-caption text-medium-emphasis d-block">她提交該週。這一行會到 Kenneth Ho。她不用輸入他的名字。</span>
+              </li>
+              <li>
+                <span class="text-body-2">Kenneth opens Approvals and approves it. His own rows go to Raymond Chan.</span>
+                <span class="text-caption text-medium-emphasis d-block">Kenneth 打開 Approvals 並批准。他自己的行會到 Raymond Chan。</span>
+              </li>
+              <li>
+                <span class="text-body-2">On 6 May Jason Leung tries to log Phase 3 after the report date. Approvals shows it as Queried.</span>
+                <span class="text-caption text-medium-emphasis d-block">5 月 6 日 Jason Leung 在報告日之後仍填第 3 階段。Approvals 會顯示為 Queried。</span>
+              </li>
+            </ol>
+          </VCard>
+        </section>
+      </VWindowItem>
 
-    <section aria-labelledby="detail-heading">
-      <h2
-        id="detail-heading"
-        class="section-label"
-      >
-        How much detail <span class="section-zh">要寫多細</span>
-      </h2>
-      <div class="level-grid">
-        <VCard
-          v-for="level in detailLevels"
-          :key="level.who.en"
-          variant="outlined"
-          class="pa-4"
-        >
-          <h3 class="text-subtitle-1 font-weight-medium mb-0">
-            {{ level.who.en }}
+      <VWindowItem value="rules">
+        <section aria-labelledby="purpose-heading">
+          <h2
+            id="purpose-heading"
+            class="section-label"
+          >
+            1. Regulatory purpose <span class="section-zh">監管目的</span>
+          </h2>
+          <div class="table-scroll">
+            <VTable
+              density="comfortable"
+              class="jm-data"
+            >
+              <thead>
+                <tr>
+                  <th>Regulatory standard</th>
+                  <th>AFRC inspection focus</th>
+                  <th>What this system does</th>
+                  <th>Who must comply</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="reg in regulations"
+                  :key="reg.standard"
+                >
+                  <td class="font-weight-medium wrap">
+                    {{ reg.standard }}
+                  </td>
+                  <td class="wrap">
+                    <span class="text-body-2">{{ reg.focus.en }}</span>
+                    <span class="text-caption text-medium-emphasis d-block">{{ reg.focus.zh }}</span>
+                  </td>
+                  <td class="wrap">
+                    <span class="text-body-2">{{ reg.control.en }}</span>
+                    <span class="text-caption text-medium-emphasis d-block">{{ reg.control.zh }}</span>
+                  </td>
+                  <td class="wrap">
+                    <span class="text-body-2">{{ reg.who.en }}</span>
+                    <span class="text-caption text-medium-emphasis d-block">{{ reg.who.zh }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </VTable>
+          </div>
+        </section>
+      </VWindowItem>
+
+      <VWindowItem value="roles">
+        <section aria-labelledby="role-heading">
+          <h2
+            id="role-heading"
+            class="section-label"
+          >
+            2. Role-by-role recording <span class="section-zh">按職級記錄</span>
+          </h2>
+          <div class="level-grid">
+            <VCard
+              v-for="level in detailLevels"
+              :key="level.who.en"
+              variant="outlined"
+              class="pa-4"
+            >
+              <h3 class="text-subtitle-1 font-weight-medium mb-0">
+                {{ level.who.en }}
+              </h3>
+              <span class="text-caption text-medium-emphasis d-block mb-2">{{ level.who.zh }}</span>
+              <p class="text-body-2 mb-0">
+                {{ level.how.en }}
+              </p>
+              <span class="text-caption text-medium-emphasis d-block mb-3">{{ level.how.zh }}</span>
+              <p class="text-caption mb-3 example">
+                e.g. {{ level.example }}
+              </p>
+              <p class="text-body-2 mb-0">
+                Approver: {{ level.approver.en }}
+              </p>
+              <span class="text-caption text-medium-emphasis d-block">審批人：{{ level.approver.zh }}</span>
+            </VCard>
+          </div>
+        </section>
+
+        <section aria-labelledby="quick-heading">
+          <h2
+            id="quick-heading"
+            class="section-label"
+          >
+            3. Quick instructions <span class="section-zh">使用步驟</span>
+          </h2>
+          <ol class="excel-steps">
+            <li
+              v-for="step in excelSteps"
+              :key="step.shot"
+            >
+              <h3 class="text-subtitle-1 font-weight-medium mb-0">
+                {{ step.title.en }}
+              </h3>
+              <span class="text-caption text-medium-emphasis d-block mb-2">{{ step.title.zh }}</span>
+              <p class="text-body-2 mb-0">
+                {{ step.detail.en }}
+              </p>
+              <span class="text-caption text-medium-emphasis d-block mb-3">{{ step.detail.zh }}</span>
+              <GuideShot :shot="step.shot" />
+            </li>
+          </ol>
+
+          <h3 class="text-subtitle-1 font-weight-medium mt-6 mb-2">
+            Row status <span class="text-medium-emphasis text-body-2">狀態</span>
           </h3>
-          <span class="text-caption text-medium-emphasis d-block mb-2">{{ level.who.zh }}</span>
-          <p class="text-body-2 mb-0">
-            {{ level.how.en }}
-          </p>
-          <span class="text-caption text-medium-emphasis d-block mb-3">{{ level.how.zh }}</span>
-          <p class="text-caption mb-0 example">
-            e.g. {{ level.example }}
-          </p>
-        </VCard>
-      </div>
-    </section>
-
-    <section aria-labelledby="checks-heading">
-      <h2
-        id="checks-heading"
-        class="section-label"
-      >
-        Compliance checks <span class="section-zh">合規檢查</span>
-      </h2>
-      <p class="text-body-2 mb-0">
-        The system checks every row and lists all problems it finds. Fix them before you submit.
-      </p>
-      <span class="text-caption text-medium-emphasis d-block mb-3">系統會檢查每一行，並列出所有問題。提交前請先處理。</span>
-      <ul class="know-list">
-        <li
-          v-for="check in checks"
-          :key="check.en"
-        >
-          <span class="text-body-2">{{ check.en }}</span>
-          <span class="text-caption text-medium-emphasis d-block">{{ check.zh }}</span>
-        </li>
-      </ul>
-    </section>
-
-    <VExpansionPanels class="mt-8">
-      <VExpansionPanel title="Why we record time 為何要記錄工時">
-        <VExpansionPanelText>
-          <VTable density="compact">
+          <VTable
+            density="comfortable"
+            class="jm-data"
+          >
             <tbody>
               <tr
-                v-for="reg in regulations"
-                :key="reg.standard"
+                v-for="status in statuses"
+                :key="status.name"
               >
-                <td class="font-weight-medium reg-name">
-                  {{ reg.standard }}
+                <td class="font-weight-medium status-name">
+                  {{ status.name }}
                 </td>
                 <td>
-                  <span class="text-body-2">{{ reg.focus.en }}</span>
-                  <span class="text-caption text-medium-emphasis d-block">{{ reg.focus.zh }}</span>
+                  <span class="text-body-2">{{ status.meaning.en }}</span>
+                  <span class="text-caption text-medium-emphasis d-block">{{ status.meaning.zh }}</span>
                 </td>
               </tr>
             </tbody>
           </VTable>
-        </VExpansionPanelText>
-      </VExpansionPanel>
-    </VExpansionPanels>
+
+          <h3 class="text-subtitle-1 font-weight-medium mt-6 mb-2">
+            Compliance checks <span class="text-medium-emphasis text-body-2">合規檢查</span>
+          </h3>
+          <ul class="know-list">
+            <li
+              v-for="check in checks"
+              :key="check.en"
+            >
+              <span class="text-body-2">{{ check.en }}</span>
+              <span class="text-caption text-medium-emphasis d-block">{{ check.zh }}</span>
+            </li>
+          </ul>
+        </section>
+      </VWindowItem>
+    </VWindow>
   </VContainer>
 </template>
 
 <style scoped lang="scss">
+@use "@/components/attendance/jobManagement/job-tables.scss";
 .guide-sheet {
-  max-width: 880px;
+  max-width: 1080px;
 }
 
 .sheet-head {
   padding-bottom: 1.5rem;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.guide-tabs {
+  margin-top: 1.25rem;
 }
 
 .sheet-kicker {
@@ -427,6 +582,47 @@ const regulations: Regulation[] = [
   margin-inline-start: 0.5rem;
   letter-spacing: 0.05em;
   text-transform: none;
+}
+
+.walk {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.walk > li {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  gap: 0.75rem;
+}
+
+.walk > li + li {
+  margin-top: 0.25rem;
+}
+
+.walk-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 999px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary));
+  position: relative;
+  z-index: 1;
+}
+
+.walk > li:not(:last-child) .walk-mark::after {
+  content: "";
+  position: absolute;
+  top: 2.5rem;
+  bottom: -0.75rem;
+  width: 1px;
+  background: rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .setup-rail {
@@ -474,6 +670,18 @@ const regulations: Regulation[] = [
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+}
+
+.excel-steps {
+  display: grid;
+  gap: 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-scroll {
+  overflow-x: auto;
 }
 
 .example {

@@ -20,6 +20,8 @@ export interface StudentProfileOut {
   date_of_birth: string | null
   school_name: string | null
   grade_class: string | null
+  entity_category: 'pie' | 'non_pie' | null
+  stock_code: string | null
   student_id: string | null
   guardians: Record<string, unknown> | null
   academic_notes: string | null
@@ -86,6 +88,8 @@ export interface StudentProfileInput {
   date_of_birth?: string | null
   school_name?: string | null
   grade_class?: string | null
+  entity_category?: 'pie' | 'non_pie' | null
+  stock_code?: string | null
   student_id?: string | null
   guardians?: Record<string, unknown> | null
   academic_notes?: string | null

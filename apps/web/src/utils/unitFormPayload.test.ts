@@ -51,6 +51,8 @@ describe('unitFormPayload', () => {
       date_of_birth: null,
       school_name: 'ABC',
       grade_class: null,
+      entity_category: null,
+      stock_code: null,
       student_id: null,
       academic_notes: null,
       guardians: {

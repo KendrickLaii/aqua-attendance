@@ -106,8 +106,17 @@ class MyTimesheetStaff(BaseModel):
     id: uuid.UUID
     code: str
     full_name: str
+    audit_grade_id: uuid.UUID | None = None
     audit_grade: str | None = None
+    default_approver_id: uuid.UUID | None = None
     default_approver: str | None = None
+
+
+class MyTimesheetProfile(BaseModel):
+    full_name: str = Field(min_length=1, max_length=255)
+    code: str = Field(min_length=1, max_length=100)
+    audit_grade_id: uuid.UUID | None = None
+    default_approver_id: uuid.UUID | None = None
 
 
 class MyTimesheetOut(BaseModel):

@@ -197,6 +197,35 @@ async def test_submit_locks_lines_and_picks_approver(client: AsyncClient):
     assert blocked.status_code == 409
 
 
+async def test_staff_edits_the_timesheet_header(client: AsyncClient):
+    ctx = await _setup(client)
+    grades = await _list(client, ctx["gm"], "grade")
+    grade_id = next(iter(grades.values()))["id"]
+    code = f"MW-{uuid.uuid4().hex[:4]}"
+    saved = await client.patch(
+        "/api/timesheets/mine/profile",
+        json={
+            "full_name": "May Wong",
+            "code": code,
+            "audit_grade_id": grade_id,
+            "default_approver_id": ctx["approver"]["id"],
+        },
+        headers=_h(ctx["token"]),
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["full_name"] == "May Wong"
+    assert saved.json()["code"] == code
+    assert saved.json()["audit_grade_id"] == grade_id
+    assert saved.json()["default_approver_id"] == ctx["approver"]["id"]
+
+    own = await client.patch(
+        "/api/timesheets/mine/profile",
+        json={"full_name": "May Wong", "code": code, "default_approver_id": ctx["staff"]["id"]},
+        headers=_h(ctx["token"]),
+    )
+    assert own.status_code == 422
+
+
 async def test_cannot_touch_other_staff_lines(client: AsyncClient):
     ctx = await _setup(client)
     other = await _setup(client)
