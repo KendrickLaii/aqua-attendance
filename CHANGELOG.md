@@ -6,6 +6,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）更新到 `main-fa24b9c`。Approvals 的 Admin 切換不再擠在一起，空的輸入欄游標不再消失或變白。更新前備份 `attendance_20261210_203151.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-d77a836`。Approvals 表格改成跟 All Timesheets 同一套欄位。更新前備份 `attendance_20261210_200120.sql.gz`。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-b954916`，Alembic 067 → 068。更新前備份 `attendance_20261210_191618.sql.gz`。示範的 demo.kenneth、demo.raymond、demo.david、demo.grace、demo.iris 職級已是管 Team，demo.may、demo.jason 不是。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-4c330c4`，Alembic 062 → 067。手動複製的 compose 加了 `JOB_MANAGEMENT_ENABLED`，`.env` 設為 `true`；compose 和 `.env` 改之前已另存 `.bak_20261210_171456`。更新前備份 `attendance_20261210_172823.sql.gz`。之後用 `seed_job_demo.py --server` 載入 Job Management 示範，現有 4,744 個 Unit 和 19 個登入沒有改變。要刪除示範：`docker exec -w /app deploy-api-1 python seed_job_demo.py --remove --server`。補習社未更新。
