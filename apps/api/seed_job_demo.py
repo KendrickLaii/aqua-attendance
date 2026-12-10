@@ -1,16 +1,17 @@
 """Load the CCTH AFRC Excel into the local Job Management tables.
 
 Reads sheet 5 (engagements) and sheet 3 (the worked example). Safe to run again.
-Only rows it created are replaced: units CCTH-*/JM-*, logins ccth.*/jm.*, and
-jobs in the CCTH team.
+Everything it makes is marked as demo: team "Demo Team" (CCTH-DEMO), units
+CCTH-DEMO-*, names ending in "(Demo)", job codes DEMO-*, and logins demo.*.
+Only rows it created are replaced, including the older CCTH-*/JM-* demo.
 
     python seed_job_demo.py path/to/template.xlsx            # local only
     python seed_job_demo.py path/to/template.xlsx --server   # a shared server
     python seed_job_demo.py --remove [--server]              # delete the demo
 
 Local: password demo1234, admin is May Wong and superadmin is Kenneth Ho.
---server: admin and superadmin are left alone, ccth.may and ccth.kenneth log
-in as those two people, and every ccth.* login gets one random password.
+--server: admin and superadmin are left alone, demo.may and demo.kenneth log
+in as those two people, and every demo.* login gets one random password.
 This week has submitted rows, so Daily Timesheet, Approvals and All
 Timesheets are not empty. Older Excel rows stay in March to May 2026.
 """
@@ -43,18 +44,27 @@ from app.services.job_lists import ensure_job_lists_seeded
 
 LOCAL_PASSWORD = "demo1234"
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
-TEAM_CODE = "CCTH"
-OLD_TEAM_CODE = "JM-HK"
+TEAM_CODE = "CCTH-DEMO"
+OLD_TEAM_CODES = ("CCTH", "JM-HK")
+UNIT_PREFIX = "CCTH-DEMO-"
+JOB_PREFIX = "DEMO-"
+DEMO = " (Demo)"
+DEMO_NOTE = "Demo data from the AFRC Excel template. Safe to delete."
 
 STAFF = (
-    ("CCTH-RC", "Raymond Chan", "Partner / Practising Director", "ccth.raymond", "admin", "David Kwok"),
-    ("CCTH-GL", "Grace Lam", "EQCR / Technical Partner", "ccth.grace", "user", "David Kwok"),
-    ("CCTH-DK", "David Kwok", "Partner / Practising Director", "ccth.david", "user", "Grace Lam"),
-    ("CCTH-KH", "Kenneth Ho", "Audit Manager", "ccth.kenneth", "user", "Raymond Chan"),
-    ("CCTH-IL", "Iris Leung", "Audit Manager", "ccth.iris", "user", "Raymond Chan"),
-    ("CCTH-MW", "May Wong", "Audit Senior", "ccth.may", "user", "Kenneth Ho"),
-    ("CCTH-JL", "Jason Leung", "Audit Assistant II", "ccth.jason", "user", "Kenneth Ho"),
+    ("CCTH-DEMO-RC", "Raymond Chan", "Partner / Practising Director", "demo.raymond", "admin", "David Kwok"),
+    ("CCTH-DEMO-GL", "Grace Lam", "EQCR / Technical Partner", "demo.grace", "user", "David Kwok"),
+    ("CCTH-DEMO-DK", "David Kwok", "Partner / Practising Director", "demo.david", "user", "Grace Lam"),
+    ("CCTH-DEMO-KH", "Kenneth Ho", "Audit Manager", "demo.kenneth", "user", "Raymond Chan"),
+    ("CCTH-DEMO-IL", "Iris Leung", "Audit Manager", "demo.iris", "user", "Raymond Chan"),
+    ("CCTH-DEMO-MW", "May Wong", "Audit Senior", "demo.may", "user", "Kenneth Ho"),
+    ("CCTH-DEMO-JL", "Jason Leung", "Audit Assistant II", "demo.jason", "user", "Kenneth Ho"),
 )
+DEMO_USERNAMES = [row[3] for row in STAFF]
+
+
+def _is_demo_user():
+    return or_(User.username.like("jm.%"), User.username.like("ccth.%"), User.username.in_(DEMO_USERNAMES))
 
 
 def _day(value) -> date | None:
@@ -125,9 +135,8 @@ async def _wipe(db, team_ids: list[uuid.UUID]) -> None:
             TimesheetEntry.job_id.in_(select(Job.id).where(Job.location_id.in_(team_ids)))
         ))
         await db.execute(delete(Job).where(Job.location_id.in_(team_ids)))
-    demo_users = select(User.id).where(or_(User.username.like("jm.%"), User.username.like("ccth.%")))
-    await db.execute(delete(UserLocation).where(UserLocation.user_id.in_(demo_users)))
-    await db.execute(delete(User).where(or_(User.username.like("jm.%"), User.username.like("ccth.%"))))
+    await db.execute(delete(UserLocation).where(UserLocation.user_id.in_(select(User.id).where(_is_demo_user()))))
+    await db.execute(delete(User).where(_is_demo_user()))
     if unit_ids:
         linked = (await db.scalars(select(User).where(User.staff_unit_id.in_(unit_ids)))).all()
         for account in linked:
@@ -145,15 +154,25 @@ def _check_target(server: bool) -> None:
         raise SystemExit(f"The database is on {host}. Add --server to run this on a shared server.")
 
 
+async def _demo_teams(db) -> list[Location]:
+    codes = [TEAM_CODE, *OLD_TEAM_CODES]
+    return list((await db.scalars(select(Location).where(Location.code.in_(codes)))).all())
+
+
+async def _drop_teams(db, teams: list[Location]) -> None:
+    for team in teams:
+        await db.execute(delete(UserLocation).where(UserLocation.location_id == team.id))
+        await db.delete(team)
+    await db.flush()
+
+
 async def remove_demo() -> None:
     async with async_session_factory() as db:
-        teams = list((await db.scalars(select(Location).where(Location.code.in_([TEAM_CODE, OLD_TEAM_CODE])))).all())
+        teams = await _demo_teams(db)
         await _wipe(db, [team.id for team in teams])
-        for team in teams:
-            await db.execute(delete(UserLocation).where(UserLocation.location_id == team.id))
-            await db.delete(team)
+        await _drop_teams(db, teams)
         await db.commit()
-    print("Removed the Job Management demo: CCTH team, CCTH-* staff and clients, ccth.* logins, their jobs and timesheets.")
+    print("Removed the Job Management demo: Demo Team, CCTH-DEMO-* staff and clients, demo.* logins, their jobs and timesheets.")
 
 
 async def main(path: Path, server: bool) -> None:
@@ -163,11 +182,15 @@ async def main(path: Path, server: bool) -> None:
     plain_password = secrets.token_urlsafe(9) if server else LOCAL_PASSWORD
     async with async_session_factory() as db:
         await ensure_job_lists_seeded(db)
-        teams = list((await db.scalars(select(Location).where(Location.code.in_([TEAM_CODE, OLD_TEAM_CODE])))).all())
+        teams = await _demo_teams(db)
         await _wipe(db, [team.id for team in teams])
+        await _drop_teams(db, [item for item in teams if item.code != TEAM_CODE])
         team = next((item for item in teams if item.code == TEAM_CODE), None)
         if team is None:
-            team = Location(code=TEAM_CODE, name_zh="審計部", name_en="Audit", location_type="office", is_active=True)
+            team = Location(
+                code=TEAM_CODE, name_zh="示範團隊", name_en="Demo Team",
+                location_type="office", is_active=True, notes=DEMO_NOTE,
+            )
             db.add(team)
             await db.flush()
 
@@ -182,7 +205,7 @@ async def main(path: Path, server: bool) -> None:
         people: dict[str, Unit] = {}
         for code, name, _grade, _user, _role, _approver in STAFF:
             unit = Unit(
-                id=uuid.uuid4(), code=code, full_name=name, unit_type="staff",
+                id=uuid.uuid4(), code=code, full_name=f"{name}{DEMO}", unit_type="staff",
                 is_active=True, status="active", registered_location_id=team.id,
             )
             people[name] = unit
@@ -206,7 +229,7 @@ async def main(path: Path, server: bool) -> None:
                 username=username,
                 email=f"{username}@demo.local",
                 hashed_password=password,
-                full_name=name,
+                full_name=f"{name}{DEMO}",
                 role=role,
                 staff_unit_id=None if name in borrowed else people[name].id,
             )
@@ -240,8 +263,8 @@ async def main(path: Path, server: bool) -> None:
                 continue
             client = Unit(
                 id=uuid.uuid4(),
-                code=f"CCTH-{row['client_code']}",
-                full_name=row["company"],
+                code=f"{UNIT_PREFIX}{row['client_code']}",
+                full_name=f"{row['company']}{DEMO}",
                 unit_type="student",
                 is_active=True,
                 status="active",
@@ -267,8 +290,9 @@ async def main(path: Path, server: bool) -> None:
             job = Job(
                 location_id=team.id,
                 client_id=clients[row["client_code"]].id,
-                code=row["code"],
+                code=f"{JOB_PREFIX}{row['code']}",
                 engagement=row["engagement"],
+                notes=DEMO_NOTE,
                 entity_category="pie" if row["pie"] else "non_pie",
                 stock_code=row["stock"],
                 year_end=row["fye"],
@@ -348,11 +372,11 @@ async def main(path: Path, server: bool) -> None:
             ))
         await db.commit()
         print(f"Loaded {len(master)} engagements and {len(lines) + len(current_week)} timesheet rows.")
-        print(f"Team: Audit (CCTH). Password for ccth.* accounts: {plain_password}")
+        print(f"Team: Demo Team ({TEAM_CODE}). Password for demo.* accounts: {plain_password}")
         print(f"This week's rows use {demo_job.code}. Daily Timesheet is the week of 2026-12-07.")
-        staff_login, manager_login = ("ccth.may", "ccth.kenneth") if server else ("admin", "superadmin")
+        staff_login, manager_login = ("demo.may", "demo.kenneth") if server else ("admin", "superadmin")
         print(f"{staff_login} is May Wong (staff). {manager_login} is Kenneth Ho (manager).")
-        print("Approvals for Kenneth shows May and Jason waiting. ccth.raymond (admin) sees All Timesheets.")
+        print("Approvals for Kenneth shows May and Jason waiting. demo.raymond (admin) sees All Timesheets.")
 
 
 if __name__ == "__main__":
