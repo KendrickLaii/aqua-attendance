@@ -20,7 +20,15 @@ from app.models.staff_profile import StaffProfile
 from app.models.timesheet_entry import TimesheetEntry
 from app.models.user import User
 from app.schemas.job import ARCHIVE_DAYS
-from app.schemas.timesheet import TimesheetAlert, TimesheetEntryInput, TimesheetEntryOut
+from app.schemas.timesheet import (
+    TimesheetAlert,
+    TimesheetDashboardJob,
+    TimesheetDashboardOut,
+    TimesheetDashboardStaff,
+    TimesheetDashboardTotals,
+    TimesheetEntryInput,
+    TimesheetEntryOut,
+)
 from app.services.team_access import assigned_team_ids
 
 STANDARD_DAY_HOURS = Decimal("8")
@@ -174,6 +182,116 @@ def present(entries: list[TimesheetEntry], today: date, daily: DailyHours | None
         row.alerts = alerts.get(entry.id, [])
         out.append(row)
     return out
+
+
+ALERT_LINES_LIMIT = 200
+TRAINING_CATEGORY_KEY = "nc_cpd"
+OTL_ACTIVITY_KEY = "lv_otl"
+
+
+def _ratio(part: Decimal, whole: Decimal) -> float | None:
+    return round(float(part / whole), 4) if whole else None
+
+
+async def build_dashboard(
+    db: AsyncSession, entries: list[TimesheetEntry], date_from: date, date_to: date, include_drafts: bool
+) -> TimesheetDashboardOut:
+    """Totals, per-staff and per-job figures for the lines already filtered by the caller.
+
+    Training and OTL are per person only. Job to-date hours count every line on the job,
+    not just the filtered period, so budget vs actual stays meaningful.
+    """
+    rows = present(entries, date.today(), await daily_normal_hours(db, entries))
+    totals = defaultdict(Decimal)
+    alert_count = 0
+    staff_rows: dict[uuid.UUID, dict] = {}
+    job_rows: dict[uuid.UUID, dict] = {}
+
+    for entry, row in zip(entries, rows, strict=True):
+        hours = Decimal(entry.normal_hours) + Decimal(entry.ot_hours)
+        ot = Decimal(entry.ot_hours)
+        chargeable = row.is_chargeable
+        totals["total"] += hours
+        totals["ot"] += ot
+        if chargeable:
+            totals["chargeable"] += hours
+        if entry.job is not None and entry.job.entity_category == "pie":
+            totals["pie"] += hours
+        alert_count += len(row.alerts)
+
+        person = staff_rows.setdefault(
+            entry.staff_unit_id, {"staff": row.staff, "sums": defaultdict(Decimal), "alerts": 0}
+        )
+        person["sums"]["total"] += hours
+        person["sums"]["ot"] += ot
+        person["alerts"] += len(row.alerts)
+        if chargeable:
+            person["sums"]["chargeable"] += hours
+        if entry.category is not None and entry.category.system_key == TRAINING_CATEGORY_KEY:
+            person["sums"]["training"] += hours
+        if entry.activity is not None and entry.activity.system_key == OTL_ACTIVITY_KEY:
+            person["sums"]["otl"] += hours
+
+        if entry.job is not None:
+            job_row = job_rows.setdefault(entry.job_id, {"job": entry.job, "row": row.job, "period": Decimal(0)})
+            job_row["period"] += hours
+
+    to_date: dict[uuid.UUID, Decimal] = {}
+    if job_rows:
+        query = (
+            select(TimesheetEntry.job_id, func.sum(TimesheetEntry.normal_hours + TimesheetEntry.ot_hours))
+            .where(TimesheetEntry.job_id.in_(job_rows.keys()))
+            .group_by(TimesheetEntry.job_id)
+        )
+        if not include_drafts:
+            query = query.where(TimesheetEntry.status != "draft")
+        to_date = {job_id: Decimal(total or 0) for job_id, total in (await db.execute(query)).all()}
+
+    by_staff = []
+    for person in staff_rows.values():
+        sums = person["sums"]
+        by_staff.append(TimesheetDashboardStaff(
+            staff=person["staff"],
+            total_hours=float(sums["total"]),
+            chargeable_hours=float(sums["chargeable"]),
+            ot_hours=float(sums["ot"]),
+            training_hours=float(sums["training"]),
+            otl_taken_hours=float(sums["otl"]),
+            otl_balance_hours=float(sums["ot"] - sums["otl"]),
+            utilisation=_ratio(sums["chargeable"], sums["total"]),
+            alert_count=person["alerts"],
+        ))
+    by_staff.sort(key=lambda item: item.staff.full_name.lower())
+
+    by_job = []
+    for job_id, item in job_rows.items():
+        budget = Decimal(item["job"].budget_hours) if item["job"].budget_hours is not None else None
+        done = to_date.get(job_id, item["period"])
+        by_job.append(TimesheetDashboardJob(
+            job=item["row"],
+            budget_hours=float(budget) if budget is not None else None,
+            period_hours=float(item["period"]),
+            to_date_hours=float(done),
+            remaining_hours=float(budget - done) if budget is not None else None,
+        ))
+    by_job.sort(key=lambda item: item.job.code.lower())
+
+    return TimesheetDashboardOut(
+        date_from=date_from,
+        date_to=date_to,
+        totals=TimesheetDashboardTotals(
+            line_count=len(entries),
+            total_hours=float(totals["total"]),
+            chargeable_hours=float(totals["chargeable"]),
+            pie_hours=float(totals["pie"]),
+            ot_hours=float(totals["ot"]),
+            utilisation=_ratio(totals["chargeable"], totals["total"]),
+            alert_count=alert_count,
+        ),
+        by_staff=by_staff,
+        by_job=by_job,
+        alert_lines=[row for row in rows if row.alerts][:ALERT_LINES_LIMIT],
+    )
 
 
 async def pick_approver(db: AsyncSession, entry: TimesheetEntry, staff_id: uuid.UUID) -> uuid.UUID | None:

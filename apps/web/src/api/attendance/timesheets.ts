@@ -127,6 +127,56 @@ export function setEntryHrStatus(id: string, hrStatusId: string | null) {
   })
 }
 
+export interface TimesheetDashboardParams {
+  date_from: string
+  date_to: string
+  location_id?: string
+  staff_unit_id?: string
+  job_id?: string
+  include_drafts?: boolean
+}
+
+export interface TimesheetDashboardStaff {
+  staff: TimesheetPersonRef
+  total_hours: number
+  chargeable_hours: number
+  ot_hours: number
+  training_hours: number
+  otl_taken_hours: number
+  otl_balance_hours: number
+  utilisation: number | null
+  alert_count: number
+}
+
+export interface TimesheetDashboardJob {
+  job: NonNullable<TimesheetEntry['job']>
+  budget_hours: number | null
+  period_hours: number
+  to_date_hours: number
+  remaining_hours: number | null
+}
+
+export interface TimesheetDashboard {
+  date_from: string
+  date_to: string
+  totals: {
+    line_count: number
+    total_hours: number
+    chargeable_hours: number
+    pie_hours: number
+    ot_hours: number
+    utilisation: number | null
+    alert_count: number
+  }
+  by_staff: TimesheetDashboardStaff[]
+  by_job: TimesheetDashboardJob[]
+  alert_lines: TimesheetEntry[]
+}
+
+export function getTimesheetDashboard(params: TimesheetDashboardParams) {
+  return $attendanceApi<TimesheetDashboard>('/timesheets/dashboard', { params: { ...params } })
+}
+
 export function submitMyEntries(dateFrom: string, dateTo: string) {
   return $attendanceApi<TimesheetEntry[]>('/timesheets/mine/submit', {
     method: 'POST',

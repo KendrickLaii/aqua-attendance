@@ -114,3 +114,42 @@ class MyTimesheetOut(BaseModel):
     staff: MyTimesheetStaff
     standard_day_hours: float
     entries: list[TimesheetEntryOut]
+
+
+class TimesheetDashboardTotals(BaseModel):
+    line_count: int = 0
+    total_hours: float = 0
+    chargeable_hours: float = 0
+    pie_hours: float = 0
+    ot_hours: float = 0
+    utilisation: float | None = None
+    alert_count: int = 0
+
+
+class TimesheetDashboardStaff(BaseModel):
+    staff: TimesheetPersonRef
+    total_hours: float = 0
+    chargeable_hours: float = 0
+    ot_hours: float = 0
+    training_hours: float = 0
+    otl_taken_hours: float = 0
+    otl_balance_hours: float = 0
+    utilisation: float | None = None
+    alert_count: int = 0
+
+
+class TimesheetDashboardJob(BaseModel):
+    job: TimesheetJobRef
+    budget_hours: float | None = None
+    period_hours: float = 0
+    to_date_hours: float = 0
+    remaining_hours: float | None = None
+
+
+class TimesheetDashboardOut(BaseModel):
+    date_from: date
+    date_to: date
+    totals: TimesheetDashboardTotals
+    by_staff: list[TimesheetDashboardStaff]
+    by_job: list[TimesheetDashboardJob]
+    alert_lines: list[TimesheetEntryOut]

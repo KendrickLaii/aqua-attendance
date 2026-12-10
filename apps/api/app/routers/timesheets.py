@@ -14,6 +14,7 @@ from app.models.user import Role, User
 from app.schemas.timesheet import (
     MyTimesheetOut,
     MyTimesheetStaff,
+    TimesheetDashboardOut,
     TimesheetEntryInput,
     TimesheetEntryOut,
     TimesheetHrStatus,
@@ -28,6 +29,7 @@ router = APIRouter(prefix="/timesheets", tags=["job-management"])
 
 MAX_RANGE_DAYS = 93
 REVIEW_LIMIT = 1000
+DASHBOARD_MAX_DAYS = 366
 
 
 async def _my_staff(db: DB, user: User) -> Unit:
@@ -276,3 +278,42 @@ async def set_hr_status(entry_id: uuid.UUID, body: TimesheetHrStatus, user: Admi
     entries[0].hr_status_id = body.hr_status_id
     await db.commit()
     return await _present_one(db, entry_id)
+
+
+@router.get("/dashboard", response_model=TimesheetDashboardOut)
+async def dashboard(
+    user: CurrentUser,
+    db: DB,
+    date_from: date = Query(...),
+    date_to: date = Query(...),
+    location_id: uuid.UUID | None = None,
+    staff_unit_id: uuid.UUID | None = None,
+    job_id: uuid.UUID | None = None,
+    include_drafts: bool = False,
+) -> TimesheetDashboardOut:
+    """Admins see staff in their teams; everyone else sees only their own lines."""
+    if date_to < date_from:
+        raise HTTPException(status_code=422, detail="The end date is before the start date.")
+    if (date_to - date_from).days > DASHBOARD_MAX_DAYS:
+        raise HTTPException(status_code=422, detail=f"Pick at most {DASHBOARD_MAX_DAYS} days.")
+    clauses = [TimesheetEntry.work_date >= date_from, TimesheetEntry.work_date <= date_to]
+    if _is_admin(user):
+        limit = await _admin_scope(db, user)
+        if limit is not None:
+            clauses.append(limit)
+        if location_id is not None:
+            await require_team(db, user, location_id)
+            clauses.append(
+                TimesheetEntry.staff_unit_id.in_(select(Unit.id).where(Unit.registered_location_id == location_id))
+            )
+        if staff_unit_id is not None:
+            clauses.append(TimesheetEntry.staff_unit_id == staff_unit_id)
+    else:
+        staff = await _my_staff(db, user)
+        clauses.append(TimesheetEntry.staff_unit_id == staff.id)
+    if job_id is not None:
+        clauses.append(TimesheetEntry.job_id == job_id)
+    if not include_drafts:
+        clauses.append(TimesheetEntry.status != "draft")
+    entries = await svc.load_entries(db, *clauses)
+    return await svc.build_dashboard(db, entries, date_from, date_to, include_drafts)

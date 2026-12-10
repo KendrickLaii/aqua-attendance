@@ -105,6 +105,7 @@ export default [
       { title: 'Guide', to: 'attendance-job-management-guide', icon: { icon: 'ri-compass-3-line' } },
       { title: 'My Timesheet', to: 'attendance-job-management-my-timesheet', icon: { icon: 'ri-calendar-check-line' } },
       { title: 'Review', to: 'attendance-job-management-review', icon: { icon: 'ri-checkbox-multiple-line' } },
+      { title: 'Dashboard', to: 'attendance-job-management-dashboard', icon: { icon: 'ri-bar-chart-box-line' } },
       { title: 'Jobs', to: 'attendance-job-management-jobs', icon: { icon: 'ri-briefcase-4-line' } },
       { title: 'Lists', to: 'attendance-job-management-lists', icon: { icon: 'ri-list-settings-line' }, action: 'manage', subject: 'JobAdmin' },
     ],
