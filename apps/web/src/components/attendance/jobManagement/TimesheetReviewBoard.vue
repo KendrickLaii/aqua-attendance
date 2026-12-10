@@ -51,8 +51,8 @@ const acting = ref(false)
 const actionError = ref('')
 
 const viewOptions = [
-  { title: 'Assigned to me', value: 'mine' },
-  { title: 'My teams (admin)', value: 'all' },
+  { title: 'My teams', value: 'all' as const },
+  { title: 'Assigned to me', value: 'mine' as const },
 ]
 
 const statusOptions: { title: string; value: TimesheetStatus | 'any' }[] = [
@@ -75,9 +75,13 @@ const hrOptions = computed(() => hrStatuses.value
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
-  if (isAdmin.value)
+  if (isAdmin.value) {
+    view.value = 'all'
     await loadHrStatuses()
-  await loadQueue()
+  }
+  else {
+    await loadQueue()
+  }
 })
 
 async function loadHrStatuses() {
@@ -232,10 +236,12 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
       class="mb-4"
     />
     <p
-      v-if="isAdmin && view === 'all'"
+      v-if="isAdmin"
       class="text-caption text-medium-emphasis mb-3"
     >
-      Every line for staff in your teams, including lines with no approver. Set HR / Admin Verified after approval.
+      {{ view === 'all'
+        ? 'Every timesheet in your teams. Mark HR / Admin Verified here.'
+        : 'Only timesheets that name you as the approver.' }}
     </p>
 
     <VAlert
@@ -493,6 +499,22 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
     min-block-size: 36px;
     padding-inline: 16px !important;
     white-space: nowrap;
+    text-transform: none !important;
+    letter-spacing: normal;
+    font-weight: 500;
+  }
+
+  :deep(.v-btn--active) {
+    background: rgb(var(--v-theme-primary)) !important;
+    color: #fff !important;
+  }
+
+  :deep(.v-btn--active .v-btn__content) {
+    color: #fff !important;
+  }
+
+  :deep(.v-btn--active .v-btn__overlay) {
+    opacity: 0;
   }
 }
 
