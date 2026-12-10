@@ -122,6 +122,11 @@ function textBlock(value: string): string {
   return escapeHtml(value).replace(/\n/g, '<br>')
 }
 
+/** `**words**` in invoice_payment prints bold. The rest stays plain text. */
+function paymentBlock(value: string): string {
+  return textBlock(value).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+}
+
 /** Keep each comma-separated phrase together. Lines may break after a comma. */
 function glueAddress(value: string): string {
   return value.split('\n').map(glueAddressLine).join('\n')
@@ -297,10 +302,15 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const topRemark = data.topRemark?.trim() ?? ''
 
-  while (rows.length + (topRemark ? 1 : 0) < MIN_BODY_ROWS)
-    rows.push({ month: '', course: '', fee: null, qty: null, amount: null })
+  const abc = data.debitNoteTemplate === 'abc'
 
   const detailed = data.printVersion === 'detailed'
+
+  // DRJ leaves one empty row under the header before any description.
+  const leadRows = abc ? 0 : 1
+
+  while (rows.length + (topRemark ? 1 : 0) + leadRows < MIN_BODY_ROWS)
+    rows.push({ month: '', course: '', fee: null, qty: null, amount: null })
 
   const remarkRow = topRemark
     ? `        <tr>
@@ -310,7 +320,15 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 `
     : ''
 
-  const bodyRows = remarkRow + rows
+  const leadRow = leadRows
+    ? `        <tr class="lead">
+          <td class="desc"></td>${detailCells(null, detailed)}
+          <td class="amt"></td>
+        </tr>
+`
+    : ''
+
+  const bodyRows = leadRow + remarkRow + rows
     .map(line => {
       // "\n" is the short gap between fees. An empty description is a full blank row.
       const gap = line.course === '\n'
@@ -324,12 +342,12 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .join('\n')
 
   const headRow = detailed
-    ? `          <th>DESCRIPTION(S)</th>
+    ? `          <th class="desc">DESCRIPTION(S)</th>
           <th class="num">PRICE</th>
           <th class="qty">QTY</th>
           <th class="amt">AMOUNT (${escapeHtml(symbol)})</th>`
-    : `          <th>DESCRIPTION(S)</th>
-          <th>AMOUNT (${escapeHtml(symbol)})</th>`
+    : `          <th class="desc">DESCRIPTION(S)</th>
+          <th class="amt">AMOUNT (${escapeHtml(symbol)})</th>`
 
   const total = data.lines.reduce((sum, line) => sum + (line.amount ?? 0), 0)
 
@@ -337,23 +355,21 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     ? `<div class="remark bottom">${textBlock(data.remark.trim())}</div>`
     : ''
 
-  const abc = data.debitNoteTemplate === 'abc'
-
   const logoSrc = abc ? (data.logoUrl || '') : (data.logoUrl || DRJ_DEBIT_NOTE_LOGO)
 
   const letterheadSrc = data.letterheadUrl || DRJ_DEBIT_NOTE_LETTERHEAD
 
   const payment = data.paymentText?.trim()
-    ? textBlock(data.paymentText.trim())
+    ? paymentBlock(data.paymentText.trim())
     : ''
 
   const year = Number.isNaN(data.issueDate.getTime())
     ? new Date().getFullYear()
     : data.issueDate.getFullYear()
 
-  const heading = abc
-    ? (data.title === 'OFFICIAL RECEIPT' || data.title === 'CREDIT NOTE' ? data.title : 'DEBIT NOTE')
-    : (data.title?.trim() || 'DEBIT NOTE')
+  const heading = data.title === 'OFFICIAL RECEIPT' || data.title === 'CREDIT NOTE'
+    ? data.title
+    : 'DEBIT NOTE'
 
   const numberLabel = data.numberLabel?.trim() || (abc ? 'D/N no.:' : 'DN NO:')
 
@@ -449,7 +465,10 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       <div class="sign-line"></div>
     </div>`
     : `<div class="after">
-      <div>${drjPayHtml}</div>
+      <div class="after-notes">
+        ${bottomRemark}
+        ${drjPayHtml}
+      </div>
       ${totalTable}
     </div>
 
@@ -501,7 +520,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     .wordmark {
       width: auto;
-      height: 42mm;
+      height: 52mm;
       max-width: 78%;
       object-fit: contain;
       object-position: right top;
@@ -532,6 +551,9 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       margin-left: auto;
       flex: 0 0 auto;
       white-space: nowrap;
+    }
+    .sheet:not(.abc) .refs {
+      margin-right: 15mm;
     }
     .refs div { margin: 1px 0; }
     .refs .k {
@@ -593,11 +615,23 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     table.items th.num, table.items th.qty, table.items th.amt {
       text-align: center;
     }
+    .sheet:not(.abc) table.items th.desc {
+      text-align: left;
+    }
+    .sheet:not(.abc) table.items th.amt {
+      text-align: right;
+    }
+    .sheet:not(.abc) table.items td.desc,
+    .sheet:not(.abc) table.items td.amt {
+      vertical-align: bottom;
+    }
     .remark {
       line-height: 1.4;
       overflow-wrap: break-word;
     }
     .remark.bottom { margin: 2mm 0 0; }
+    .after-notes .remark.bottom { margin: 0 6mm 0 0; }
+    .after-notes .pay { padding-top: 3mm; }
     table.items tbody tr { height: 6.6mm; }
     table.items tbody tr.spacer { height: 3.3mm; line-height: 0; }
     table.items td { vertical-align: middle; }
@@ -708,7 +742,7 @@ ${headRow}
 ${bodyRows}
       </tbody>
     </table>
-    ${bottomRemark}
+    ${abc ? bottomRemark : ''}
 
     ${closing}
   </div>

@@ -28,7 +28,7 @@ const { brand } = useBranding()
         v-if="brand.key === 'cpa'"
         class="text-caption text-medium-emphasis mb-2"
       >
-        The DRJ button reads the Team whose code or name is DRJ, including invoice_payment. The ABC button reads that ABC Team for the logo, letterhead_name, letterhead_address, letterhead_contact, and invoice_signatory. Remittance (invoice_beneficiary, invoice_account_no, invoice_fps_id, invoice_bank_name, invoice_branch_address, invoice_bank_code, invoice_swift) comes from the bill's own Team. Attn is Guardian 1. The address line is the client's Address.
+        The DRJ button reads the Team whose code or name is DRJ, including invoice_payment. Wrap words in **double asterisks** inside invoice_payment to print them bold. The ABC button reads that ABC Team for the logo, letterhead_name, letterhead_address, letterhead_contact, and invoice_signatory. Remittance (invoice_beneficiary, invoice_account_no, invoice_fps_id, invoice_bank_name, invoice_branch_address, invoice_bank_code, invoice_swift) comes from the bill's own Team. Attn is Guardian 1. The address line is the client's Address.
       </p>
       <VTextarea
         v-model="form.details_json"

@@ -38,6 +38,38 @@ describe('printTuitionDebitNote', () => {
     assert.doesNotMatch(html, /BEASHKHH/)
     assert.match(html, /Add invoice_payment/)
     assert.doesNotMatch(html, /月份/)
+    assert.match(html, /height: 52mm/)
+    assert.match(html, /margin-right: 15mm/)
+    assert.match(html, /<tr class="lead">/)
+    assert.match(html, /th\.desc \{\s*text-align: left/)
+    assert.match(html, /th\.amt \{\s*text-align: right/)
+    assert.match(html, /td\.amt \{\s*vertical-align: bottom/)
+  })
+
+  it('prints DEBIT NOTE for an invoice title and keeps a credit note title', () => {
+    const invoice = buildDebitNotePrintHtml(debitNote({ title: 'INVOICE' }))
+    const credit = buildDebitNotePrintHtml(debitNote({ title: 'CREDIT NOTE' }))
+
+    assert.match(invoice, />DEBIT NOTE</)
+    assert.doesNotMatch(invoice, />INVOICE</)
+    assert.match(credit, />CREDIT NOTE</)
+  })
+
+  it('keeps the total beside remark 2 and bolds marked payment words', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      remark: 'Please settle this month.',
+      paymentText: 'Cheque payable to **DRJ Limited**／「**施韋策有限公司**」\nA/C Name: **DRJ Limited**',
+    }))
+
+    const notesAt = html.indexOf('class="after-notes"')
+    const remarkAt = html.indexOf('Please settle this month.')
+    const payAt = html.indexOf('Cheque payable to')
+    const totalAt = html.indexOf('class="total"')
+
+    assert.ok(notesAt >= 0 && remarkAt > notesAt && payAt > remarkAt && totalAt > notesAt)
+    assert.match(html, /<strong>DRJ Limited<\/strong>/)
+    assert.match(html, /<strong>施韋策有限公司<\/strong>/)
+    assert.equal(html.match(/<strong>DRJ Limited<\/strong>/g)?.length, 2)
   })
 
   it('prints the client address, code, and day-first date on a debit note', () => {
