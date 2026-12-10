@@ -15,7 +15,11 @@
 
 ### 變更
 
-- **Daily Timesheet 頂部可直接改員工資料**：姓名、員工編號、Firm Grade、Primary Approver 在工時頁填寫並儲存，寫入該登入已連結的 Staff。不能把自己設為審批人，編號不可重複。
+- **Daily Timesheet 選員工自動帶資料**：頁頂改為選 Staff / Partner Name（姓名 · 編號），編號、Firm Grade、Primary Approver、標準工時從 Staff Management 帶出，唯讀。一般員工只有自己；Admin 及管 Team 職級可選自己 Team 的員工代填（`/api/timesheets/mine*` 加 `staff_unit_id`）。新端點 `GET /api/timesheets/access`。
+- **All Timesheets 改為報表**：沒有 Approve／Query／HR 操作，管 Team 職級亦可開（側欄不再限 `JobAdmin`）。照 Excel 多角色紀錄 22 欄，加 8 張 KPI 卡（EP、EQR、Manager、Senior & Staff、Leadership %、OT、PIE、警示）。`/api/timesheets/review` 的 `status` 加 `any`，`scope=all` 開放給管 Team 職級。
+- **Approvals**：HR / Admin Verified 移到這裡（Admin）。Admin 可切換「Assigned to me」／「My teams (admin)」，沒有連 Staff 時自動切到 Team。顯示代填人。
+- **Summary Dashboard 照 Excel**：加 A 類別、B OT／OTL／CPD／假期對數、C 審計階段 PIE／Non-PIE、D 角色及 Leadership ratio、E 預算對實際（期間 OT、Budget Used %、各階段時數）。原本的 By Staff 及警示表保留。
+- **Job Management 各頁**：Status 移到表格第一欄；日期篩選加快捷（Today、This week、Last week、Last 7 days、This month、Last month、Last 30 days）。
 - **Job Management 表單**：專案、工時列和新增清單的對話框改為欄位名稱在輸入框上方，並按 Engagement、People、日期分組。Client 的 Entity Category 與 HKEX Stock Code 移到基本資料後面。新增按鈕帶圖示。
 - **Policy Guide**：正文改跟 Excel 第 1 張的三節，並在六步使用說明加上畫面示意。開頭的操作步驟和例子保留。各頁表格標題與換行統一。說明頁再分成 What to do、Regulatory purpose、How to record 三個分頁。
 - **本地示範帳號**：admin 連到員工 May Wong，superadmin 連到經理 Kenneth Ho。2026-12-07 那週有已提交的工時，Approvals 和 All Timesheets 預設看得到。
@@ -25,6 +29,7 @@
 
 ### 新增
 
+- **管 Team 的職級**（Migration **068**）：`job_list_items.can_supervise`，Reference Lists 的 Grades 加「Manages team」開關，預設 Partner、EQCR、Audit Director、Senior Audit Manager、Audit Manager 開。這些職級的員工可看及代填自己登記 Team 的工時，但不會有 Admin 權限。`timesheet_entries.entered_by_user_id` 記錄每行由誰輸入，只作紀錄，不擋審批。
 - **Client 的上市資料**（Migration **067**）：Job Management 開啟時，Client 表單用 Entity Category (AFRC) 和 HKEX Stock Code 取代 School & guardian。新增專案時選 Client 會抄下這兩欄，這個專案仍可改。
 - **Reference Lists 可在表單新增**：工時表單、Staff 的 Firm Grade，以及 Approvals 的 HR status，都可以搜尋清單。Admin 在下拉找不到時可直接新增，不必先去 Reference Lists。
 - **Job Management Review 拆成兩頁**：Review 只顯示審批人是自己的行。Admin 另有 All lines，看自己 Team 的全部已提交工時。
@@ -67,6 +72,7 @@
 
 ### 修正
 
+- **員工不能再自己改 Firm Grade 和 Primary Approver**（§5 #M28）：移除 `PATCH /api/timesheets/mine/profile`。這兩欄只由 Admin 在 Staff Management 改；職級現在亦決定能否看 Team，所以必須鎖住。
 - Engagement Master 的 Actions 欄在橫向捲動和滑過列時不再透出旁邊的姓名或狀態標籤。狀態和上市標籤與列頂留一點距離。
 - Web typecheck 在 GitHub Actions 把 Node heap 提到 4GB，避免 `vue-tsc` 記憶體不足而發不出 Web image。
 - 員工可以補交過去日期的更，仍然要等辦公室批准。辦公室批准已過日期的申請也可以。地點和時間重疊的檢查不變。

@@ -17,6 +17,7 @@
 
 - 側欄 Staff Management 下面新增 Job Management，用來記錄每日工時和審批，格式跟 AFRC Daily Timesheet Excel 一樣
 - 先看 Policy Guide。What to do 分頁按步驟說明要按哪一頁
+- 各頁表格的第一欄是 Status。日期旁邊有 Today、This week、Last week、This month 等快捷按鈕
 - 現時有一套示範資料可以試用，之後會刪除。示範資料都在 Demo Team，名稱後面有 (Demo)，Staff 和 Client 編號以 CCTH-DEMO- 開頭，Engagement 編號以 DEMO- 開頭，請不要用來記錄真實工時
 
 ### Engagement Master
@@ -30,6 +31,8 @@
 
 **CPA** http://35.73.36.116/attendance/job-management/my-timesheet
 
+- 先選 Staff / Partner Name，員工編號、Firm Grade 和 Primary Approver 會自動帶出。這些資料由 Admin 在 Staff Management 修改
+- 一般員工只能填自己的工時。Partner、EQCR、Audit Director、Senior Audit Manager 和 Audit Manager 可以選同一 Team 的員工代填，代填的行會顯示 Entered by
 - 每行填日期、Time Category、時數和工作內容。Chargeable 時間要選 Engagement、角色和審計階段
 - 一週填好後按 Submit week。收費工時交給 Engagement Manager 或 Engagement Partner 審批，其他時間交給 Primary Approver
 - 登入帳號要先在 User Management 連到自己的 Staff 才可以填
@@ -40,6 +43,22 @@
 
 - 列出等你審批的工時。可以 Approve，或者寫明原因後 Query 退回給員工修改
 - 自己的工時不可以自己審批
+- Admin 可以切換到 My teams (admin)，查看整個 Team 的工時，並在這裡標記 HR / Admin Verified
+
+### All Timesheets
+
+**CPA** http://35.73.36.116/attendance/job-management/all-lines
+
+- 以 Excel 的格式列出整個 Team 的工時，只供查看，不能在這裡審批
+- 頂部顯示 EP、EQR、Manager 和 Senior & Staff 的時數，以及 Leadership %、OT、PIE 和 AFRC Alerts
+- Admin 和上面五個管理職級可以查看
+
+### Summary Dashboard
+
+**CPA** http://35.73.36.116/attendance/job-management/dashboard
+
+- 跟 Excel 一樣分為 A 至 E 五部分：Time Category、OT 與 CPD 對數、AFRC Annex D 審計階段、Engagement 角色與 Leadership ratio，以及 Budget 對實際時數
+- 下面保留每位員工的總結和 AFRC Alerts
 
 ## 10/12/2026
 
