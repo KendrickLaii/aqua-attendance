@@ -11,6 +11,12 @@
 
 ## 11/12/2026
 
+### 輸入欄
+
+**CPA** http://35.73.36.116
+
+- 滑鼠移到輸入欄時，游標保持可見，不會消失或變成白色
+
 ### Job Management
 
 **CPA** http://35.73.36.116/attendance/job-management/guide

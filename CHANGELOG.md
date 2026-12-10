@@ -74,6 +74,7 @@
 
 ### 修正
 
+- **輸入欄游標**：空的輸入欄不再用透明的輸入框接滑鼠。滑鼠移上去時，游標保持深色，不會消失或變成白色。所有表單都適用。
 - **Approvals 的 Admin 切換**：Assigned to me 和 My teams (admin) 不再被擠在篩選列裡，兩個按鈕按文字寬度分開顯示。
 - **員工不能再自己改 Firm Grade 和 Primary Approver**（§5 #M28）：移除 `PATCH /api/timesheets/mine/profile`。這兩欄只由 Admin 在 Staff Management 改；職級現在亦決定能否看 Team，所以必須鎖住。
 - Engagement Master 的 Actions 欄在橫向捲動和滑過列時不再透出旁邊的姓名或狀態標籤。狀態和上市標籤與列頂留一點距離。
