@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.deps import DB, AdminOnly, OfficeOnly
 from app.models.job import Job
 from app.models.location import Location
+from app.models.timesheet_entry import TimesheetEntry
 from app.models.unit import Unit
 from app.schemas.job import JobCreate, JobOut, JobStatus, JobUpdate
 from app.services import audit_log as audit_svc
@@ -179,6 +180,8 @@ async def update_job(job_id: uuid.UUID, body: JobUpdate, actor: AdminOnly, db: D
 async def delete_job(job_id: uuid.UUID, actor: AdminOnly, db: DB, request: Request) -> Response:
     job = await _load(db, job_id)
     await require_team(db, actor, job.location_id)
+    if await db.scalar(select(TimesheetEntry.id).where(TimesheetEntry.job_id == job_id).limit(1)):
+        raise HTTPException(status_code=409, detail="Staff have logged time on this job. Set it to Closed instead.")
     code = job.code
     await db.delete(job)
     await db.commit()

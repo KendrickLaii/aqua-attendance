@@ -10,6 +10,7 @@ from app.services.team_access import assigned_team_ids, require_team, team_filte
 from app.models.attendance import AttendanceEvent
 from app.models.course_enrollment import CourseEnrollment
 from app.models.job import Job
+from app.models.timesheet_entry import TimesheetEntry
 from app.models.payroll_record import PayrollRecord
 from app.models.tuition_invoice import TuitionInvoice
 from app.models.unit import Unit
@@ -374,6 +375,11 @@ async def delete_unit(unit_id: uuid.UUID, _admin: OfficeOnly, db: DB) -> None:
             detail="Unit has payroll records. Set it inactive instead of deleting.",
         )
 
+    if await db.scalar(select(TimesheetEntry.id).where(TimesheetEntry.staff_unit_id == unit_id).limit(1)):
+        raise HTTPException(
+            status_code=409,
+            detail="This staff member has timesheets in Job Management. Set it inactive instead of deleting.",
+        )
     if await db.scalar(select(Job.id).where(Job.client_id == unit_id).limit(1)):
         raise HTTPException(
             status_code=409,

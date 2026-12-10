@@ -8,6 +8,7 @@ from app.models.job_list_item import JobListItem
 from app.models.staff_profile import StaffProfile
 from app.schemas.job_list import JobListItemCreate, JobListItemOut, JobListItemUpdate, JobListKey
 from app.services.job_lists import ensure_job_lists_seeded
+from app.services.timesheets import list_item_in_use
 
 router = APIRouter(prefix="/job-lists", tags=["job-management"])
 
@@ -160,6 +161,8 @@ async def delete_job_list_item(item_id: uuid.UUID, _actor: AdminOnly, db: DB) ->
         in_use = await db.scalar(select(StaffProfile.id).where(StaffProfile.audit_grade_id == row.id).limit(1))
         if in_use is not None:
             raise HTTPException(status_code=409, detail="Some staff have this grade. Turn it off instead.")
+    if await list_item_in_use(db, row.id):
+        raise HTTPException(status_code=409, detail="Timesheets use this item. Turn it off instead.")
     await db.delete(row)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

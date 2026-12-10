@@ -23,6 +23,7 @@ from app.models.shift_request import ShiftRequest
 from app.models.location_attachment import LocationAttachment
 from app.models.job_list_item import JobListItem
 from app.models.job import Job
+from app.models.timesheet_entry import TimesheetEntry
 from app.models.inventory import (
     InventoryBrand,
     InventoryCategory,
@@ -64,7 +65,7 @@ __all__ = [
     "Notification", "AttendanceSummary", "PayrollRecord", "AuditLog",
     "CourseSpu", "CourseSku", "CourseEnrollment", "EnrollmentPurchase", "TuitionInvoice", "InvoiceCounter",
     "CreditNoteCounter", "TuitionReceipt", "Shift", "ShiftTemplate", "ShiftRequest",
-    "LocationAttachment", "JobListItem", "Job",
+    "LocationAttachment", "JobListItem", "Job", "TimesheetEntry",
     "InventoryWarehouse", "InventoryBrand", "InventoryCategory", "InventoryProduct", "InventoryItem", "InventoryStock", "InventoryMovement",
     "InventoryStocktake", "InventoryStocktakeLine",
     "InventoryCounter", "Supplier", "PurchaseOrder", "PurchaseOrderLine",

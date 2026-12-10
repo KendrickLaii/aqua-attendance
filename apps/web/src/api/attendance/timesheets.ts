@@ -1,0 +1,108 @@
+import { $attendanceApi } from '@/utils/attendanceApi'
+
+export type TimesheetStatus = 'draft' | 'submitted' | 'approved' | 'queried'
+
+export interface TimesheetAlert {
+  code: string
+  message: string
+}
+
+export interface TimesheetRef {
+  id: string
+  label: string
+  code: string | null
+  system_key: string | null
+}
+
+export interface TimesheetPersonRef {
+  id: string
+  code: string
+  full_name: string
+}
+
+export interface TimesheetEntry {
+  id: string
+  staff_unit_id: string
+  work_date: string
+  category_id: string
+  job_id: string | null
+  activity_id: string | null
+  role_id: string | null
+  phase_id: string | null
+  work_location_id: string | null
+  audit_grade_id: string | null
+  normal_hours: number
+  ot_hours: number
+  total_hours: number
+  is_chargeable: boolean
+  description: string | null
+  status: TimesheetStatus
+  submitted_at: string | null
+  approver_unit_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  hr_status_id: string | null
+  staff: TimesheetPersonRef | null
+  approver: TimesheetPersonRef | null
+  job: {
+    id: string
+    code: string
+    engagement: string
+    entity_category: 'pie' | 'non_pie'
+    report_date: string | null
+    client: TimesheetPersonRef | null
+  } | null
+  category: TimesheetRef | null
+  activity: TimesheetRef | null
+  role: TimesheetRef | null
+  phase: TimesheetRef | null
+  alerts: TimesheetAlert[]
+}
+
+export interface TimesheetEntryInput {
+  work_date: string
+  category_id: string
+  job_id: string | null
+  activity_id: string | null
+  role_id: string | null
+  phase_id: string | null
+  work_location_id: string | null
+  normal_hours: number
+  ot_hours: number
+  description: string | null
+}
+
+export interface MyTimesheet {
+  staff: {
+    id: string
+    code: string
+    full_name: string
+    audit_grade: string | null
+    default_approver: string | null
+  }
+  standard_day_hours: number
+  entries: TimesheetEntry[]
+}
+
+export function getMyTimesheet(dateFrom: string, dateTo: string) {
+  return $attendanceApi<MyTimesheet>('/timesheets/mine', { params: { date_from: dateFrom, date_to: dateTo } })
+}
+
+export function createMyEntry(payload: TimesheetEntryInput) {
+  return $attendanceApi<TimesheetEntry>('/timesheets/mine', { method: 'POST', body: payload })
+}
+
+export function updateMyEntry(id: string, payload: TimesheetEntryInput) {
+  return $attendanceApi<TimesheetEntry>(`/timesheets/mine/${id}`, { method: 'PATCH', body: payload })
+}
+
+export function deleteMyEntry(id: string) {
+  return $attendanceApi<void>(`/timesheets/mine/${id}`, { method: 'DELETE' })
+}
+
+export function submitMyEntries(dateFrom: string, dateTo: string) {
+  return $attendanceApi<TimesheetEntry[]>('/timesheets/mine/submit', {
+    method: 'POST',
+    body: { date_from: dateFrom, date_to: dateTo },
+  })
+}

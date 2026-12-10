@@ -103,6 +103,7 @@ export default [
     icon: { icon: 'ri-timer-line' },
     children: [
       { title: 'Guide', to: 'attendance-job-management-guide', icon: { icon: 'ri-compass-3-line' } },
+      { title: 'My Timesheet', to: 'attendance-job-management-my-timesheet', icon: { icon: 'ri-calendar-check-line' } },
       { title: 'Jobs', to: 'attendance-job-management-jobs', icon: { icon: 'ri-briefcase-4-line' } },
       { title: 'Lists', to: 'attendance-job-management-lists', icon: { icon: 'ri-list-settings-line' }, action: 'manage', subject: 'JobAdmin' },
     ],

@@ -1,0 +1,107 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+TimesheetStatus = Literal["draft", "submitted", "approved", "queried"]
+
+
+class TimesheetEntryInput(BaseModel):
+    work_date: date
+    category_id: uuid.UUID
+    job_id: uuid.UUID | None = None
+    activity_id: uuid.UUID | None = None
+    role_id: uuid.UUID | None = None
+    phase_id: uuid.UUID | None = None
+    work_location_id: uuid.UUID | None = None
+    normal_hours: Decimal = Field(default=Decimal("0"), ge=0, le=24, max_digits=3, decimal_places=1)
+    ot_hours: Decimal = Field(default=Decimal("0"), ge=0, le=24, max_digits=3, decimal_places=1)
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class TimesheetSubmit(BaseModel):
+    date_from: date
+    date_to: date
+
+
+class TimesheetAlert(BaseModel):
+    code: str
+    message: str
+
+
+class TimesheetRef(BaseModel):
+    id: uuid.UUID
+    label: str
+    code: str | None = None
+    system_key: str | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class TimesheetPersonRef(BaseModel):
+    id: uuid.UUID
+    code: str
+    full_name: str
+
+    model_config = {"from_attributes": True}
+
+
+class TimesheetJobRef(BaseModel):
+    id: uuid.UUID
+    code: str
+    engagement: str
+    entity_category: str
+    report_date: date | None = None
+    client: TimesheetPersonRef | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class TimesheetEntryOut(BaseModel):
+    id: uuid.UUID
+    staff_unit_id: uuid.UUID
+    work_date: date
+    category_id: uuid.UUID
+    job_id: uuid.UUID | None = None
+    activity_id: uuid.UUID | None = None
+    role_id: uuid.UUID | None = None
+    phase_id: uuid.UUID | None = None
+    work_location_id: uuid.UUID | None = None
+    audit_grade_id: uuid.UUID | None = None
+    normal_hours: float
+    ot_hours: float
+    total_hours: float = 0
+    is_chargeable: bool = False
+    description: str | None = None
+    status: TimesheetStatus
+    submitted_at: datetime | None = None
+    approver_unit_id: uuid.UUID | None = None
+    reviewed_at: datetime | None = None
+    review_note: str | None = None
+    hr_status_id: uuid.UUID | None = None
+    staff: TimesheetPersonRef | None = None
+    approver: TimesheetPersonRef | None = None
+    job: TimesheetJobRef | None = None
+    category: TimesheetRef | None = None
+    activity: TimesheetRef | None = None
+    role: TimesheetRef | None = None
+    phase: TimesheetRef | None = None
+    alerts: list[TimesheetAlert] = Field(default_factory=list)
+
+    model_config = {"from_attributes": True}
+
+
+class MyTimesheetStaff(BaseModel):
+    id: uuid.UUID
+    code: str
+    full_name: str
+    audit_grade: str | None = None
+    default_approver: str | None = None
+
+
+class MyTimesheetOut(BaseModel):
+    staff: MyTimesheetStaff
+    standard_day_hours: float
+    entries: list[TimesheetEntryOut]
