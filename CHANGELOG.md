@@ -12,8 +12,21 @@
 - API 和 Web image 加 `HEALTHCHECK`（API 打 `/api/health`，start-period 60 秒蓋過 `alembic upgrade head`）。放在 image 入面，正式機手動複製的 compose 不用改（#M1 部分）。API 仍以 root 執行，見 §5 #M2 的 `chown` 步驟。
 - `apps/api/.env.example`：`INVENTORY_ENABLED` 改為 `false`，補齊上傳相關變數，密鑰說明改指手冊 §3.6。`.gitignore` 加 `*.log`。
 
+### 變更
+
+- **Daily Timesheet 頂部可直接改員工資料**：姓名、員工編號、Firm Grade、Primary Approver 在工時頁填寫並儲存，寫入該登入已連結的 Staff。不能把自己設為審批人，編號不可重複。
+- **Job Management 表單**：專案、工時列和新增清單的對話框改為欄位名稱在輸入框上方，並按 Engagement、People、日期分組。Client 的 Entity Category 與 HKEX Stock Code 移到基本資料後面。新增按鈕帶圖示。
+- **Policy Guide**：正文改跟 Excel 第 1 張的三節，並在六步使用說明加上畫面示意。開頭的操作步驟和例子保留。各頁表格標題與換行統一。說明頁再分成 What to do、Regulatory purpose、How to record 三個分頁。
+- **本地示範帳號**：admin 連到員工 May Wong，superadmin 連到經理 Kenneth Ho。2026-12-07 那週有已提交的工時，Approvals 和 All Timesheets 預設看得到。
+- **`seed_job_demo.py`**：Excel 路徑改由指令帶入。資料庫不在 localhost 時必須加 `--server`，否則直接退出；`--server` 不動 admin／superadmin，`ccth.*` 用隨機密碼。新增 `--remove` 刪除整套示範（手冊 §1.8）。
+- **Job Management 側欄**：群組移到 Staff Management 下面。頁面次序改為 Policy Guide、Reference Lists、Engagement Master、Daily Timesheet、Approvals、All Timesheets、Summary Dashboard。Review 改名 Approvals，All lines 改名 All Timesheets。
+- **Job Management 欄名跟 Excel**：側欄改為 Policy Guide、Daily Timesheet、Summary Dashboard、Engagement Master、Reference Lists。表單和表格用 Excel 的欄名，例如 HKEX Stock Code、FYE、Engagement / Activity ID、Entity Category (AFRC)。
+
 ### 新增
 
+- **Client 的上市資料**（Migration **067**）：Job Management 開啟時，Client 表單用 Entity Category (AFRC) 和 HKEX Stock Code 取代 School & guardian。新增專案時選 Client 會抄下這兩欄，這個專案仍可改。
+- **Reference Lists 可在表單新增**：工時表單、Staff 的 Firm Grade，以及 Approvals 的 HR status，都可以搜尋清單。Admin 在下拉找不到時可直接新增，不必先去 Reference Lists。
+- **Job Management Review 拆成兩頁**：Review 只顯示審批人是自己的行。Admin 另有 All lines，看自己 Team 的全部已提交工時。
 - **Job Management 第 6 步：Dashboard**（CPA 工時）：`/api/timesheets/dashboard` 按期間、Team、Staff、Job 計總時數、收費、PIE、OT、使用率及警示；每人另計培訓時數及 OTL 結餘；每個 Job 比較累計時數與預算。Admin 看自己 Team，其他帳號只看自己。新頁 `/attendance/job-management/dashboard`。
 - **Job Management 第 5 步：Review**（CPA 工時）：`/api/timesheets/review` 列出審批人是自己的行，Admin 另可看自己 Team 的全部行。可勾選多行 Approve 或 Query（Query 必須寫備註），員工改好後再提交。不可審自己的行。Admin 可逐行設 HR status。新頁 `/attendance/job-management/review`。
 - **Job Management 第 4 步：My Timesheet**（CPA 工時）：migration 066 加 `timesheet_entries`。已連 Staff 的帳號按週記工時，收費行必須有自己 Team 的 Active Job、角色、階段及工作內容；非收費行選活動。存檔時抄下審計職級；Submit week 提交並按規則定審批人。頁面顯示總時數、收費、PIE、OT、使用率及合規警示（過了歸檔日、EQR 在報告日後、報告日後非第 6 階段、逾期提交或未提交、當日超過 8 小時）。新頁 `/attendance/job-management/my-timesheet`。見手冊 §1.16、§10.4。
@@ -53,6 +66,7 @@
 
 ### 修正
 
+- Engagement Master 的 Actions 欄在橫向捲動和滑過列時不再透出旁邊的姓名或狀態標籤。狀態和上市標籤與列頂留一點距離。
 - Web typecheck 在 GitHub Actions 把 Node heap 提到 4GB，避免 `vue-tsc` 記憶體不足而發不出 Web image。
 - 員工可以補交過去日期的更，仍然要等辦公室批准。辦公室批准已過日期的申請也可以。地點和時間重疊的檢查不變。
 - 主頁「仍在場」名單每人兩行：姓名同 Team，時間同最後打卡地點。

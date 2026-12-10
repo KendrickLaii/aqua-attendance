@@ -9,6 +9,38 @@
 
 ---
 
+## 11/12/2026
+
+### Job Management
+
+**CPA** http://35.73.36.116/attendance/job-management/guide
+
+- 側欄 Staff Management 下面新增 Job Management，用來記錄每日工時和審批，格式跟 AFRC Daily Timesheet Excel 一樣
+- 先看 Policy Guide。What to do 分頁按步驟說明要按哪一頁
+- 現時有一套示範資料（Team Audit，Client 編號以 CCTH- 開頭），可以用來試用，之後會刪除
+
+### Engagement Master
+
+**CPA** http://35.73.36.116/attendance/job-management/jobs
+
+- 每個 Engagement 屬於一個 Client 和一個 Team。選了 Client 後，Entity Category 和 HKEX Stock Code 會自動填上
+- Client 的 Entity Category 和 HKEX Stock Code 在 Client Management 的 Client 資料裡填寫
+
+### Daily Timesheet
+
+**CPA** http://35.73.36.116/attendance/job-management/my-timesheet
+
+- 每行填日期、Time Category、時數和工作內容。Chargeable 時間要選 Engagement、角色和審計階段
+- 一週填好後按 Submit week。收費工時交給 Engagement Manager 或 Engagement Partner 審批，其他時間交給 Primary Approver
+- 登入帳號要先在 User Management 連到自己的 Staff 才可以填
+
+### Approvals
+
+**CPA** http://35.73.36.116/attendance/job-management/review
+
+- 列出等你審批的工時。可以 Approve，或者寫明原因後 Query 退回給員工修改
+- 自己的工時不可以自己審批
+
 ## 10/12/2026
 
 ### Invoices
