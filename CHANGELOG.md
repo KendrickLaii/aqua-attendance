@@ -6,6 +6,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）更新到 `main-b954916`，Alembic 067 → 068。更新前備份 `attendance_20261210_191618.sql.gz`。示範的 demo.kenneth、demo.raymond、demo.david、demo.grace、demo.iris 職級已是管 Team，demo.may、demo.jason 不是。補習社未更新。
 - CPA demo（`35.73.36.116`）更新到 `main-4c330c4`，Alembic 062 → 067。手動複製的 compose 加了 `JOB_MANAGEMENT_ENABLED`，`.env` 設為 `true`；compose 和 `.env` 改之前已另存 `.bak_20261210_171456`。更新前備份 `attendance_20261210_172823.sql.gz`。之後用 `seed_job_demo.py --server` 載入 Job Management 示範，現有 4,744 個 Unit 和 19 個登入沒有改變。要刪除示範：`docker exec -w /app deploy-api-1 python seed_job_demo.py --remove --server`。補習社未更新。
 - `Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image。CPA demo 同補習社繼續拉本 repo `:main`。#M26 的切換前提已滿足，inventory 程式仍留在本 repo。
 - 部署步驟寫進 `.cursor/skills/deploy-attendance/SKILL.md`。GitHub Actions 仍然只推 image，不自動 SSH 上機。
