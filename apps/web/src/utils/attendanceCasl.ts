@@ -19,6 +19,7 @@ export function attendanceRoleToCaslRules(role: string | undefined | null): Rule
       { action: 'manage', subject: 'Payroll', inverted: true },
       { action: 'manage', subject: 'Shift', inverted: true },
       { action: 'manage', subject: 'StaffAdmin', inverted: true },
+      { action: 'manage', subject: 'JobAdmin', inverted: true },
     ]
   }
 

@@ -103,6 +103,7 @@ export default [
     icon: { icon: 'ri-timer-line' },
     children: [
       { title: 'Guide', to: 'attendance-job-management-guide', icon: { icon: 'ri-compass-3-line' } },
+      { title: 'Lists', to: 'attendance-job-management-lists', icon: { icon: 'ri-list-settings-line' }, action: 'manage', subject: 'JobAdmin' },
     ],
   },
   {

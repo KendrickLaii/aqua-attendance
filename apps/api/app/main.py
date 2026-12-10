@@ -28,6 +28,7 @@ from app.routers import (
     inventory_purchasing,
     inventory_reports,
     inventory_sales,
+    job_lists,
     location_attachments,
     locations,
     notifications,
@@ -51,6 +52,12 @@ logger = logging.getLogger(__name__)
 async def require_inventory_enabled() -> None:
     """404-gate for inventory routes; read at request time so tests can monkeypatch."""
     if not settings.INVENTORY_ENABLED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+
+async def require_job_management_enabled() -> None:
+    """404-gate for Job Management routes; read at request time so tests can monkeypatch."""
+    if not settings.JOB_MANAGEMENT_ENABLED:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 
@@ -148,6 +155,7 @@ app.include_router(shifts.router, prefix="/api")
 app.include_router(staff_shifts.router, prefix="/api")
 app.include_router(staff_shifts.admin_router, prefix="/api")
 app.include_router(staff_attendance.router, prefix="/api")
+app.include_router(job_lists.router, prefix="/api", dependencies=[Depends(require_job_management_enabled)])
 
 
 

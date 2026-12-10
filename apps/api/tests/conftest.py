@@ -69,6 +69,19 @@ def enable_inventory():
         settings.INVENTORY_ENABLED = prev
 
 
+@pytest.fixture(autouse=True)
+def enable_job_management():
+    """Job Management is feature-flagged off by default; tests exercise it."""
+    from app.config import settings
+
+    prev = settings.JOB_MANAGEMENT_ENABLED
+    settings.JOB_MANAGEMENT_ENABLED = True
+    try:
+        yield
+    finally:
+        settings.JOB_MANAGEMENT_ENABLED = prev
+
+
 @pytest_asyncio.fixture
 async def client():
     transport = ASGITransport(app=fastapi_app)
