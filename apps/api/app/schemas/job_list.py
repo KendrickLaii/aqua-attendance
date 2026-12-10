@@ -13,6 +13,7 @@ class JobListItemCreate(BaseModel):
     code: str | None = Field(default=None, max_length=30)
     parent_id: uuid.UUID | None = None
     is_chargeable: bool = False
+    can_supervise: bool = False
     sort_order: int = Field(default=0, ge=0)
     is_active: bool = True
 
@@ -22,6 +23,7 @@ class JobListItemUpdate(BaseModel):
     code: str | None = Field(default=None, max_length=30)
     parent_id: uuid.UUID | None = None
     is_chargeable: bool | None = None
+    can_supervise: bool | None = None
     sort_order: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
 
@@ -34,6 +36,7 @@ class JobListItemOut(BaseModel):
     system_key: str | None = None
     parent_id: uuid.UUID | None = None
     is_chargeable: bool
+    can_supervise: bool = False
     sort_order: int
     is_active: bool
     created_at: datetime

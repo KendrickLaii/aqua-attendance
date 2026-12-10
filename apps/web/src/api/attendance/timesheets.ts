@@ -20,6 +20,13 @@ export interface TimesheetPersonRef {
   full_name: string
 }
 
+export interface TimesheetUserRef {
+  id: string
+  username: string
+  full_name: string
+  staff_unit_id: string | null
+}
+
 export interface TimesheetEntry {
   id: string
   staff_unit_id: string
@@ -56,6 +63,12 @@ export interface TimesheetEntry {
   activity: TimesheetRef | null
   role: TimesheetRef | null
   phase: TimesheetRef | null
+  work_location: TimesheetRef | null
+  audit_grade: TimesheetRef | null
+  hr_status: TimesheetRef | null
+  reviewed_by: TimesheetUserRef | null
+  entered_by_user_id: string | null
+  entered_by: TimesheetUserRef | null
   alerts: TimesheetAlert[]
 }
 
@@ -72,50 +85,67 @@ export interface TimesheetEntryInput {
   description: string | null
 }
 
+export interface TimesheetStaffHeader {
+  id: string
+  code: string
+  full_name: string
+  audit_grade_id: string | null
+  audit_grade: string | null
+  default_approver_id: string | null
+  default_approver: string | null
+}
+
 export interface MyTimesheet {
-  staff: {
-    id: string
-    code: string
-    full_name: string
-    audit_grade_id: string | null
-    audit_grade: string | null
-    default_approver_id: string | null
-    default_approver: string | null
-  }
+  staff: TimesheetStaffHeader
   standard_day_hours: number
   entries: TimesheetEntry[]
 }
 
-export interface MyTimesheetProfile {
-  full_name: string
-  code: string
-  audit_grade_id: string | null
-  default_approver_id: string | null
+export interface TimesheetAccess {
+  own_staff_id: string | null
+  can_view_team: boolean
+  can_review_team: boolean
+  staff: TimesheetStaffHeader[]
 }
 
-export function updateMyProfile(payload: MyTimesheetProfile) {
-  return $attendanceApi<MyTimesheet['staff']>('/timesheets/mine/profile', { method: 'PATCH', body: payload })
+export function getTimesheetAccess() {
+  return $attendanceApi<TimesheetAccess>('/timesheets/access')
 }
 
-export function getMyTimesheet(dateFrom: string, dateTo: string) {
-  return $attendanceApi<MyTimesheet>('/timesheets/mine', { params: { date_from: dateFrom, date_to: dateTo } })
+/** staffUnitId opens a team member's Daily Timesheet; omit it for your own. */
+function staffParams(staffUnitId?: string | null) {
+  return staffUnitId ? { staff_unit_id: staffUnitId } : {}
 }
 
-export function createMyEntry(payload: TimesheetEntryInput) {
-  return $attendanceApi<TimesheetEntry>('/timesheets/mine', { method: 'POST', body: payload })
+export function getMyTimesheet(dateFrom: string, dateTo: string, staffUnitId?: string | null) {
+  return $attendanceApi<MyTimesheet>('/timesheets/mine', {
+    params: { date_from: dateFrom, date_to: dateTo, ...staffParams(staffUnitId) },
+  })
 }
 
-export function updateMyEntry(id: string, payload: TimesheetEntryInput) {
-  return $attendanceApi<TimesheetEntry>(`/timesheets/mine/${id}`, { method: 'PATCH', body: payload })
+export function createMyEntry(payload: TimesheetEntryInput, staffUnitId?: string | null) {
+  return $attendanceApi<TimesheetEntry>('/timesheets/mine', {
+    method: 'POST',
+    body: payload,
+    params: staffParams(staffUnitId),
+  })
 }
 
-export function deleteMyEntry(id: string) {
-  return $attendanceApi<void>(`/timesheets/mine/${id}`, { method: 'DELETE' })
+export function updateMyEntry(id: string, payload: TimesheetEntryInput, staffUnitId?: string | null) {
+  return $attendanceApi<TimesheetEntry>(`/timesheets/mine/${id}`, {
+    method: 'PATCH',
+    body: payload,
+    params: staffParams(staffUnitId),
+  })
+}
+
+export function deleteMyEntry(id: string, staffUnitId?: string | null) {
+  return $attendanceApi<void>(`/timesheets/mine/${id}`, { method: 'DELETE', params: staffParams(staffUnitId) })
 }
 
 export interface ReviewQueueParams {
   scope: 'mine' | 'all'
-  status?: TimesheetStatus
+  status?: TimesheetStatus | 'any'
   date_from?: string
   date_to?: string
   staff_unit_id?: string
@@ -165,8 +195,42 @@ export interface TimesheetDashboardJob {
   job: NonNullable<TimesheetEntry['job']>
   budget_hours: number | null
   period_hours: number
+  period_ot_hours: number
   to_date_hours: number
   remaining_hours: number | null
+  budget_used: number | null
+  phase_1_2_hours: number
+  phase_3_hours: number
+  phase_4_hours: number
+  phase_5_hours: number
+  phase_6_hours: number
+}
+
+export interface TimesheetDashboardCategory {
+  label: string
+  normal_hours: number
+  ot_hours: number
+  total_hours: number
+  share: number | null
+  entry_count: number
+}
+
+export interface TimesheetDashboardSplit {
+  label: string
+  pie_hours: number
+  non_pie_hours: number
+  total_hours: number
+  share: number | null
+}
+
+export interface TimesheetDashboardReconciliation {
+  ot_hours: number
+  otl_hours: number
+  net_ot_hours: number
+  cpd_hours: number
+  annual_leave_hours: number
+  study_exam_hours: number
+  sick_other_hours: number
 }
 
 export interface TimesheetDashboard {
@@ -181,6 +245,11 @@ export interface TimesheetDashboard {
     utilisation: number | null
     alert_count: number
   }
+  by_category: TimesheetDashboardCategory[]
+  reconciliation: TimesheetDashboardReconciliation
+  by_phase: TimesheetDashboardSplit[]
+  by_role: TimesheetDashboardSplit[]
+  leadership_ratio: number | null
   by_staff: TimesheetDashboardStaff[]
   by_job: TimesheetDashboardJob[]
   alert_lines: TimesheetEntry[]
@@ -190,9 +259,10 @@ export function getTimesheetDashboard(params: TimesheetDashboardParams) {
   return $attendanceApi<TimesheetDashboard>('/timesheets/dashboard', { params: { ...params } })
 }
 
-export function submitMyEntries(dateFrom: string, dateTo: string) {
+export function submitMyEntries(dateFrom: string, dateTo: string, staffUnitId?: string | null) {
   return $attendanceApi<TimesheetEntry[]>('/timesheets/mine/submit', {
     method: 'POST',
     body: { date_from: dateFrom, date_to: dateTo },
+    params: staffParams(staffUnitId),
   })
 }

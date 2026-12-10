@@ -35,6 +35,8 @@ class JobListItem(Base):
     )
     # Categories only: hours in this category count as chargeable.
     is_chargeable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Grades only: staff with this grade see and fill in timesheets for their team.
+    can_supervise: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(

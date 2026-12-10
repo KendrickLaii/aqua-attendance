@@ -3,8 +3,8 @@ from datetime import date, datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
+from sqlalchemy.sql import ColumnElement
 
 from app.deps import DB, AdminOnly, CurrentUser
 from app.models.job_list_item import JobListItem
@@ -14,33 +14,101 @@ from app.models.unit import Unit
 from app.models.user import Role, User
 from app.schemas.timesheet import (
     MyTimesheetOut,
-    MyTimesheetProfile,
     MyTimesheetStaff,
+    TimesheetAccessOut,
     TimesheetDashboardOut,
     TimesheetEntryInput,
     TimesheetEntryOut,
     TimesheetHrStatus,
     TimesheetReviewAction,
-    TimesheetStatus,
+    TimesheetStatusFilter,
     TimesheetSubmit,
 )
 from app.services import timesheets as svc
 from app.services.team_access import assigned_team_ids, require_team, team_filter
-from app.services.job_lists import check_staff_job_fields
 
 router = APIRouter(prefix="/timesheets", tags=["job-management"])
 
 MAX_RANGE_DAYS = 93
 REVIEW_LIMIT = 1000
 DASHBOARD_MAX_DAYS = 366
+NOT_LINKED = "Ask an admin to link your login to your staff record first."
+
+
+def _is_admin(user: User) -> bool:
+    return user.role in (Role.admin.value, Role.superadmin.value)
 
 
 async def _my_staff(db: DB, user: User) -> Unit:
     if user.staff_unit_id is None:
-        raise HTTPException(status_code=409, detail="Ask an admin to link your login to your staff record first.")
+        raise HTTPException(status_code=409, detail=NOT_LINKED)
     staff = await db.get(Unit, user.staff_unit_id)
     if staff is None:
-        raise HTTPException(status_code=409, detail="Ask an admin to link your login to your staff record first.")
+        raise HTTPException(status_code=409, detail=NOT_LINKED)
+    return staff
+
+
+async def _supervised_team(db: DB, user: User) -> uuid.UUID | None:
+    """The team a manager-grade login oversees: the team of their own staff record."""
+    if user.staff_unit_id is None:
+        return None
+    staff = await db.get(Unit, user.staff_unit_id)
+    profile = await db.get(StaffProfile, user.staff_unit_id)
+    if staff is None or profile is None or profile.audit_grade_id is None:
+        return None
+    grade = await db.get(JobListItem, profile.audit_grade_id)
+    if grade is None or not grade.can_supervise or not grade.is_active:
+        return None
+    return staff.registered_location_id
+
+
+async def _admin_scope(db: DB, user: User) -> ColumnElement | None:
+    """Admins see lines of staff registered in their teams; superadmin sees all."""
+    teams = await assigned_team_ids(db, user)
+    if teams is None:
+        return None
+    staff_in_teams = select(Unit.id).where(team_filter(Unit.registered_location_id, teams))
+    return TimesheetEntry.staff_unit_id.in_(staff_in_teams)
+
+
+async def _team_scope(db: DB, user: User) -> tuple[bool, ColumnElement | None]:
+    """Whether the login sees team timesheets, and the clause that limits them (None = every team)."""
+    if _is_admin(user):
+        return True, await _admin_scope(db, user)
+    team = await _supervised_team(db, user)
+    if team is None:
+        return False, None
+    return True, TimesheetEntry.staff_unit_id.in_(select(Unit.id).where(Unit.registered_location_id == team))
+
+
+async def _team_staff(db: DB, user: User) -> list[Unit] | None:
+    """Active staff the login may open timesheets for, or None when it only has its own."""
+    query = select(Unit).where(Unit.unit_type == "staff", Unit.is_active.is_(True)).order_by(Unit.full_name)
+    if _is_admin(user):
+        teams = await assigned_team_ids(db, user)
+        limit = team_filter(Unit.registered_location_id, teams)
+        if limit is not None:
+            query = query.where(limit)
+    else:
+        team = await _supervised_team(db, user)
+        if team is None:
+            return None
+        query = query.where(Unit.registered_location_id == team)
+    return list((await db.scalars(query)).all())
+
+
+async def _target_staff(db: DB, user: User, staff_unit_id: uuid.UUID | None) -> Unit:
+    """The staff whose Daily Timesheet is open: the login's own, or a team member's."""
+    if staff_unit_id is None or staff_unit_id == user.staff_unit_id:
+        return await _my_staff(db, user)
+    staff = await db.get(Unit, staff_unit_id)
+    if staff is None or staff.unit_type != "staff":
+        raise HTTPException(status_code=404, detail="Staff not found")
+    if _is_admin(user):
+        await require_team(db, user, staff.registered_location_id)
+        return staff
+    if await _supervised_team(db, user) != staff.registered_location_id:
+        raise HTTPException(status_code=403, detail="You can only open timesheets for staff in your team.")
     return staff
 
 
@@ -51,26 +119,46 @@ def _check_range(date_from: date, date_to: date) -> None:
         raise HTTPException(status_code=422, detail=f"Pick at most {MAX_RANGE_DAYS} days.")
 
 
-async def _my_entry(db: DB, staff: Unit, entry_id: uuid.UUID) -> TimesheetEntry:
+async def _staff_entry(db: DB, staff: Unit, entry_id: uuid.UUID) -> TimesheetEntry:
     entries = await svc.load_entries(db, TimesheetEntry.id == entry_id)
     if not entries or entries[0].staff_unit_id != staff.id:
         raise HTTPException(status_code=404, detail="Timesheet line not found")
     return entries[0]
 
 
-async def _staff_header(db: DB, staff: Unit) -> MyTimesheetStaff:
-    profile = await db.get(StaffProfile, staff.id)
-    grade = await db.get(JobListItem, profile.audit_grade_id) if profile and profile.audit_grade_id else None
-    approver = await db.get(Unit, profile.default_approver_id) if profile and profile.default_approver_id else None
-    return MyTimesheetStaff(
-        id=staff.id,
-        code=staff.code,
-        full_name=staff.full_name,
-        audit_grade_id=grade.id if grade else None,
-        audit_grade=grade.label if grade else None,
-        default_approver_id=approver.id if approver else None,
-        default_approver=approver.full_name if approver else None,
-    )
+async def _staff_headers(db: DB, people: list[Unit]) -> list[MyTimesheetStaff]:
+    """Header fields for each staff, read from Staff Management."""
+    if not people:
+        return []
+    profiles = {
+        row.id: row
+        for row in (await db.scalars(select(StaffProfile).where(StaffProfile.id.in_([p.id for p in people])))).all()
+    }
+    grade_ids = {p.audit_grade_id for p in profiles.values() if p.audit_grade_id}
+    approver_ids = {p.default_approver_id for p in profiles.values() if p.default_approver_id}
+    grades = {
+        row.id: row.label
+        for row in (await db.scalars(select(JobListItem).where(JobListItem.id.in_(grade_ids)))).all()
+    } if grade_ids else {}
+    approvers = {
+        row.id: row.full_name
+        for row in (await db.scalars(select(Unit).where(Unit.id.in_(approver_ids)))).all()
+    } if approver_ids else {}
+    out = []
+    for person in people:
+        profile = profiles.get(person.id)
+        grade_id = profile.audit_grade_id if profile else None
+        approver_id = profile.default_approver_id if profile else None
+        out.append(MyTimesheetStaff(
+            id=person.id,
+            code=person.code,
+            full_name=person.full_name,
+            audit_grade_id=grade_id if grade_id in grades else None,
+            audit_grade=grades.get(grade_id),
+            default_approver_id=approver_id if approver_id in approvers else None,
+            default_approver=approvers.get(approver_id),
+        ))
+    return out
 
 
 async def _present_one(db: DB, entry_id: uuid.UUID) -> TimesheetEntryOut:
@@ -82,14 +170,32 @@ async def _present_one(db: DB, entry_id: uuid.UUID) -> TimesheetEntryOut:
     return next(row for row in rows if row.id == entry_id)
 
 
+@router.get("/access", response_model=TimesheetAccessOut)
+async def timesheet_access(user: CurrentUser, db: DB) -> TimesheetAccessOut:
+    """Whose Daily Timesheet the login may open, and whether it sees team reports."""
+    people = await _team_staff(db, user)
+    own = await db.get(Unit, user.staff_unit_id) if user.staff_unit_id else None
+    if people is None:
+        people = [own] if own else []
+    elif own is not None and own.id not in {p.id for p in people}:
+        people = [own, *people]
+    return TimesheetAccessOut(
+        own_staff_id=own.id if own else None,
+        can_view_team=(await _team_scope(db, user))[0],
+        can_review_team=_is_admin(user),
+        staff=await _staff_headers(db, people),
+    )
+
+
 @router.get("/mine", response_model=MyTimesheetOut)
 async def my_timesheet(
     user: CurrentUser,
     db: DB,
     date_from: date = Query(...),
     date_to: date = Query(...),
+    staff_unit_id: uuid.UUID | None = None,
 ) -> MyTimesheetOut:
-    staff = await _my_staff(db, user)
+    staff = await _target_staff(db, user, staff_unit_id)
     _check_range(date_from, date_to)
     entries = await svc.load_entries(
         db,
@@ -98,49 +204,23 @@ async def my_timesheet(
         TimesheetEntry.work_date <= date_to,
     )
     return MyTimesheetOut(
-        staff=await _staff_header(db, staff),
+        staff=(await _staff_headers(db, [staff]))[0],
         standard_day_hours=float(svc.STANDARD_DAY_HOURS),
         entries=svc.present(entries, date.today()),
     )
 
 
-@router.patch("/mine/profile", response_model=MyTimesheetStaff)
-async def update_my_profile(body: MyTimesheetProfile, user: CurrentUser, db: DB) -> MyTimesheetStaff:
-    """The timesheet header. The person types it here, the same way the Excel sheet does."""
-    staff = await _my_staff(db, user)
-    name = body.full_name.strip()
-    code = body.code.strip()
-    if not name or not code:
-        raise HTTPException(status_code=422, detail="Enter your name and staff ID.")
-    taken = await db.scalar(select(Unit.id).where(func.lower(Unit.code) == code.lower(), Unit.id != staff.id))
-    if taken is not None:
-        raise HTTPException(status_code=409, detail="That staff ID is already used.")
-    await check_staff_job_fields(db, staff.id, body.audit_grade_id, body.default_approver_id)
-    staff.full_name = name
-    staff.code = code
-    profile = await db.get(StaffProfile, staff.id)
-    if profile is None:
-        profile = StaffProfile(id=staff.id)
-        db.add(profile)
-    profile.audit_grade_id = body.audit_grade_id
-    profile.default_approver_id = body.default_approver_id
-    try:
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(status_code=409, detail="That staff ID is already used.")
-    await db.refresh(staff)
-    return await _staff_header(db, staff)
-
-
 @router.post("/mine", response_model=TimesheetEntryOut, status_code=status.HTTP_201_CREATED)
-async def add_my_entry(body: TimesheetEntryInput, user: CurrentUser, db: DB) -> TimesheetEntryOut:
-    staff = await _my_staff(db, user)
+async def add_my_entry(
+    body: TimesheetEntryInput, user: CurrentUser, db: DB, staff_unit_id: uuid.UUID | None = None
+) -> TimesheetEntryOut:
+    staff = await _target_staff(db, user, staff_unit_id)
     values = await svc.validate_entry(db, user, body)
     profile = await db.get(StaffProfile, staff.id)
     entry = TimesheetEntry(
         staff_unit_id=staff.id,
         audit_grade_id=profile.audit_grade_id if profile else None,
+        entered_by_user_id=user.id,
         **values,
     )
     db.add(entry)
@@ -150,10 +230,14 @@ async def add_my_entry(body: TimesheetEntryInput, user: CurrentUser, db: DB) -> 
 
 @router.patch("/mine/{entry_id}", response_model=TimesheetEntryOut)
 async def update_my_entry(
-    entry_id: uuid.UUID, body: TimesheetEntryInput, user: CurrentUser, db: DB
+    entry_id: uuid.UUID,
+    body: TimesheetEntryInput,
+    user: CurrentUser,
+    db: DB,
+    staff_unit_id: uuid.UUID | None = None,
 ) -> TimesheetEntryOut:
-    staff = await _my_staff(db, user)
-    entry = await _my_entry(db, staff, entry_id)
+    staff = await _target_staff(db, user, staff_unit_id)
+    entry = await _staff_entry(db, staff, entry_id)
     if entry.status not in svc.EDITABLE_STATUSES:
         raise HTTPException(status_code=409, detail="Submitted or approved lines cannot be changed.")
     values = await svc.validate_entry(db, user, body)
@@ -166,9 +250,11 @@ async def update_my_entry(
 
 
 @router.delete("/mine/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_my_entry(entry_id: uuid.UUID, user: CurrentUser, db: DB) -> Response:
-    staff = await _my_staff(db, user)
-    entry = await _my_entry(db, staff, entry_id)
+async def delete_my_entry(
+    entry_id: uuid.UUID, user: CurrentUser, db: DB, staff_unit_id: uuid.UUID | None = None
+) -> Response:
+    staff = await _target_staff(db, user, staff_unit_id)
+    entry = await _staff_entry(db, staff, entry_id)
     if entry.status not in svc.EDITABLE_STATUSES:
         raise HTTPException(status_code=409, detail="Submitted or approved lines cannot be deleted.")
     await db.delete(entry)
@@ -177,9 +263,11 @@ async def delete_my_entry(entry_id: uuid.UUID, user: CurrentUser, db: DB) -> Res
 
 
 @router.post("/mine/submit", response_model=list[TimesheetEntryOut])
-async def submit_my_entries(body: TimesheetSubmit, user: CurrentUser, db: DB) -> list[TimesheetEntryOut]:
+async def submit_my_entries(
+    body: TimesheetSubmit, user: CurrentUser, db: DB, staff_unit_id: uuid.UUID | None = None
+) -> list[TimesheetEntryOut]:
     """Submit every draft or queried line in the range."""
-    staff = await _my_staff(db, user)
+    staff = await _target_staff(db, user, staff_unit_id)
     _check_range(body.date_from, body.date_to)
     entries = await svc.load_entries(
         db,
@@ -204,44 +292,32 @@ async def submit_my_entries(body: TimesheetSubmit, user: CurrentUser, db: DB) ->
     return svc.present(refreshed, date.today())
 
 
-def _is_admin(user: User) -> bool:
-    return user.role in (Role.admin.value, Role.superadmin.value)
-
-
-async def _admin_scope(db: DB, user: User):
-    """Admins review lines of staff registered in their teams; superadmin sees all."""
-    teams = await assigned_team_ids(db, user)
-    if teams is None:
-        return None
-    staff_in_teams = select(Unit.id).where(team_filter(Unit.registered_location_id, teams))
-    return TimesheetEntry.staff_unit_id.in_(staff_in_teams)
-
-
 @router.get("/review", response_model=list[TimesheetEntryOut])
 async def review_queue(
     user: CurrentUser,
     db: DB,
     scope: Literal["mine", "all"] = "mine",
-    entry_status: TimesheetStatus | None = Query(default="submitted", alias="status"),
+    entry_status: TimesheetStatusFilter = Query(default="submitted", alias="status"),
     date_from: date | None = None,
     date_to: date | None = None,
     staff_unit_id: uuid.UUID | None = None,
 ) -> list[TimesheetEntryOut]:
+    """mine = lines waiting for this login as approver; all = the team report."""
     clauses = []
     if scope == "mine":
         if user.staff_unit_id is None:
-            raise HTTPException(status_code=409, detail="Ask an admin to link your login to your staff record first.")
+            raise HTTPException(status_code=409, detail=NOT_LINKED)
         clauses.append(TimesheetEntry.approver_unit_id == user.staff_unit_id)
     else:
-        if not _is_admin(user):
-            raise HTTPException(status_code=403, detail="Only admins can see every team's timesheets.")
-        limit = await _admin_scope(db, user)
+        allowed, limit = await _team_scope(db, user)
+        if not allowed:
+            raise HTTPException(status_code=403, detail="Only admins and managers can see team timesheets.")
         if limit is not None:
             clauses.append(limit)
-    if entry_status is not None:
-        clauses.append(TimesheetEntry.status == entry_status)
-    else:
+    if entry_status == "any":
         clauses.append(TimesheetEntry.status != "draft")
+    else:
+        clauses.append(TimesheetEntry.status == entry_status)
     if date_from is not None:
         clauses.append(TimesheetEntry.work_date >= date_from)
     if date_to is not None:
@@ -253,13 +329,14 @@ async def review_queue(
 
 
 async def _reviewable(db: DB, user: User, ids: list[uuid.UUID]) -> list[TimesheetEntry]:
+    """The approver reviews their lines; an admin may also review any line in their teams."""
     entries = await svc.load_entries(db, TimesheetEntry.id.in_(ids))
     if len(entries) != len(set(ids)):
         raise HTTPException(status_code=404, detail="Some timesheet lines were not found")
-    admin_limit = await _admin_scope(db, user) if _is_admin(user) else None
     allowed_by_team: set[uuid.UUID] = set()
     if _is_admin(user):
         query = select(TimesheetEntry.id).where(TimesheetEntry.id.in_(ids))
+        admin_limit = await _admin_scope(db, user)
         if admin_limit is not None:
             query = query.where(admin_limit)
         allowed_by_team = set((await db.scalars(query)).all())
@@ -329,17 +406,17 @@ async def dashboard(
     job_id: uuid.UUID | None = None,
     include_drafts: bool = False,
 ) -> TimesheetDashboardOut:
-    """Admins see staff in their teams; everyone else sees only their own lines."""
+    """Admins and managers see staff in their teams; everyone else sees only their own lines."""
     if date_to < date_from:
         raise HTTPException(status_code=422, detail="The end date is before the start date.")
     if (date_to - date_from).days > DASHBOARD_MAX_DAYS:
         raise HTTPException(status_code=422, detail=f"Pick at most {DASHBOARD_MAX_DAYS} days.")
     clauses = [TimesheetEntry.work_date >= date_from, TimesheetEntry.work_date <= date_to]
-    if _is_admin(user):
-        limit = await _admin_scope(db, user)
+    allowed, limit = await _team_scope(db, user)
+    if allowed:
         if limit is not None:
             clauses.append(limit)
-        if location_id is not None:
+        if location_id is not None and _is_admin(user):
             await require_team(db, user, location_id)
             clauses.append(
                 TimesheetEntry.staff_unit_id.in_(select(Unit.id).where(Unit.registered_location_id == location_id))

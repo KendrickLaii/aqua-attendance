@@ -55,6 +55,10 @@ class TimesheetEntry(Base):
     hr_status_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("job_list_items.id", ondelete="RESTRICT"), nullable=True
     )
+    # The login that typed the line; differs from the staff when a manager fills it in.
+    entered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
@@ -73,3 +77,8 @@ class TimesheetEntry(Base):
     activity = relationship("JobListItem", foreign_keys=[activity_id], lazy="raise")
     role = relationship("JobListItem", foreign_keys=[role_id], lazy="raise")
     phase = relationship("JobListItem", foreign_keys=[phase_id], lazy="raise")
+    work_location = relationship("JobListItem", foreign_keys=[work_location_id], lazy="raise")
+    audit_grade = relationship("JobListItem", foreign_keys=[audit_grade_id], lazy="raise")
+    hr_status = relationship("JobListItem", foreign_keys=[hr_status_id], lazy="raise")
+    reviewed_by = relationship("User", foreign_keys=[reviewed_by_user_id], lazy="raise")
+    entered_by = relationship("User", foreign_keys=[entered_by_user_id], lazy="raise")

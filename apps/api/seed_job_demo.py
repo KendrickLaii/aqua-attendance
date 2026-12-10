@@ -376,7 +376,8 @@ async def main(path: Path, server: bool) -> None:
         print(f"This week's rows use {demo_job.code}. Daily Timesheet is the week of 2026-12-07.")
         staff_login, manager_login = ("demo.may", "demo.kenneth") if server else ("admin", "superadmin")
         print(f"{staff_login} is May Wong (staff). {manager_login} is Kenneth Ho (manager).")
-        print("Approvals for Kenneth shows May and Jason waiting. demo.raymond (admin) sees All Timesheets.")
+        print("Approvals for Kenneth shows May and Jason waiting.")
+        print("Kenneth's grade (Audit Manager) manages the team: he sees All Timesheets and can fill in for May.")
 
 
 if __name__ == "__main__":

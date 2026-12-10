@@ -54,6 +54,27 @@ async def test_dashboard_totals_staff_and_jobs(client: AsyncClient):
     assert job["budget_hours"] == 20
     assert job["to_date_hours"] == 8
     assert job["remaining_hours"] == 12
+    assert job["period_ot_hours"] == 2
+    assert job["budget_used"] == 0.4
+    assert job["phase_3_hours"] == 8
+    assert job["phase_1_2_hours"] == 0
+
+    categories = {row["label"]: row for row in data["by_category"]}
+    audit = categories[ctx["categories"]["chargeable_audit"]["label"]]
+    assert (audit["normal_hours"], audit["ot_hours"], audit["total_hours"], audit["entry_count"]) == (6, 2, 8, 1)
+    assert round(audit["share"], 3) == round(8 / 12, 3)
+    assert categories[ctx["categories"]["nc_admin"]["label"]]["total_hours"] == 0
+
+    recon = data["reconciliation"]
+    assert (recon["ot_hours"], recon["otl_hours"], recon["net_ot_hours"], recon["cpd_hours"]) == (2, 1, 1, 3)
+
+    phases = {row["label"]: row for row in data["by_phase"]}
+    assert phases[ctx["phases"]["phase_3"]["label"]]["non_pie_hours"] == 8
+    assert phases[ctx["phases"]["phase_3"]["label"]]["share"] == 1
+    assert ctx["phases"]["na"]["label"] not in phases
+    roles = {row["label"]: row for row in data["by_role"]}
+    assert roles[ctx["roles"]["assistant"]["label"]]["total_hours"] == 8
+    assert data["leadership_ratio"] == 0
 
     with_drafts = await client.get(
         "/api/timesheets/dashboard", params={**PERIOD, "include_drafts": True}, headers=_h(ctx["gm"])

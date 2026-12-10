@@ -17,7 +17,7 @@ const LISTS: { key: JobListKey; title: string; hint: string }[] = [
   { key: 'activity', title: 'Non-Chargeable Activity', hint: 'Non-chargeable and leave codes, each under a Time Category. 非收費及假期代碼，每個屬於一個類別。' },
   { key: 'role', title: 'Role on Engagement', hint: 'Role on a timesheet line. 工時行上的審計角色。' },
   { key: 'phase', title: 'Audit Phase (AFRC)', hint: 'Audit phases from AFRC Annex D. 審計階段。' },
-  { key: 'grade', title: 'Staff Grade / Position', hint: 'Firm grades for staff. 員工職級。' },
+  { key: 'grade', title: 'Staff Grade / Position', hint: 'Firm grades for staff. Grades that manage a team see and fill in timesheets for their own team. 員工職級；可管理 Team 的職級可以查看及代填同 Team 工時。' },
   { key: 'location', title: 'Work Location', hint: 'Where the work was done. 工作地點。' },
   { key: 'hr_status', title: 'HR / Admin Status', hint: 'HR / Admin verification on a timesheet. HR 覆核狀態。' },
 ]
@@ -75,6 +75,7 @@ const form = reactive({
   code: '',
   parent_id: null as string | null,
   is_chargeable: false,
+  can_supervise: false,
   sort_order: 0,
   is_active: true,
 })
@@ -89,6 +90,7 @@ function openCreate() {
     code: '',
     parent_id: null,
     is_chargeable: false,
+    can_supervise: false,
     sort_order: rows.value.length,
     is_active: true,
   })
@@ -103,6 +105,7 @@ function openEdit(item: JobListItem) {
     code: item.code ?? '',
     parent_id: item.parent_id,
     is_chargeable: item.is_chargeable,
+    can_supervise: item.can_supervise,
     sort_order: item.sort_order,
     is_active: item.is_active,
   })
@@ -121,6 +124,7 @@ async function save() {
     ...(isActivity ? { code: form.code.trim() || null } : {}),
     ...(isActivity && !builtIn.value ? { parent_id: form.parent_id } : {}),
     ...(tab.value === 'category' && !builtIn.value ? { is_chargeable: form.is_chargeable } : {}),
+    ...(tab.value === 'grade' ? { can_supervise: form.can_supervise } : {}),
     ...(!builtIn.value ? { is_active: form.is_active } : {}),
   }
 
@@ -264,6 +268,7 @@ async function confirmDelete() {
       >
         <thead>
           <tr>
+            <th>Status</th>
             <th v-if="tab === 'activity'">
               Code
             </th>
@@ -274,10 +279,12 @@ async function confirmDelete() {
             <th v-if="tab === 'category'">
               Chargeable
             </th>
+            <th v-if="tab === 'grade'">
+              Manages team
+            </th>
             <th class="text-end">
               Order
             </th>
-            <th>Status</th>
             <th class="text-end" />
           </tr>
         </thead>
@@ -287,6 +294,14 @@ async function confirmDelete() {
             :key="item.id"
             :class="{ 'text-disabled': !item.is_active }"
           >
+            <td>
+              <VChip
+                size="small"
+                :color="item.is_active ? 'success' : undefined"
+              >
+                {{ item.is_active ? 'Active' : 'Inactive' }}
+              </VChip>
+            </td>
             <td
               v-if="tab === 'activity'"
               class="font-weight-medium"
@@ -314,16 +329,15 @@ async function confirmDelete() {
                 color="success"
               />
             </td>
+            <td v-if="tab === 'grade'">
+              <VIcon
+                v-if="item.can_supervise"
+                icon="ri-check-line"
+                color="success"
+              />
+            </td>
             <td class="text-end">
               {{ item.sort_order }}
-            </td>
-            <td>
-              <VChip
-                size="small"
-                :color="item.is_active ? 'success' : undefined"
-              >
-                {{ item.is_active ? 'Active' : 'Inactive' }}
-              </VChip>
             </td>
             <td class="text-end text-no-wrap">
               <VBtn
@@ -419,6 +433,19 @@ async function confirmDelete() {
             label="Chargeable"
             color="primary"
             :disabled="builtIn"
+          />
+        </VCol>
+        <VCol
+          v-if="tab === 'grade'"
+          cols="12"
+          sm="6"
+        >
+          <VSwitch
+            v-model="form.can_supervise"
+            label="Manages team"
+            color="primary"
+            hint="Staff with this grade see and fill in timesheets for their own team."
+            persistent-hint
           />
         </VCol>
         <VCol cols="12">

@@ -293,6 +293,7 @@ function deadlineClass(job: Job) {
         <VTable class="jobs-table jm-data">
           <thead>
             <tr>
+              <th>Status</th>
               <th>Engagement / Activity ID</th>
               <th>Company / Activity Name</th>
               <th>Engagement Type & Period</th>
@@ -306,7 +307,6 @@ function deadlineClass(job: Job) {
               </th>
               <th>Audit Report Date</th>
               <th>HKSA 230 Archiving Deadline</th>
-              <th>Status</th>
               <th
                 v-if="canEdit"
                 class="col-actions"
@@ -321,6 +321,15 @@ function deadlineClass(job: Job) {
               :key="job.id"
               :class="{ 'job-row-closed': job.status === 'closed' }"
             >
+              <td class="col-status">
+                <VChip
+                  size="small"
+                  label
+                  :color="job.status === 'active' ? 'success' : 'grey'"
+                >
+                  {{ job.status === 'active' ? 'Active' : 'Closed' }}
+                </VChip>
+              </td>
               <td class="font-weight-medium">
                 {{ job.code }}
               </td>
@@ -358,15 +367,6 @@ function deadlineClass(job: Job) {
               <td>{{ job.report_date ?? '—' }}</td>
               <td :class="deadlineClass(job)">
                 {{ job.archive_deadline ?? '—' }}
-              </td>
-              <td>
-                <VChip
-                  size="small"
-                  label
-                  :color="job.status === 'active' ? 'success' : 'grey'"
-                >
-                  {{ job.status === 'active' ? 'Active' : 'Closed' }}
-                </VChip>
               </td>
               <td
                 v-if="canEdit"
@@ -475,7 +475,7 @@ function deadlineClass(job: Job) {
 
 <style scoped lang="scss">
 @use "@/components/attendance/jobManagement/job-tables.scss";
-.jobs-table :deep(tr.job-row-closed td:not(.col-actions)) {
+.jobs-table :deep(tr.job-row-closed td:not(.col-actions, .col-status)) {
   opacity: 0.55;
 }
 

@@ -167,6 +167,7 @@ declare global {
   const enrollmentPriceParts: typeof import('./src/utils/courseRosterDisplay')['enrollmentPriceParts']
   const enrollmentStatusColor: typeof import('./src/utils/courseEnrollmentDisplay')['enrollmentStatusColor']
   const enrollmentStatusLabel: typeof import('./src/utils/courseRosterDisplay')['enrollmentStatusLabel']
+  const enteredOnBehalfBy: typeof import('./src/utils/timesheetDisplay')['enteredOnBehalfBy']
   const entriesOf: typeof import('./src/utils/review-format')['entriesOf']
   const eventSourceColor: typeof import('./src/utils/attendanceDisplay')['eventSourceColor']
   const eventSourceLabel: typeof import('./src/utils/attendanceDisplay')['eventSourceLabel']
@@ -436,6 +437,7 @@ declare global {
   const timeToMinutes: typeof import('./src/utils/shiftDisplay')['timeToMinutes']
   const timesheetStatusColor: typeof import('./src/utils/timesheetDisplay')['timesheetStatusColor']
   const timesheetStatusLabel: typeof import('./src/utils/timesheetDisplay')['timesheetStatusLabel']
+  const timesheetWorkLabel: typeof import('./src/utils/timesheetDisplay')['timesheetWorkLabel']
   const toIsoDate: typeof import('./src/utils/shiftDisplay')['toIsoDate']
   const toQrDataUrl: typeof import('./src/utils/qrCodeDataUrl')['toQrDataUrl']
   const toRaw: typeof import('vue')['toRaw']
@@ -857,6 +859,7 @@ declare module 'vue' {
     readonly enrollmentPriceParts: UnwrapRef<typeof import('./src/utils/courseRosterDisplay')['enrollmentPriceParts']>
     readonly enrollmentStatusColor: UnwrapRef<typeof import('./src/utils/courseEnrollmentDisplay')['enrollmentStatusColor']>
     readonly enrollmentStatusLabel: UnwrapRef<typeof import('./src/utils/courseRosterDisplay')['enrollmentStatusLabel']>
+    readonly enteredOnBehalfBy: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['enteredOnBehalfBy']>
     readonly entriesOf: UnwrapRef<typeof import('./src/utils/review-format')['entriesOf']>
     readonly eventSourceColor: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['eventSourceColor']>
     readonly eventSourceLabel: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['eventSourceLabel']>
@@ -1123,6 +1126,7 @@ declare module 'vue' {
     readonly timeToMinutes: UnwrapRef<typeof import('./src/utils/shiftDisplay')['timeToMinutes']>
     readonly timesheetStatusColor: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetStatusColor']>
     readonly timesheetStatusLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetStatusLabel']>
+    readonly timesheetWorkLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetWorkLabel']>
     readonly toIsoDate: UnwrapRef<typeof import('./src/utils/shiftDisplay')['toIsoDate']>
     readonly toQrDataUrl: UnwrapRef<typeof import('./src/utils/qrCodeDataUrl')['toQrDataUrl']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>

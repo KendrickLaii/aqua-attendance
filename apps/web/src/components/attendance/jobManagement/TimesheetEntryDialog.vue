@@ -16,6 +16,7 @@ const props = defineProps<{
   defaultDate: string
   lists: JobListItem[]
   jobs: Job[]
+  staffUnitId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -126,9 +127,9 @@ async function save() {
 
   try {
     if (props.editingEntry)
-      await updateMyEntry(props.editingEntry.id, payload)
+      await updateMyEntry(props.editingEntry.id, payload, props.staffUnitId)
     else
-      await createMyEntry(payload)
+      await createMyEntry(payload, props.staffUnitId)
     emit('update:modelValue', false)
     emit('saved')
     toast.show('Timesheet line saved')

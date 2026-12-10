@@ -28,6 +28,9 @@ GRADES = (
     "Intern / Trainee",
 )
 
+# Staff with these grades see and fill in timesheets for their own team.
+SUPERVISING_GRADES = GRADES[:5]
+
 ROLES = (
     ("ep", "Engagement Partner (EP)"),
     ("eqr", "Engagement Quality Reviewer (EQR)"),
@@ -99,7 +102,7 @@ def _default_rows() -> list[JobListItem]:
         return row
 
     for order, label in enumerate(GRADES):
-        add("grade", label, order)
+        add("grade", label, order, can_supervise=label in SUPERVISING_GRADES)
     for order, (key, label) in enumerate(ROLES):
         add("role", label, order, system_key=key)
     categories = {

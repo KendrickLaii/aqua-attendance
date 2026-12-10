@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { type Job, listAllJobs } from '@/api/attendance/jobs'
 import { type LocationItem, listLocations } from '@/api/attendance/locations'
-import { type TimesheetDashboard, getTimesheetDashboard } from '@/api/attendance/timesheets'
-import { listAllUnits } from '@/api/attendance/units'
+import { type TimesheetDashboard, getTimesheetAccess, getTimesheetDashboard } from '@/api/attendance/timesheets'
+import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { toIsoDate } from '@/utils/shiftDisplay'
+import { timesheetStatusColor, timesheetStatusLabel } from '@/utils/timesheetDisplay'
 
 definePage({ meta: {} })
 
 const { authStore, ensureAccess } = useAttendanceAdminGate()
 const isAdmin = computed(() => authStore.isAdmin)
+const canViewTeam = ref(false)
+
+const CPD_TARGET_HOURS = 20
 
 const today = new Date()
 const dateFrom = ref(toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1)))
@@ -65,6 +69,53 @@ const cards = computed(() => {
   ]
 })
 
+const categoryTotal = computed(() => {
+  const rows = data.value?.by_category ?? []
+
+  return {
+    normal: rows.reduce((sum, r) => sum + r.normal_hours, 0),
+    ot: rows.reduce((sum, r) => sum + r.ot_hours, 0),
+    total: rows.reduce((sum, r) => sum + r.total_hours, 0),
+    count: rows.reduce((sum, r) => sum + r.entry_count, 0),
+  }
+})
+
+const reconciliation = computed(() => {
+  const r = data.value?.reconciliation
+  if (!r)
+    return []
+
+  return [
+    { label: 'Total Overtime (OT) Hours Worked & Logged', hours: r.ot_hours, note: r.ot_hours > 0 ? 'OT Earned & Auditable' : 'No OT Logged' },
+    { label: 'Less: Overtime Compensation Leave (OTL) Taken', hours: r.otl_hours, note: 'Code: LV-OTL' },
+    {
+      label: 'Net Overtime Balance (OT Worked minus OTL Taken)',
+      hours: r.net_ot_hours,
+      note: r.net_ot_hours < 0 ? 'ALERT: OTL Exceeds Logged OT' : 'Reconciled',
+      alert: r.net_ot_hours < 0,
+    },
+    {
+      label: `CPD & Technical Audit Training Hours (Target >= ${CPD_TARGET_HOURS}h/yr)`,
+      hours: r.cpd_hours,
+      note: r.cpd_hours >= CPD_TARGET_HOURS ? `Meets ${CPD_TARGET_HOURS}h Annual Target` : `In Progress (<${CPD_TARGET_HOURS}h)`,
+    },
+    { label: 'Annual Leave (AL) Hours Taken', hours: r.annual_leave_hours, note: 'Code: LV-AL' },
+    { label: 'Study & Exam Leave Hours Taken (HKICPA / QP)', hours: r.study_exam_hours, note: 'Codes: LV-STUDY / LV-EXAM' },
+    { label: 'Sick Leave (SL) & Other Leave Hours Taken', hours: r.sick_other_hours, note: 'Codes: LV-SL / BL / NPL' },
+  ]
+})
+
+function splitTotal(rows: { pie_hours: number; non_pie_hours: number; total_hours: number }[]) {
+  return {
+    pie: rows.reduce((sum, r) => sum + r.pie_hours, 0),
+    nonPie: rows.reduce((sum, r) => sum + r.non_pie_hours, 0),
+    total: rows.reduce((sum, r) => sum + r.total_hours, 0),
+  }
+}
+
+const phaseTotal = computed(() => splitTotal(data.value?.by_phase ?? []))
+const roleTotal = computed(() => splitTotal(data.value?.by_role ?? []))
+
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
@@ -73,15 +124,16 @@ onMounted(async () => {
 
 async function loadOptions() {
   try {
-    const [allJobs, locs, staff] = await Promise.all([
+    const [allJobs, locs, access] = await Promise.all([
       listAllJobs({}),
       isAdmin.value ? listLocations({ is_active: true, page_size: 200 }) : Promise.resolve([]),
-      isAdmin.value ? listAllUnits({ unit_type: 'staff', is_active: true }) : Promise.resolve([]),
+      getTimesheetAccess(),
     ])
 
     jobs.value = allJobs
     locations.value = locs
-    staffOptions.value = staff.map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
+    canViewTeam.value = access.can_view_team
+    staffOptions.value = access.staff.map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
   }
   catch (e) {
     loadError.value = formatApiError(e, 'Could not load filters.')
@@ -128,10 +180,10 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       Summary Dashboard
     </div>
     <div class="text-body-2 text-medium-emphasis mb-3">
-      {{ isAdmin ? 'Staff in your teams' : 'Your own time' }}
-      · {{ data?.totals.line_count ?? 0 }} lines
+      {{ canViewTeam ? 'Staff in your team' : 'Your own time' }}
+      · {{ data?.totals.line_count ?? 0 }} lines · laid out like the Excel AFRC Summary Dashboard
     </div>
-    <div class="jm-toolbar mb-4">
+    <div class="jm-toolbar mb-2">
       <VTextField
         v-model="dateFrom"
         class="jm-field"
@@ -158,7 +210,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         hide-details
       />
       <VAutocomplete
-        v-if="isAdmin"
+        v-if="canViewTeam"
         v-model="filterStaff"
         class="jm-field jm-field-wide"
         :items="staffFilterOptions"
@@ -181,6 +233,11 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         hide-details
       />
     </div>
+    <DateRangePresets
+      v-model:from="dateFrom"
+      v-model:to="dateTo"
+      class="mb-4"
+    />
 
     <VAlert
       v-if="notLinked"
@@ -225,6 +282,387 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           </VCard>
         </VCol>
       </VRow>
+
+      <VRow>
+        <VCol
+          cols="12"
+          lg="7"
+        >
+          <VCard
+            class="h-100"
+            :loading="loading"
+          >
+            <VCardTitle>A. Time Category &amp; Utilization Summary</VCardTitle>
+            <VCardSubtitle>HKSQM 1 resource monitoring</VCardSubtitle>
+            <div class="ts-table-scroll">
+              <VTable class="ts-table jm-data">
+                <thead>
+                  <tr>
+                    <th>Time Category</th>
+                    <th class="text-end">
+                      Normal Hours
+                    </th>
+                    <th class="text-end">
+                      Overtime (OT) Hrs
+                    </th>
+                    <th class="text-end">
+                      Total Actual Hrs
+                    </th>
+                    <th class="text-end">
+                      % of Total Hrs
+                    </th>
+                    <th class="text-end">
+                      Entry Count
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in data.by_category"
+                    :key="row.label"
+                  >
+                    <td>{{ row.label }}</td>
+                    <td class="text-end">
+                      {{ hours(row.normal_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.ot_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.total_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ percent(row.share) }}
+                    </td>
+                    <td class="text-end">
+                      {{ row.entry_count }}
+                    </td>
+                  </tr>
+                  <tr class="font-weight-bold">
+                    <td>TOTAL ALL CATEGORIES</td>
+                    <td class="text-end">
+                      {{ hours(categoryTotal.normal) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(categoryTotal.ot) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(categoryTotal.total) }}
+                    </td>
+                    <td class="text-end">
+                      {{ categoryTotal.total ? '100%' : '—' }}
+                    </td>
+                    <td class="text-end">
+                      {{ categoryTotal.count }}
+                    </td>
+                  </tr>
+                </tbody>
+              </VTable>
+            </div>
+          </VCard>
+        </VCol>
+        <VCol
+          cols="12"
+          lg="5"
+        >
+          <VCard
+            class="h-100"
+            :loading="loading"
+          >
+            <VCardTitle>B. OTL &amp; HKICPA CPD Reconciliation</VCardTitle>
+            <VCardSubtitle>HR &amp; HKSQM 1 compliance metrics</VCardSubtitle>
+            <div class="ts-table-scroll">
+              <VTable class="ts-table jm-data">
+                <thead>
+                  <tr>
+                    <th>Compliance Metric</th>
+                    <th class="text-end">
+                      Hours
+                    </th>
+                    <th>Status / Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in reconciliation"
+                    :key="row.label"
+                  >
+                    <td class="ts-wrap">
+                      {{ row.label }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.hours) }}
+                    </td>
+                    <td :class="row.alert ? 'text-error font-weight-medium' : 'text-medium-emphasis'">
+                      {{ row.note }}
+                    </td>
+                  </tr>
+                </tbody>
+              </VTable>
+            </div>
+          </VCard>
+        </VCol>
+
+        <VCol
+          cols="12"
+          lg="6"
+        >
+          <VCard
+            class="h-100"
+            :loading="loading"
+          >
+            <VCardTitle>C. AFRC Annex D Audit Phase Breakdown</VCardTitle>
+            <VCardSubtitle>PIE vs. Non-PIE, chargeable engagement hours</VCardSubtitle>
+            <div class="ts-table-scroll">
+              <VTable class="ts-table jm-data">
+                <thead>
+                  <tr>
+                    <th>Audit Phase (AFRC Standard)</th>
+                    <th class="text-end">
+                      PIE (Listed) Hrs
+                    </th>
+                    <th class="text-end">
+                      Non-PIE Hrs
+                    </th>
+                    <th class="text-end">
+                      Total Phase Hrs
+                    </th>
+                    <th class="text-end">
+                      % Chargeable
+                    </th>
+                    <th>AFRC Benchmark Check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in data.by_phase"
+                    :key="row.label"
+                  >
+                    <td class="ts-wrap">
+                      {{ row.label }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.pie_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.non_pie_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.total_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ percent(row.share) }}
+                    </td>
+                    <td class="text-medium-emphasis">
+                      {{ row.total_hours > 0 ? 'Recorded' : '-' }}
+                    </td>
+                  </tr>
+                  <tr class="font-weight-bold">
+                    <td>TOTAL CHARGEABLE AUDIT PHASES</td>
+                    <td class="text-end">
+                      {{ hours(phaseTotal.pie) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(phaseTotal.nonPie) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(phaseTotal.total) }}
+                    </td>
+                    <td class="text-end">
+                      {{ phaseTotal.total ? '100%' : '—' }}
+                    </td>
+                    <td>Annex D Ready</td>
+                  </tr>
+                </tbody>
+              </VTable>
+            </div>
+          </VCard>
+        </VCol>
+        <VCol
+          cols="12"
+          lg="6"
+        >
+          <VCard
+            class="h-100"
+            :loading="loading"
+          >
+            <VCardTitle>D. Engagement Role &amp; Supervision Ratio</VCardTitle>
+            <VCardSubtitle>HKSA 220 audit quality indicator</VCardSubtitle>
+            <div class="ts-table-scroll">
+              <VTable class="ts-table jm-data">
+                <thead>
+                  <tr>
+                    <th>Role on Engagement</th>
+                    <th class="text-end">
+                      PIE Hrs
+                    </th>
+                    <th class="text-end">
+                      Non-PIE Hrs
+                    </th>
+                    <th class="text-end">
+                      Total Hrs
+                    </th>
+                    <th class="text-end">
+                      % Share
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in data.by_role"
+                    :key="row.label"
+                  >
+                    <td class="ts-wrap">
+                      {{ row.label }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.pie_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.non_pie_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(row.total_hours) }}
+                    </td>
+                    <td class="text-end">
+                      {{ percent(row.share) }}
+                    </td>
+                  </tr>
+                  <tr class="font-weight-bold">
+                    <td>TOTAL BY ROLE</td>
+                    <td class="text-end">
+                      {{ hours(roleTotal.pie) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(roleTotal.nonPie) }}
+                    </td>
+                    <td class="text-end">
+                      {{ hours(roleTotal.total) }}
+                    </td>
+                    <td class="text-end">
+                      {{ roleTotal.total ? '100%' : '—' }}
+                    </td>
+                  </tr>
+                  <tr class="font-weight-bold">
+                    <td colspan="4">
+                      Leadership Supervision &amp; Review Ratio (EP + EQR + Manager / Total)
+                    </td>
+                    <td class="text-end">
+                      {{ percent(data.leadership_ratio) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </VTable>
+            </div>
+          </VCard>
+        </VCol>
+      </VRow>
+
+      <VCard
+        class="my-4"
+        :loading="loading"
+      >
+        <VCardTitle>E. Engagement Budget vs. Actual &amp; AFRC Phase Summary</VCardTitle>
+        <VCardSubtitle>Logged hours are for this period. Budget Used % counts every line on the engagement to date.</VCardSubtitle>
+        <div class="ts-table-scroll">
+          <VTable class="ts-table jm-data">
+            <thead>
+              <tr>
+                <th>Company Name &amp; Period</th>
+                <th>Engagement ID</th>
+                <th>Client Code</th>
+                <th>Entity Category</th>
+                <th class="text-end">
+                  Firm Budget Hrs
+                </th>
+                <th class="text-end">
+                  Logged Total Hrs
+                </th>
+                <th class="text-end">
+                  Logged OT Hrs
+                </th>
+                <th class="text-end">
+                  To Date
+                </th>
+                <th class="text-end">
+                  Budget Used %
+                </th>
+                <th class="text-end">
+                  Ph 1-2 Plan
+                </th>
+                <th class="text-end">
+                  Ph 3 Fieldwork
+                </th>
+                <th class="text-end">
+                  Ph 4 Complete
+                </th>
+                <th class="text-end">
+                  Ph 5 EQR
+                </th>
+                <th class="text-end">
+                  Ph 6 Archive
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in data.by_job"
+                :key="row.job.id"
+              >
+                <td class="ts-wrap">
+                  {{ row.job.client?.full_name ?? '—' }} ({{ row.job.engagement }})
+                </td>
+                <td class="font-weight-medium">
+                  {{ row.job.code }}
+                </td>
+                <td>{{ row.job.client?.code ?? '—' }}</td>
+                <td>{{ row.job.entity_category === 'pie' ? 'PIE (Listed)' : 'Non-PIE' }}</td>
+                <td class="text-end">
+                  {{ row.budget_hours === null ? '—' : hours(row.budget_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.period_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.period_ot_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.to_date_hours) }}
+                </td>
+                <td
+                  class="text-end"
+                  :class="row.budget_used !== null && row.budget_used > 1 ? 'text-error' : ''"
+                >
+                  {{ percent(row.budget_used) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.phase_1_2_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.phase_3_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.phase_4_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.phase_5_hours) }}
+                </td>
+                <td class="text-end">
+                  {{ hours(row.phase_6_hours) }}
+                </td>
+              </tr>
+              <tr v-if="!data.by_job.length">
+                <td
+                  colspan="14"
+                  class="text-center text-medium-emphasis py-6"
+                >
+                  No chargeable time in this period.
+                </td>
+              </tr>
+            </tbody>
+          </VTable>
+        </div>
+      </VCard>
 
       <VCard
         class="mb-4"
@@ -317,75 +755,6 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       </VCard>
 
       <VCard
-        class="mb-4"
-        :loading="loading"
-      >
-        <VCardTitle>Engagement budget vs actual</VCardTitle>
-        <VCardSubtitle>To date counts every line on the engagement, not just this period.</VCardSubtitle>
-        <div class="ts-table-scroll">
-          <VTable class="ts-table jm-data">
-            <thead>
-              <tr>
-                <th>Engagement / Activity ID</th>
-                <th>Company / Activity Name</th>
-                <th>Entity Category (AFRC)</th>
-                <th class="text-end">
-                  Period Hours
-                </th>
-                <th class="text-end">
-                  To Date
-                </th>
-                <th class="text-end">
-                  Budgeted Hours
-                </th>
-                <th class="text-end">
-                  Remaining
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in data.by_job"
-                :key="row.job.id"
-              >
-                <td>
-                  {{ row.job.code }}
-                  <div class="text-caption text-medium-emphasis">
-                    {{ row.job.engagement }}
-                  </div>
-                </td>
-                <td>{{ row.job.client?.full_name ?? '—' }}</td>
-                <td>{{ row.job.entity_category === 'pie' ? 'PIE (Listed)' : 'Non-PIE' }}</td>
-                <td class="text-end">
-                  {{ hours(row.period_hours) }}
-                </td>
-                <td class="text-end">
-                  {{ hours(row.to_date_hours) }}
-                </td>
-                <td class="text-end">
-                  {{ row.budget_hours === null ? '—' : hours(row.budget_hours) }}
-                </td>
-                <td
-                  class="text-end"
-                  :class="row.remaining_hours !== null && row.remaining_hours < 0 ? 'text-error' : ''"
-                >
-                  {{ row.remaining_hours === null ? '—' : hours(row.remaining_hours) }}
-                </td>
-              </tr>
-              <tr v-if="!data.by_job.length">
-                <td
-                  colspan="7"
-                  class="text-center text-medium-emphasis py-6"
-                >
-                  No chargeable time in this period.
-                </td>
-              </tr>
-            </tbody>
-          </VTable>
-        </div>
-      </VCard>
-
-      <VCard
         v-if="data.alert_lines.length"
         :loading="loading"
       >
@@ -394,6 +763,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           <VTable class="ts-table jm-data">
             <thead>
               <tr>
+                <th>Status</th>
                 <th>Staff / Partner Name</th>
                 <th>Work Date</th>
                 <th>Engagement / Activity ID</th>
@@ -408,6 +778,15 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
                 v-for="entry in data.alert_lines"
                 :key="entry.id"
               >
+                <td>
+                  <VChip
+                    size="small"
+                    label
+                    :color="timesheetStatusColor(entry.status)"
+                  >
+                    {{ timesheetStatusLabel(entry.status) }}
+                  </VChip>
+                </td>
                 <td>{{ entry.staff?.full_name ?? '—' }}</td>
                 <td>{{ entry.work_date }}</td>
                 <td>{{ entry.job?.code ?? entry.activity?.code ?? '—' }}</td>
@@ -458,5 +837,10 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
 
 .ts-table :deep(thead th) {
   white-space: nowrap;
+}
+
+.ts-table :deep(td.ts-wrap) {
+  white-space: normal;
+  min-width: 200px;
 }
 </style>

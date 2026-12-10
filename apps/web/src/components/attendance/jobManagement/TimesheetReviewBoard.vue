@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type JobListItem, listJobListItems } from '@/api/attendance/jobLists'
+import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import JobListField from '@/components/attendance/jobManagement/JobListField.vue'
 import {
   type TimesheetEntry,
@@ -11,10 +12,15 @@ import {
 } from '@/api/attendance/timesheets'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
-import { timesheetStatusColor, timesheetStatusLabel, weekdayLabel } from '@/utils/timesheetDisplay'
+import {
+  enteredOnBehalfBy,
+  timesheetStatusColor,
+  timesheetStatusLabel,
+  timesheetWorkLabel,
+  weekdayLabel,
+} from '@/utils/timesheetDisplay'
 
-const props = defineProps<{
-  scope: 'mine' | 'all'
+defineProps<{
   title: string
   hint: string
 }>()
@@ -23,7 +29,8 @@ const { authStore, ensureAccess } = useAttendanceAdminGate()
 const toast = useToast()
 const isAdmin = computed(() => authStore.isAdmin)
 
-const statusFilter = ref<TimesheetStatus>('submitted')
+const view = ref<'mine' | 'all'>('mine')
+const statusFilter = ref<TimesheetStatus | 'any'>('submitted')
 const dateFrom = ref('')
 const dateTo = ref('')
 
@@ -42,14 +49,21 @@ const note = ref('')
 const acting = ref(false)
 const actionError = ref('')
 
-const statusOptions: { title: string; value: TimesheetStatus }[] = [
+const viewOptions = [
+  { title: 'Assigned to me', value: 'mine' },
+  { title: 'My teams (admin)', value: 'all' },
+]
+
+const statusOptions: { title: string; value: TimesheetStatus | 'any' }[] = [
   { title: 'Waiting for review', value: 'submitted' },
   { title: 'Queried', value: 'queried' },
   { title: 'Approved', value: 'approved' },
+  { title: 'All statuses', value: 'any' },
 ]
 
 const reviewable = computed(() => entries.value.filter(e => e.status === 'submitted'))
-const allSelected = computed(() => reviewable.value.length > 0 && selected.value.length === reviewable.value.length)
+const canAct = computed(() => reviewable.value.length > 0)
+const allSelected = computed(() => canAct.value && selected.value.length === reviewable.value.length)
 const totalHours = computed(() => entries.value.reduce((sum, e) => sum + e.total_hours, 0))
 const alertCount = computed(() => entries.value.reduce((sum, e) => sum + e.alerts.length, 0))
 
@@ -58,7 +72,7 @@ const hrOptions = computed(() => hrStatuses.value
   .map(item => ({ title: item.label, value: item.id })))
 
 onMounted(async () => {
-  if (!(await ensureAccess({ requireAdmin: props.scope === 'all' })))
+  if (!(await ensureAccess({ requireAdmin: false })))
     return
   if (isAdmin.value)
     await loadHrStatuses()
@@ -81,7 +95,7 @@ async function loadQueue() {
   selected.value = []
   try {
     entries.value = await getReviewQueue({
-      scope: props.scope,
+      scope: view.value,
       status: statusFilter.value,
       date_from: dateFrom.value || undefined,
       date_to: dateTo.value || undefined,
@@ -92,7 +106,9 @@ async function loadQueue() {
 
     const message = formatApiError(e, 'Failed to load the review list.')
     const status = e && typeof e === 'object' && 'statusCode' in e ? (e as { statusCode?: number }).statusCode : undefined
-    if (status === 409 && props.scope === 'mine')
+    if (status === 409 && view.value === 'mine' && isAdmin.value)
+      view.value = 'all'
+    else if (status === 409 && view.value === 'mine')
       notLinked.value = message
     else
       loadError.value = message
@@ -102,7 +118,7 @@ async function loadQueue() {
   }
 }
 
-watch([statusFilter, dateFrom, dateTo], () => loadQueue())
+watch([view, statusFilter, dateFrom, dateTo], () => loadQueue())
 
 function toggleAll(value: boolean | null) {
   selected.value = value ? reviewable.value.map(e => e.id) : []
@@ -150,13 +166,6 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
     loadError.value = formatApiError(e, 'Could not set the HR status.')
   }
 }
-
-function workLabel(entry: TimesheetEntry) {
-  if (entry.job)
-    return `${entry.job.code} · ${entry.job.client?.full_name ?? ''}`
-
-  return entry.activity ? `${entry.activity.code} · ${entry.activity.label}` : '—'
-}
 </script>
 
 <template>
@@ -170,7 +179,23 @@ function workLabel(entry: TimesheetEntry) {
     <div class="text-body-2 text-medium-emphasis mb-3">
       {{ entries.length }} lines · {{ totalHours.toFixed(1) }} h · {{ alertCount }} alerts
     </div>
-    <div class="jm-toolbar mb-4">
+    <div class="jm-toolbar mb-2">
+      <VBtnToggle
+        v-if="isAdmin"
+        v-model="view"
+        mandatory
+        density="compact"
+        color="primary"
+        variant="outlined"
+      >
+        <VBtn
+          v-for="option in viewOptions"
+          :key="option.value"
+          :value="option.value"
+        >
+          {{ option.title }}
+        </VBtn>
+      </VBtnToggle>
       <VSelect
         v-model="statusFilter"
         class="jm-field"
@@ -198,6 +223,17 @@ function workLabel(entry: TimesheetEntry) {
         clearable
       />
     </div>
+    <DateRangePresets
+      v-model:from="dateFrom"
+      v-model:to="dateTo"
+      class="mb-4"
+    />
+    <p
+      v-if="isAdmin && view === 'all'"
+      class="text-caption text-medium-emphasis mb-3"
+    >
+      Every line for staff in your teams, including lines with no approver. Set HR / Admin Verified after approval.
+    </p>
 
     <VAlert
       v-if="notLinked"
@@ -219,7 +255,7 @@ function workLabel(entry: TimesheetEntry) {
     </VAlert>
 
     <div
-      v-if="statusFilter === 'submitted'"
+      v-if="canAct"
       class="d-flex flex-wrap gap-2 mb-3"
     >
       <VBtn
@@ -246,16 +282,16 @@ function workLabel(entry: TimesheetEntry) {
         <VTable class="ts-table jm-data">
           <thead>
             <tr>
-              <th v-if="statusFilter === 'submitted'">
+              <th v-if="canAct">
                 <VCheckbox
                   :model-value="allSelected"
-                  :disabled="!reviewable.length"
                   density="compact"
                   hide-details
                   aria-label="Select all"
                   @update:model-value="toggleAll"
                 />
               </th>
+              <th>Status</th>
               <th>Staff / Partner Name</th>
               <th>Work Date</th>
               <th>Engagement / Activity ID</th>
@@ -268,7 +304,6 @@ function workLabel(entry: TimesheetEntry) {
               <th class="text-end">
                 Overtime (OT) Hours
               </th>
-              <th>Status</th>
               <th>AFRC Compliance Check</th>
               <th v-if="isAdmin">
                 HR / Admin Verified
@@ -280,8 +315,9 @@ function workLabel(entry: TimesheetEntry) {
               v-for="entry in entries"
               :key="entry.id"
             >
-              <td v-if="statusFilter === 'submitted'">
+              <td v-if="canAct">
                 <VCheckbox
+                  v-if="entry.status === 'submitted'"
                   v-model="selected"
                   :value="entry.id"
                   density="compact"
@@ -290,9 +326,30 @@ function workLabel(entry: TimesheetEntry) {
                 />
               </td>
               <td>
+                <VChip
+                  size="small"
+                  label
+                  :color="timesheetStatusColor(entry.status)"
+                >
+                  {{ timesheetStatusLabel(entry.status) }}
+                </VChip>
+                <div
+                  v-if="entry.review_note"
+                  class="text-caption text-medium-emphasis ts-note"
+                >
+                  {{ entry.review_note }}
+                </div>
+              </td>
+              <td>
                 {{ entry.staff?.full_name ?? '—' }}
                 <div class="text-caption text-medium-emphasis">
                   {{ entry.staff?.code }} · Approved By: {{ entry.approver?.full_name ?? 'Admin' }}
+                </div>
+                <div
+                  v-if="enteredOnBehalfBy(entry)"
+                  class="text-caption text-medium-emphasis"
+                >
+                  Entered by {{ enteredOnBehalfBy(entry) }}
                 </div>
               </td>
               <td>
@@ -302,7 +359,7 @@ function workLabel(entry: TimesheetEntry) {
                 </div>
               </td>
               <td>
-                {{ workLabel(entry) }}
+                {{ timesheetWorkLabel(entry) }}
                 <div
                   v-if="entry.job"
                   class="text-caption text-medium-emphasis"
@@ -320,21 +377,6 @@ function workLabel(entry: TimesheetEntry) {
               </td>
               <td class="text-end">
                 {{ entry.ot_hours.toFixed(1) }}
-              </td>
-              <td>
-                <VChip
-                  size="small"
-                  label
-                  :color="timesheetStatusColor(entry.status)"
-                >
-                  {{ timesheetStatusLabel(entry.status) }}
-                </VChip>
-                <div
-                  v-if="entry.review_note"
-                  class="text-caption text-medium-emphasis ts-note"
-                >
-                  {{ entry.review_note }}
-                </div>
               </td>
               <td>
                 <VChip

@@ -86,8 +86,8 @@ const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
     title: 'Summary Dashboard',
     to: '/attendance/job-management/dashboard',
     detail: {
-      en: 'Use Summary Dashboard for the month\'s hours, overtime, training and budget. All Timesheets is the admin view of every submitted row in the team.',
-      zh: '用 Summary Dashboard 看該月工時、加班、培訓和預算。All Timesheets 是管理員看這個 Team 全部已提交的行。',
+      en: 'Use Summary Dashboard for sections A to E of the Excel dashboard: categories, OT and CPD, audit phases, roles and budget. All Timesheets is a read-only report of every submitted row in the team, for admins and manager grades.',
+      zh: '用 Summary Dashboard 看 Excel 儀表板的 A 至 E 區：類別、加班與 CPD、審計階段、角色及預算。All Timesheets 是唯讀報表，管理員及經理職級可看同 Team 全部已提交的行。',
     },
   },
 ]
@@ -102,11 +102,11 @@ const excelSteps: ExcelStep[] = [
     },
   },
   {
-    title: { en: 'Step 2: Complete the profile on Daily Timesheet', zh: '第 2 步：在工時表填個人資料' },
+    title: { en: 'Step 2: Pick the staff on Daily Timesheet', zh: '第 2 步：在工時表揀員工' },
     shot: 'header',
     detail: {
-      en: 'Type your Staff / Partner ID, full name, Firm Grade and Primary Approver at the top of Daily Timesheet. These stay on your staff record.',
-      zh: '在 Daily Timesheet 頂部填 Staff / Partner ID、姓名、Firm Grade 及 Primary Approver。這些資料存在你的員工紀錄。',
+      en: 'Pick the Staff / Partner Name at the top of Daily Timesheet. The ID, Firm Grade and Primary Approver fill in from Staff Management. Staff see only themselves; manager grades can pick anyone in their team and fill in for them.',
+      zh: '在 Daily Timesheet 頂部揀 Staff / Partner Name，編號、Firm Grade 及 Primary Approver 會從 Staff Management 帶出。員工只看到自己；經理職級可揀同 Team 的人並代填。',
     },
   },
   {

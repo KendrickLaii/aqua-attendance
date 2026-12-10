@@ -22,8 +22,11 @@ from app.models.user import User
 from app.schemas.job import ARCHIVE_DAYS
 from app.schemas.timesheet import (
     TimesheetAlert,
+    TimesheetDashboardCategory,
     TimesheetDashboardJob,
     TimesheetDashboardOut,
+    TimesheetDashboardReconciliation,
+    TimesheetDashboardSplit,
     TimesheetDashboardStaff,
     TimesheetDashboardTotals,
     TimesheetEntryInput,
@@ -43,6 +46,11 @@ ENTRY_LOAD = (
     selectinload(TimesheetEntry.activity),
     selectinload(TimesheetEntry.role),
     selectinload(TimesheetEntry.phase),
+    selectinload(TimesheetEntry.work_location),
+    selectinload(TimesheetEntry.audit_grade),
+    selectinload(TimesheetEntry.hr_status),
+    selectinload(TimesheetEntry.reviewed_by),
+    selectinload(TimesheetEntry.entered_by),
 )
 
 
@@ -187,10 +195,46 @@ def present(entries: list[TimesheetEntry], today: date, daily: DailyHours | None
 ALERT_LINES_LIMIT = 200
 TRAINING_CATEGORY_KEY = "nc_cpd"
 OTL_ACTIVITY_KEY = "lv_otl"
+# Section B of the AFRC dashboard sums these activity codes.
+CPD_ACTIVITY_KEY = "nc_cpd"
+ANNUAL_LEAVE_KEYS = ("lv_al",)
+STUDY_EXAM_KEYS = ("lv_study", "lv_exam")
+SICK_OTHER_KEYS = ("lv_sl", "lv_bl", "lv_npl")
+LEADERSHIP_ROLE_KEYS = ("ep", "eqr", "manager")
+# Section E groups phases 1 and 2 as "Plan".
+JOB_PHASE_FIELDS = {
+    "phase_1": "phase_1_2_hours",
+    "phase_2": "phase_1_2_hours",
+    "phase_3": "phase_3_hours",
+    "phase_4": "phase_4_hours",
+    "phase_5": "phase_5_hours",
+    "phase_6": "phase_6_hours",
+}
 
 
 def _ratio(part: Decimal, whole: Decimal) -> float | None:
     return round(float(part / whole), 4) if whole else None
+
+
+def _splits(
+    items: list[JobListItem], sums: dict[uuid.UUID, dict[str, Decimal]]
+) -> tuple[list[TimesheetDashboardSplit], Decimal]:
+    """PIE / Non-PIE rows for every built-in phase or role, plus the grand total."""
+    grand = sum((row["pie"] + row["non_pie"] for row in sums.values()), Decimal(0))
+    rows = []
+    for item in items:
+        if item.system_key == "na" or (not item.is_active and item.id not in sums):
+            continue
+        row = sums.get(item.id, {"pie": Decimal(0), "non_pie": Decimal(0)})
+        total = row["pie"] + row["non_pie"]
+        rows.append(TimesheetDashboardSplit(
+            label=item.label,
+            pie_hours=float(row["pie"]),
+            non_pie_hours=float(row["non_pie"]),
+            total_hours=float(total),
+            share=_ratio(total, grand),
+        ))
+    return rows, grand
 
 
 async def build_dashboard(
@@ -206,6 +250,10 @@ async def build_dashboard(
     alert_count = 0
     staff_rows: dict[uuid.UUID, dict] = {}
     job_rows: dict[uuid.UUID, dict] = {}
+    categories: dict[uuid.UUID, dict[str, Decimal]] = {}
+    phases: dict[uuid.UUID, dict[str, Decimal]] = {}
+    roles: dict[uuid.UUID, dict[str, Decimal]] = {}
+    recon = defaultdict(Decimal)
 
     for entry, row in zip(entries, rows, strict=True):
         hours = Decimal(entry.normal_hours) + Decimal(entry.ot_hours)
@@ -232,9 +280,37 @@ async def build_dashboard(
         if entry.activity is not None and entry.activity.system_key == OTL_ACTIVITY_KEY:
             person["sums"]["otl"] += hours
 
+        category = categories.setdefault(entry.category_id, defaultdict(Decimal))
+        category["normal"] += Decimal(entry.normal_hours)
+        category["ot"] += ot
+        category["count"] += 1
+
+        activity_key = entry.activity.system_key if entry.activity is not None else None
+        if activity_key == OTL_ACTIVITY_KEY:
+            recon["otl"] += hours
+        elif activity_key == CPD_ACTIVITY_KEY:
+            recon["cpd"] += hours
+        elif activity_key in ANNUAL_LEAVE_KEYS:
+            recon["al"] += hours
+        elif activity_key in STUDY_EXAM_KEYS:
+            recon["study"] += hours
+        elif activity_key in SICK_OTHER_KEYS:
+            recon["sick"] += hours
+
         if entry.job is not None:
-            job_row = job_rows.setdefault(entry.job_id, {"job": entry.job, "row": row.job, "period": Decimal(0)})
+            side = "pie" if entry.job.entity_category == "pie" else "non_pie"
+            if entry.phase is not None:
+                phases.setdefault(entry.phase_id, defaultdict(Decimal))[side] += hours
+            if entry.role is not None:
+                roles.setdefault(entry.role_id, defaultdict(Decimal))[side] += hours
+            job_row = job_rows.setdefault(
+                entry.job_id, {"job": entry.job, "row": row.job, "period": Decimal(0), "sums": defaultdict(Decimal)}
+            )
             job_row["period"] += hours
+            job_row["sums"]["ot"] += ot
+            field = JOB_PHASE_FIELDS.get(entry.phase.system_key if entry.phase is not None else "")
+            if field is not None:
+                job_row["sums"][field] += hours
 
     to_date: dict[uuid.UUID, Decimal] = {}
     if job_rows:
@@ -267,14 +343,46 @@ async def build_dashboard(
     for job_id, item in job_rows.items():
         budget = Decimal(item["job"].budget_hours) if item["job"].budget_hours is not None else None
         done = to_date.get(job_id, item["period"])
+        sums = item["sums"]
         by_job.append(TimesheetDashboardJob(
             job=item["row"],
             budget_hours=float(budget) if budget is not None else None,
             period_hours=float(item["period"]),
+            period_ot_hours=float(sums["ot"]),
             to_date_hours=float(done),
             remaining_hours=float(budget - done) if budget is not None else None,
+            budget_used=_ratio(done, budget) if budget is not None else None,
+            **{field: float(sums[field]) for field in set(JOB_PHASE_FIELDS.values())},
         ))
     by_job.sort(key=lambda item: item.job.code.lower())
+
+    items = list((await db.scalars(
+        select(JobListItem)
+        .where(JobListItem.list_key.in_(("category", "phase", "role")))
+        .order_by(JobListItem.sort_order, JobListItem.label)
+    )).all())
+    by_category = []
+    for item in items:
+        if item.list_key != "category" or (not item.is_active and item.id not in categories):
+            continue
+        sums = categories.get(item.id, defaultdict(Decimal))
+        total = sums["normal"] + sums["ot"]
+        by_category.append(TimesheetDashboardCategory(
+            label=item.label,
+            normal_hours=float(sums["normal"]),
+            ot_hours=float(sums["ot"]),
+            total_hours=float(total),
+            share=_ratio(total, totals["total"]),
+            entry_count=int(sums["count"]),
+        ))
+    by_phase, _ = _splits([i for i in items if i.list_key == "phase"], phases)
+    role_items = [i for i in items if i.list_key == "role"]
+    by_role, role_total = _splits(role_items, roles)
+    leadership = sum(
+        (roles[i.id]["pie"] + roles[i.id]["non_pie"] for i in role_items
+         if i.system_key in LEADERSHIP_ROLE_KEYS and i.id in roles),
+        Decimal(0),
+    )
 
     return TimesheetDashboardOut(
         date_from=date_from,
@@ -288,6 +396,19 @@ async def build_dashboard(
             utilisation=_ratio(totals["chargeable"], totals["total"]),
             alert_count=alert_count,
         ),
+        by_category=by_category,
+        reconciliation=TimesheetDashboardReconciliation(
+            ot_hours=float(totals["ot"]),
+            otl_hours=float(recon["otl"]),
+            net_ot_hours=float(totals["ot"] - recon["otl"]),
+            cpd_hours=float(recon["cpd"]),
+            annual_leave_hours=float(recon["al"]),
+            study_exam_hours=float(recon["study"]),
+            sick_other_hours=float(recon["sick"]),
+        ),
+        by_phase=by_phase,
+        by_role=by_role,
+        leadership_ratio=_ratio(leadership, role_total),
         by_staff=by_staff,
         by_job=by_job,
         alert_lines=[row for row in rows if row.alerts][:ALERT_LINES_LIMIT],

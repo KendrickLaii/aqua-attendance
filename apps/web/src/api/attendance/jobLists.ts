@@ -10,6 +10,7 @@ export interface JobListItem {
   system_key: string | null
   parent_id: string | null
   is_chargeable: boolean
+  can_supervise: boolean
   sort_order: number
   is_active: boolean
   created_at: string
@@ -22,6 +23,7 @@ export interface JobListItemPayload {
   code?: string | null
   parent_id?: string | null
   is_chargeable?: boolean
+  can_supervise?: boolean
   sort_order?: number
   is_active?: boolean
 }

@@ -89,6 +89,7 @@ async def create_job_list_item(payload: JobListItemCreate, _actor: AdminOnly, db
         code=code,
         parent_id=parent_id,
         is_chargeable=payload.is_chargeable if payload.list_key == "category" else False,
+        can_supervise=payload.can_supervise if payload.list_key == "grade" else False,
         sort_order=payload.sort_order,
         is_active=payload.is_active,
     )
@@ -132,6 +133,9 @@ async def update_job_list_item(
         if built_in and data["is_chargeable"] != row.is_chargeable:
             raise HTTPException(status_code=409, detail="Built-in categories keep their chargeable setting.")
         row.is_chargeable = data["is_chargeable"]
+
+    if row.list_key == "grade" and data.get("can_supervise") is not None:
+        row.can_supervise = data["can_supervise"]
 
     if data.get("is_active") is not None:
         if built_in and not data["is_active"]:

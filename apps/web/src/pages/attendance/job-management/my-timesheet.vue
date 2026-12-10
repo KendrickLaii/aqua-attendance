@@ -3,19 +3,24 @@ import { type JobListItem, listJobListItems } from '@/api/attendance/jobLists'
 import { type Job, listAllJobs } from '@/api/attendance/jobs'
 import {
   type MyTimesheet,
+  type TimesheetAccess,
   type TimesheetEntry,
   deleteMyEntry,
   getMyTimesheet,
+  getTimesheetAccess,
   submitMyEntries,
-  updateMyProfile,
 } from '@/api/attendance/timesheets'
-import { type Unit, listAllUnits } from '@/api/attendance/units'
-import JobListField from '@/components/attendance/jobManagement/JobListField.vue'
 import TimesheetEntryDialog from '@/components/attendance/jobManagement/TimesheetEntryDialog.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { addDays, mondayOf, parseIsoDate } from '@/utils/shiftDisplay'
-import { timesheetStatusColor, timesheetStatusLabel, weekdayLabel } from '@/utils/timesheetDisplay'
+import {
+  enteredOnBehalfBy,
+  timesheetStatusColor,
+  timesheetStatusLabel,
+  timesheetWorkLabel,
+  weekdayLabel,
+} from '@/utils/timesheetDisplay'
 
 definePage({ meta: {} })
 
@@ -25,20 +30,12 @@ const toast = useToast()
 const weekStart = ref(mondayOf(new Date()))
 const weekEnd = computed(() => addDays(weekStart.value, 6))
 
+const access = ref<TimesheetAccess | null>(null)
+const staffId = ref<string | null>(null)
 const sheet = ref<MyTimesheet | null>(null)
 const lists = ref<JobListItem[]>([])
 const jobs = ref<Job[]>([])
-const staff = ref<Unit[]>([])
 
-const profile = reactive({
-  full_name: '',
-  code: '',
-  audit_grade_id: null as string | null,
-  default_approver_id: null as string | null,
-})
-
-const profileError = ref('')
-const savingProfile = ref(false)
 const loading = ref(true)
 const loadError = ref('')
 const notLinked = ref('')
@@ -58,26 +55,19 @@ const entries = computed(() => sheet.value?.entries ?? [])
 const editable = (e: TimesheetEntry) => e.status === 'draft' || e.status === 'queried'
 const pendingCount = computed(() => entries.value.filter(editable).length)
 
-const gradeOptions = computed(() =>
-  lists.value.filter(item => item.list_key === 'grade' && item.is_active).map(item => ({ title: item.label, value: item.id })),
-)
+const staffOptions = computed(() => (access.value?.staff ?? []).map(person => ({
+  title: `${person.full_name} · ${person.code}`,
+  value: person.id,
+})))
 
-const approverOptions = computed(() =>
-  staff.value
-    .filter(person => person.id !== sheet.value?.staff.id)
-    .map(person => ({ title: `${person.full_name} (${person.code})`, value: person.id })),
-)
+const canPickStaff = computed(() => staffOptions.value.length > 1)
+const onBehalf = computed(() => !!staffId.value && staffId.value !== access.value?.own_staff_id)
 
-const profileDirty = computed(() => {
-  const current = sheet.value?.staff
-  if (!current)
-    return false
+/** null means "my own" so the API call matches a plain staff login. */
+const targetStaffId = computed(() => (onBehalf.value ? staffId.value : null))
 
-  return profile.full_name.trim() !== current.full_name
-    || profile.code.trim() !== current.code
-    || profile.audit_grade_id !== current.audit_grade_id
-    || profile.default_approver_id !== current.default_approver_id
-})
+const thisWeek = computed(() => mondayOf(new Date()))
+const lastWeek = computed(() => addDays(thisWeek.value, -7))
 
 const summary = computed(() => {
   let total = 0
@@ -108,20 +98,32 @@ const summary = computed(() => {
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
-  await Promise.all([loadOptions(), loadSheet()])
+  await Promise.all([loadOptions(), loadAccess()])
+
+  // Setting staffId already reloads through the watcher.
+  if (!staffId.value)
+    await loadSheet()
 })
+
+async function loadAccess() {
+  try {
+    access.value = await getTimesheetAccess()
+    staffId.value = access.value.own_staff_id ?? access.value.staff[0]?.id ?? null
+  }
+  catch (e) {
+    loadError.value = formatApiError(e, 'Could not check your access.')
+  }
+}
 
 async function loadOptions() {
   try {
-    const [items, activeJobs, people] = await Promise.all([
+    const [items, activeJobs] = await Promise.all([
       listJobListItems(),
       listAllJobs({ status: 'active' }),
-      listAllUnits({ unit_type: 'staff', is_active: true }),
     ])
 
     lists.value = items
     jobs.value = activeJobs
-    staff.value = people
   }
   catch (e) {
     loadError.value = formatApiError(e, 'Could not load lists and jobs.')
@@ -132,21 +134,18 @@ async function loadSheet() {
   loading.value = true
   loadError.value = ''
   notLinked.value = ''
+  if (!staffId.value) {
+    sheet.value = null
+    notLinked.value = 'Ask an admin to link your login to your staff record first.'
+    loading.value = false
+
+    return
+  }
   try {
-    sheet.value = await getMyTimesheet(weekStart.value, weekEnd.value)
-
-    const header = sheet.value.staff
-
-    Object.assign(profile, {
-      full_name: header.full_name,
-      code: header.code,
-      audit_grade_id: header.audit_grade_id,
-      default_approver_id: header.default_approver_id,
-    })
-    profileError.value = ''
+    sheet.value = await getMyTimesheet(weekStart.value, weekEnd.value, targetStaffId.value)
   }
   catch (e) {
-    const message = formatApiError(e, 'Failed to load your timesheet.')
+    const message = formatApiError(e, 'Failed to load the timesheet.')
     const status = e && typeof e === 'object' && 'statusCode' in e ? (e as { statusCode?: number }).statusCode : undefined
     if (status === 409)
       notLinked.value = message
@@ -158,7 +157,7 @@ async function loadSheet() {
   }
 }
 
-watch(weekStart, () => loadSheet())
+watch([weekStart, staffId], () => loadSheet())
 
 function shiftWeek(days: number) {
   weekStart.value = addDays(weekStart.value, days)
@@ -190,7 +189,7 @@ async function confirmDelete() {
     return
   deleting.value = true
   try {
-    await deleteMyEntry(deleteTarget.value.id)
+    await deleteMyEntry(deleteTarget.value.id, targetStaffId.value)
     deleteOpen.value = false
     await loadSheet()
   }
@@ -205,7 +204,7 @@ async function confirmDelete() {
 async function submitWeek() {
   submitting.value = true
   try {
-    const submitted = await submitMyEntries(weekStart.value, weekEnd.value)
+    const submitted = await submitMyEntries(weekStart.value, weekEnd.value, targetStaffId.value)
 
     toast.show(`${submitted.length} line${submitted.length === 1 ? '' : 's'} submitted`)
     await loadSheet()
@@ -217,39 +216,6 @@ async function submitWeek() {
     submitting.value = false
   }
 }
-
-async function saveProfile() {
-  if (!profile.full_name.trim() || !profile.code.trim()) {
-    profileError.value = 'Enter your name and staff ID.'
-
-    return
-  }
-  savingProfile.value = true
-  profileError.value = ''
-  try {
-    await updateMyProfile({
-      full_name: profile.full_name.trim(),
-      code: profile.code.trim(),
-      audit_grade_id: profile.audit_grade_id,
-      default_approver_id: profile.default_approver_id,
-    })
-    toast.show('Staff details saved')
-    await loadSheet()
-  }
-  catch (e) {
-    profileError.value = formatApiError(e, 'Could not save your staff details.')
-  }
-  finally {
-    savingProfile.value = false
-  }
-}
-
-function workLabel(entry: TimesheetEntry) {
-  if (entry.job)
-    return `${entry.job.code} · ${entry.job.client?.full_name ?? ''}`
-
-  return entry.activity ? `${entry.activity.code} · ${entry.activity.label}` : '—'
-}
 </script>
 
 <template>
@@ -258,35 +224,31 @@ function workLabel(entry: TimesheetEntry) {
       Daily Timesheet
     </div>
     <VCard
-      v-if="sheet"
+      v-if="access && staffId"
       variant="outlined"
       class="pa-4 mb-4"
     >
       <div class="text-subtitle-2 mb-1">
-        Your details
+        Staff details
       </div>
       <p class="text-caption text-medium-emphasis mb-3">
-        Type these here, the same way as the Excel header. They stay on your staff record. Chargeable rows are still approved by the engagement manager or partner.
+        Pick the staff member. The other fields come from Staff Management; an admin changes Firm Grade and Primary Approver there.
+        <template v-if="canPickStaff">
+          You can open and fill in timesheets for staff in your team.
+        </template>
       </p>
-      <VAlert
-        v-if="profileError"
-        type="error"
-        variant="tonal"
-        density="compact"
-        class="mb-3"
-      >
-        {{ profileError }}
-      </VAlert>
       <VRow class="dense-form-row">
         <VCol
           cols="12"
           sm="6"
-          md="3"
+          md="4"
         >
-          <VTextField
-            v-model="profile.full_name"
-            label="Staff / Partner Name *"
-            maxlength="255"
+          <VAutocomplete
+            v-model="staffId"
+            :items="staffOptions"
+            label="Staff / Partner Name"
+            :readonly="!canPickStaff"
+            :menu-icon="canPickStaff ? undefined : ''"
           />
         </VCol>
         <VCol
@@ -295,52 +257,54 @@ function workLabel(entry: TimesheetEntry) {
           md="2"
         >
           <VTextField
-            v-model="profile.code"
-            label="Staff / Partner ID *"
-            maxlength="100"
+            :model-value="sheet?.staff.code ?? ''"
+            label="Staff / Partner ID"
+            readonly
           />
         </VCol>
         <VCol
           cols="12"
           sm="6"
-          md="3"
+          md="2"
         >
-          <JobListField
-            :model-value="profile.audit_grade_id"
-            :items="gradeOptions"
-            list-key="grade"
+          <VTextField
+            :model-value="sheet?.staff.audit_grade ?? '—'"
             label="Firm Grade"
-            clearable
-            @update:model-value="profile.audit_grade_id = $event"
-            @created="item => lists.push(item)"
+            readonly
           />
         </VCol>
         <VCol
           cols="12"
           sm="6"
-          md="3"
+          md="2"
         >
-          <VAutocomplete
-            v-model="profile.default_approver_id"
-            :items="approverOptions"
+          <VTextField
+            :model-value="sheet?.staff.default_approver ?? '—'"
             label="Primary Approver"
-            clearable
+            readonly
           />
         </VCol>
         <VCol
           cols="12"
-          class="d-flex justify-end"
+          sm="6"
+          md="2"
         >
-          <VBtn
-            color="primary"
-            :loading="savingProfile"
-            :disabled="!profileDirty"
-            @click="saveProfile"
-          >
-            Save
-          </VBtn>
+          <VTextField
+            :model-value="sheet ? `${sheet.standard_day_hours} h` : ''"
+            label="Standard Day"
+            readonly
+          />
         </VCol>
       </VRow>
+      <VAlert
+        v-if="onBehalf"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mt-2"
+      >
+        You are filling in {{ sheet?.staff.full_name ?? 'this' }}'s timesheet. Lines you add are marked "Entered by" you.
+      </VAlert>
     </VCard>
     <div
       v-if="sheet"
@@ -367,8 +331,24 @@ function workLabel(entry: TimesheetEntry) {
         aria-label="Next week"
         @click="shiftWeek(7)"
       />
+      <VChip
+        size="small"
+        :color="weekStart === thisWeek ? 'primary' : undefined"
+        :variant="weekStart === thisWeek ? 'flat' : 'tonal'"
+        @click="weekStart = thisWeek"
+      >
+        This week
+      </VChip>
+      <VChip
+        size="small"
+        :color="weekStart === lastWeek ? 'primary' : undefined"
+        :variant="weekStart === lastWeek ? 'flat' : 'tonal'"
+        @click="weekStart = lastWeek"
+      >
+        Last week
+      </VChip>
+      <VSpacer />
       <VBtn
-        v-if="sheet"
         color="primary"
         variant="tonal"
         prepend-icon="ri-add-line"
@@ -377,7 +357,6 @@ function workLabel(entry: TimesheetEntry) {
         Add row
       </VBtn>
       <VBtn
-        v-if="sheet"
         color="primary"
         prepend-icon="ri-send-plane-line"
         :disabled="!pendingCount"
@@ -437,6 +416,7 @@ function workLabel(entry: TimesheetEntry) {
           <VTable class="ts-table jm-data">
             <thead>
               <tr>
+                <th>Status</th>
                 <th>Work Date</th>
                 <th>Time Category</th>
                 <th>Engagement / Activity ID</th>
@@ -452,7 +432,6 @@ function workLabel(entry: TimesheetEntry) {
                 <th class="text-end">
                   Total Actual Hours
                 </th>
-                <th>Status</th>
                 <th>AFRC Compliance Check</th>
                 <th class="text-end" />
               </tr>
@@ -463,6 +442,27 @@ function workLabel(entry: TimesheetEntry) {
                 :key="entry.id"
               >
                 <td>
+                  <VChip
+                    size="small"
+                    label
+                    :color="timesheetStatusColor(entry.status)"
+                  >
+                    {{ timesheetStatusLabel(entry.status) }}
+                  </VChip>
+                  <div
+                    v-if="entry.status === 'queried' && entry.review_note"
+                    class="text-caption text-warning"
+                  >
+                    {{ entry.review_note }}
+                  </div>
+                  <div
+                    v-if="enteredOnBehalfBy(entry)"
+                    class="text-caption text-medium-emphasis"
+                  >
+                    Entered by {{ enteredOnBehalfBy(entry) }}
+                  </div>
+                </td>
+                <td>
                   {{ weekdayLabel(entry.work_date) }}
                   <div class="text-caption text-medium-emphasis">
                     {{ entry.work_date }}
@@ -470,7 +470,7 @@ function workLabel(entry: TimesheetEntry) {
                 </td>
                 <td>{{ entry.category?.label }}</td>
                 <td>
-                  {{ workLabel(entry) }}
+                  {{ timesheetWorkLabel(entry) }}
                   <div
                     v-if="entry.job"
                     class="text-caption text-medium-emphasis"
@@ -491,21 +491,6 @@ function workLabel(entry: TimesheetEntry) {
                 </td>
                 <td class="text-end font-weight-medium">
                   {{ entry.total_hours.toFixed(1) }}
-                </td>
-                <td>
-                  <VChip
-                    size="small"
-                    label
-                    :color="timesheetStatusColor(entry.status)"
-                  >
-                    {{ timesheetStatusLabel(entry.status) }}
-                  </VChip>
-                  <div
-                    v-if="entry.status === 'queried' && entry.review_note"
-                    class="text-caption text-warning"
-                  >
-                    {{ entry.review_note }}
-                  </div>
                 </td>
                 <td>
                   <VChip
@@ -565,6 +550,7 @@ function workLabel(entry: TimesheetEntry) {
       :default-date="editingEntry?.work_date ?? weekStart"
       :lists="lists"
       :jobs="jobs"
+      :staff-unit-id="targetStaffId"
       @saved="loadSheet"
       @list-created="item => lists.push(item)"
     />
@@ -578,7 +564,7 @@ function workLabel(entry: TimesheetEntry) {
       @cancel="deleteOpen = false"
       @clear-error="deleteError = ''"
     >
-      {{ deleteTarget?.work_date }} · {{ deleteTarget ? workLabel(deleteTarget) : '' }} · {{ deleteTarget?.total_hours }} h
+      {{ deleteTarget?.work_date }} · {{ deleteTarget ? timesheetWorkLabel(deleteTarget) : '' }} · {{ deleteTarget?.total_hours }} h
     </AttendanceConfirmDialog>
   </VContainer>
 </template>

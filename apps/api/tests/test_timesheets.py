@@ -197,33 +197,79 @@ async def test_submit_locks_lines_and_picks_approver(client: AsyncClient):
     assert blocked.status_code == 409
 
 
-async def test_staff_edits_the_timesheet_header(client: AsyncClient):
-    ctx = await _setup(client)
-    grades = await _list(client, ctx["gm"], "grade")
-    grade_id = next(iter(grades.values()))["id"]
-    code = f"MW-{uuid.uuid4().hex[:4]}"
-    saved = await client.patch(
-        "/api/timesheets/mine/profile",
-        json={
-            "full_name": "May Wong",
-            "code": code,
-            "audit_grade_id": grade_id,
-            "default_approver_id": ctx["approver"]["id"],
-        },
-        headers=_h(ctx["token"]),
-    )
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["full_name"] == "May Wong"
-    assert saved.json()["code"] == code
-    assert saved.json()["audit_grade_id"] == grade_id
-    assert saved.json()["default_approver_id"] == ctx["approver"]["id"]
+async def _grade(client: AsyncClient, gm: str, staff: dict, label: str) -> None:
+    grades = (await client.get("/api/job-lists", params={"list_key": "grade"}, headers=_h(gm))).json()
+    grade_id = next(row["id"] for row in grades if row["label"] == label)
+    resp = await client.patch(f"/api/staff-profiles/{staff['id']}", json={"audit_grade_id": grade_id}, headers=_h(gm))
+    assert resp.status_code == 200, resp.text
 
-    own = await client.patch(
-        "/api/timesheets/mine/profile",
-        json={"full_name": "May Wong", "code": code, "default_approver_id": ctx["staff"]["id"]},
+
+async def test_header_comes_from_staff_record(client: AsyncClient):
+    ctx = await _setup(client)
+    await _grade(client, ctx["gm"], ctx["staff"], "Audit Senior")
+    week = await client.get(
+        "/api/timesheets/mine", params={"date_from": "2026-03-02", "date_to": "2026-03-08"}, headers=_h(ctx["token"])
+    )
+    assert week.json()["staff"]["audit_grade"] == "Audit Senior"
+    assert week.json()["staff"]["code"] == ctx["staff"]["code"]
+
+    access = (await client.get("/api/timesheets/access", headers=_h(ctx["token"]))).json()
+    assert access["can_view_team"] is False
+    assert [row["id"] for row in access["staff"]] == [ctx["staff"]["id"]]
+
+    removed = await client.patch(
+        "/api/timesheets/mine/profile", json={"full_name": "X", "code": "X"}, headers=_h(ctx["token"])
+    )
+    assert removed.status_code >= 400
+
+
+async def test_manager_grade_fills_in_for_team(client: AsyncClient):
+    ctx = await _setup(client)
+    await _grade(client, ctx["gm"], ctx["manager"], "Audit Manager")
+    manager_token = await _login_as_staff(client, ctx["gm"], ctx["team"], ctx["manager"])
+    on_behalf = {"staff_unit_id": ctx["staff"]["id"]}
+
+    access = (await client.get("/api/timesheets/access", headers=_h(manager_token))).json()
+    assert access["can_view_team"] is True
+    assert access["can_review_team"] is False
+    assert {ctx["staff"]["id"], ctx["manager"]["id"]} <= {row["id"] for row in access["staff"]}
+
+    line = await client.post(
+        "/api/timesheets/mine", params=on_behalf, json=_chargeable(ctx, "2026-03-09"), headers=_h(manager_token)
+    )
+    assert line.status_code == 201, line.text
+    assert line.json()["staff_unit_id"] == ctx["staff"]["id"]
+    assert line.json()["entered_by"]["username"].startswith("ts_")
+
+    submitted = await client.post(
+        "/api/timesheets/mine/submit",
+        params=on_behalf,
+        json={"date_from": "2026-03-09", "date_to": "2026-03-09"},
+        headers=_h(manager_token),
+    )
+    assert submitted.status_code == 200, submitted.text
+
+    report = await client.get(
+        "/api/timesheets/review", params={"scope": "all", "status": "any"}, headers=_h(manager_token)
+    )
+    assert report.status_code == 200
+    assert line.json()["id"] in {row["id"] for row in report.json()}
+
+    other = await _setup(client)
+    blocked = await client.get(
+        "/api/timesheets/mine",
+        params={"date_from": "2026-03-02", "date_to": "2026-03-08", "staff_unit_id": other["staff"]["id"]},
+        headers=_h(manager_token),
+    )
+    assert blocked.status_code == 403
+
+    junior = await client.get(
+        "/api/timesheets/mine",
+        params={"date_from": "2026-03-02", "date_to": "2026-03-08", "staff_unit_id": ctx["manager"]["id"]},
         headers=_h(ctx["token"]),
     )
-    assert own.status_code == 422
+    assert junior.status_code == 403
+    assert (await client.get("/api/timesheets/review", params={"scope": "all"}, headers=_h(ctx["token"]))).status_code == 403
 
 
 async def test_cannot_touch_other_staff_lines(client: AsyncClient):
