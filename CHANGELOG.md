@@ -14,6 +14,7 @@
 
 ### 新增
 
+- **Job Management 第 6 步：Dashboard**（CPA 工時）：`/api/timesheets/dashboard` 按期間、Team、Staff、Job 計總時數、收費、PIE、OT、使用率及警示；每人另計培訓時數及 OTL 結餘；每個 Job 比較累計時數與預算。Admin 看自己 Team，其他帳號只看自己。新頁 `/attendance/job-management/dashboard`。
 - **Job Management 第 5 步：Review**（CPA 工時）：`/api/timesheets/review` 列出審批人是自己的行，Admin 另可看自己 Team 的全部行。可勾選多行 Approve 或 Query（Query 必須寫備註），員工改好後再提交。不可審自己的行。Admin 可逐行設 HR status。新頁 `/attendance/job-management/review`。
 - **Job Management 第 4 步：My Timesheet**（CPA 工時）：migration 066 加 `timesheet_entries`。已連 Staff 的帳號按週記工時，收費行必須有自己 Team 的 Active Job、角色、階段及工作內容；非收費行選活動。存檔時抄下審計職級；Submit week 提交並按規則定審批人。頁面顯示總時數、收費、PIE、OT、使用率及合規警示（過了歸檔日、EQR 在報告日後、報告日後非第 6 階段、逾期提交或未提交、當日超過 8 小時）。新頁 `/attendance/job-management/my-timesheet`。見手冊 §1.16、§10.4。
 - **Job Management 第 3 步：Jobs**（CPA 工時）：migration 065 加 `jobs`，每個 Job 屬於一位 Client 及一個 Team，編號同 Team 內唯一，有負責合夥人、EQR、經理、預算工時、報告日；歸檔截止日（報告日 + 60 日）自動計算。`/api/jobs` 辦公室帳號可看自己 Team，Admin 可新增修改刪除。新頁 `/attendance/job-management/jobs`，版面同 Client Management。有 Job 的 Client 及 Team 不可刪除。

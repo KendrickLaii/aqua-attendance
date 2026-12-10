@@ -172,6 +172,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `GET /api/timesheets/review` | `scope=mine`：已連 Staff 的帳號，只見審批人是自己的行；`scope=all`：Admin，只見登記 Team 在自己 Team 內的員工（superadmin 全部），最多 1000 行 |
 | `POST /api/timesheets/review/approve`、`/query` | 該行審批人或管該 Team 的 Admin；不可審自己的行（**403**）；只可審 Submitted 行（**409**）；Query 必須寫備註（**422**） |
 | `PATCH /api/timesheets/review/{id}/hr` | Admin，只限自己 Team |
+| `GET /api/timesheets/dashboard` | Admin：登記 Team 在自己 Team 內的員工（`location_id` 要是自己 Team，否則 **403**）；其他帳號只見自己的行（未連 Staff **409**）。期間最多 366 日 |
 | `GET/POST /api/invoice-jobs`、`DELETE /api/invoice-jobs/{id}` | Admin。CPA 發票行 JOB 下拉。同名（不分大小寫）POST 回已有列；刪除只移走選項，已印發票的字保留 |
 | `GET/POST/PATCH/DELETE /api/inventory/...` | Admin（`admin`／`superadmin`，同其他 Admin 端點一致）；`INVENTORY_ENABLED=false` 時全部 **404** |
 | `GET/POST /api/inventory/warehouses`、`PATCH/DELETE /api/inventory/warehouses/{id}` | Admin；被引用時 DELETE **409**（改為停用）；code 重複 **409** |
@@ -541,18 +542,19 @@ CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_D
 - Jobs（`/attendance/job-management/jobs`，065）：畫面照 Client Management（標題、Refresh／Add Job、搜尋＋Team＋Status 篩選、表格、分頁、900px 表單）。欄位：Team、Client（`unit_type = student`）、Job code（同 Team 內不分大小寫唯一，409）、Engagement type & period、Entity category（PIE／Non-PIE）、Stock code、Year end（文字，如 31-Dec）、Engagement partner／EQR／Engagement manager（Staff，可空）、Budget hours、Audit report date、Status（Active／Closed）、Notes。Archive by = 報告日 + 60 日，API 計算不儲存；已過期而 Job 仍 Active 時紅字。辦公室帳號可看自己 Team 的 Job，新增／修改／刪除限 Admin。有 Job 的 Client 及 Team 不可刪除（409）。
 - My Timesheet（`/attendance/job-management/my-timesheet`，066）：登入帳號要先連 Staff，否則頁面顯示提示。按週顯示（星期一開始），頂部 6 張卡：總時數、收費、PIE、OT、使用率、警示數。每行存在 `timesheet_entries`：日期、類別、Job 或活動、角色、階段、工作地點、正常及 OT 時數（0.1 小時）、工作內容，另抄下存檔時的審計職級。收費類別必須選自己 Team 的 Active Job、角色及階段（不可 N/A）及工作內容，活動清空；非收費類別必須選屬於該類別的活動，Job 清空。每行合計大於 0 且不超過 24。Draft 及 Queried 可改可刪；Submit week 一次提交該週所有 Draft／Queried 行，提交時按規則定審批人並清除上次的審批結果。
 - Review（`/attendance/job-management/review`）：審批人在提交時決定（`services/timesheets.py` `pick_approver`）：角色 assistant／senior／specialist → 該 Job 經理；manager → 該 Job 負責合夥人；其他（合夥人、EQR、非收費）→ 本人預設審批人；結果是本人或找不到時留空，只出現在 Admin 的 All lines。頁面有 Assigned to me／All lines（Admin）、狀態及日期篩選；勾選後 Approve（備註可空）或 Query（必須寫備註，員工在 My Timesheet 看到並可修改後再提交）。Admin 另可逐行設 HR status（Lists 的人事狀態），與審批狀態獨立。
-- 合規檢查（My Timesheet 及 Review 都顯示，API 計算不儲存）：過了歸檔截止日、EQR 在報告日後、報告日後非第 6 階段、提交比工作日遲超過 10 日或超過 10 日仍未提交、當日正常工時合計超過 8 小時。所有問題一次列出，只作提示，不擋提交。缺 Job、角色、階段、工作內容或 0 小時在存檔時已擋。
+- Dashboard（`/attendance/job-management/dashboard`）：篩選期間（預設本月）、Team、Staff（兩者只限 Admin）、Job，及是否包括 Draft（預設不包括）。Team 按員工的登記 Team 篩選，所以非收費行亦計入。頂部 6 張卡同 My Timesheet。By staff：總時數、收費、使用率、OT、OTL taken（活動 `lv_otl`）、OTL balance（期間 OT 減 OTL taken）、Training（類別 `nc_cpd`）、警示數；補假及培訓只按人計。Budget vs actual：每個 Job 期間時數、To date（該 Job 所有行，不受期間及員工篩選）、預算及剩餘，超支紅字。另列最多 200 行有警示的行。Admin 看自己 Team 的員工，其他帳號只看自己。
+- 合規檢查（My Timesheet、Review 及 Dashboard 都顯示，API 計算不儲存）：過了歸檔截止日、EQR 在報告日後、報告日後非第 6 階段、提交比工作日遲超過 10 日或超過 10 日仍未提交、當日正常工時合計超過 8 小時。所有問題一次列出，只作提示，不擋提交。缺 Job、角色、階段、工作內容或 0 小時在存檔時已擋。
 
-**資料關係（規劃）**：Client（沿用 Client Management）→ Job（屬於一位 Client 及一個 Team）→ 工時（一位 Staff 在某日為某 Job 或非收費活動記的時數）。登入帳號 `users` 可連一位 Staff（一對一），連了才可以填工時及審批。
+**資料關係**：Client（沿用 Client Management）→ Job（屬於一位 Client 及一個 Team）→ 工時（一位 Staff 在某日為某 Job 或非收費活動記的時數）。登入帳號 `users` 可連一位 Staff（一對一），連了才可以填工時及審批。
 
-**規劃中的頁面**（按次序，每步一個 PR）
+**頁面次序**（每步一個 commit，全部已做）
 
 1. Guide（已做）。
 2. Lists（已做）：審計職級、專案角色、工時類別、審計階段、工作地點、人事狀態、非收費活動。全公司共用。規則要用的項目（收費類別、質量覆核角色、第 6 階段、補假、培訓等）有固定代號，只可改名不可刪。
 3. Jobs（已做）：畫面同 Client Management。欄位：Client、Team、編號（同 Team 內唯一）、上市或非上市、股票代號、專案類型與年度、年結日、負責合夥人、質量覆核、經理（三者選 Staff）、預算工時、報告日期；歸檔截止日 = 報告日 + 60 日，只顯示。同時在 Staff 表單加審計職級及預設審批人，在 Users 頁加「對應員工」。現有 Position 不改。
 4. My Timesheet（已做）。
 5. Review（已做）。
-6. Dashboard：篩選期間、Team、員工、Job。補假結餘及培訓時數只按人計。
+6. Dashboard（已做）。
 
 **與 Excel 的差別**：Excel 原本漏了「收費行沒有 Job」及「未提交逾期」，系統已補上（見上面合規檢查）；Excel 第 9 行多出的日期（2026-12-14）不跟。
 
