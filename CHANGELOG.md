@@ -14,6 +14,8 @@
 
 ### 新增
 
+- **Job Management 第 5 步：Review**（CPA 工時）：`/api/timesheets/review` 列出審批人是自己的行，Admin 另可看自己 Team 的全部行。可勾選多行 Approve 或 Query（Query 必須寫備註），員工改好後再提交。不可審自己的行。Admin 可逐行設 HR status。新頁 `/attendance/job-management/review`。
+- **Job Management 第 4 步：My Timesheet**（CPA 工時）：migration 066 加 `timesheet_entries`。已連 Staff 的帳號按週記工時，收費行必須有自己 Team 的 Active Job、角色、階段及工作內容；非收費行選活動。存檔時抄下審計職級；Submit week 提交並按規則定審批人。頁面顯示總時數、收費、PIE、OT、使用率及合規警示（過了歸檔日、EQR 在報告日後、報告日後非第 6 階段、逾期提交或未提交、當日超過 8 小時）。新頁 `/attendance/job-management/my-timesheet`。見手冊 §1.16、§10.4。
 - **Job Management 第 3 步：Jobs**（CPA 工時）：migration 065 加 `jobs`，每個 Job 屬於一位 Client 及一個 Team，編號同 Team 內唯一，有負責合夥人、EQR、經理、預算工時、報告日；歸檔截止日（報告日 + 60 日）自動計算。`/api/jobs` 辦公室帳號可看自己 Team，Admin 可新增修改刪除。新頁 `/attendance/job-management/jobs`，版面同 Client Management。有 Job 的 Client 及 Team 不可刪除。
 - **Job Management 員工連結**：migration 064 加 `users.staff_unit_id`（一個帳號對一位 Staff），Users 頁可選 Staff record；Staff 表單加 Audit grade 及 Default approver。只在 CPA 而且 Job Management 開時顯示。有員工用的職級不可刪除。
 - **Job Management 第 2 步：Lists**（CPA 工時）：migration 063 加 `job_list_items`，放審計職級、專案角色、工時類別、審計階段、工作地點、人事狀態、非收費及假期代號。`GET /api/job-lists`（辦公室帳號）第一次讀時寫入 Excel 的預設值；新增、修改、刪除限 Admin。內置項目只可改名、改次序。新頁 `/attendance/job-management/lists`（Admin）。見手冊 §1.16、§10.4。
