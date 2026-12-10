@@ -76,7 +76,12 @@ cd deploy/
 - 開嘅方法：`.env` 設 `INVENTORY_ENABLED=true` + compose 檔有嗰行 env。**注意**：兩台伺服器嘅 `deploy/` 部署方式唔同——測試機（`Ubuntu-testing-deploy`）係 git clone（`~/juku-attendance`），用 `git pull` 更新 compose；生產（`Ubuntu-Aqua-Attendance`）係手工複製（`~/aqua-attendance/deploy`），`update.sh` 只 pull images，唔會更新 compose——舊版 compose 要手加 `INVENTORY_ENABLED: ${INVENTORY_ENABLED:-false}` 呢行先 work。
 - 現況（2026-12-03）：`Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image。CPA demo 同補習社拉本 repo `:main`，`INVENTORY_ENABLED` 預設 `false`。
 - 關嗰陣：`/api/inventory/*` 全部 404；web 側欄冇 Inventory 群組。
-- 驗證：`curl -s http://localhost/api/features` → `{"inventory":true|false}`（或者瀏覽器開 `<site>/api/features`）。
+- 驗證：`curl -s http://localhost/api/features` → `{"inventory":true|false,"job_management":true|false}`（或者瀏覽器開 `<site>/api/features`）。
+
+### `JOB_MANAGEMENT_ENABLED`（Job Management，CPA 工時）
+
+- 只在 CPA demo（`35.73.36.116`）開。補習社不設，品牌 `aqua` 亦會隱藏側欄。
+- 開的方法：`.env` 設 `JOB_MANAGEMENT_ENABLED=true`，並在伺服器的 `docker-compose.prod.yml` 的 `api.environment` 手動加 `JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}`（手工複製的 compose 不會自動更新）。細節見手冊 §1.16。
 
 ## 檔案說明
 

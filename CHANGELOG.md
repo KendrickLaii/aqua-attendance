@@ -14,6 +14,7 @@
 
 ### 新增
 
+- **Job Management 第 1 步：Guide**（CPA 工時）：runtime flag `JOB_MANAGEMENT_ENABLED`（預設 `false`），`GET /api/features` 加 `job_management`。側欄加 Job Management 群組，現時只有 Guide（`/attendance/job-management/guide`），所有登入角色可開。品牌 `aqua` 隱藏這組。`deploy/docker-compose.prod.yml` 加 `JOB_MANAGEMENT_ENABLED`。見手冊 §1.16。
 - ABC 借項通知單的 DEBIT NOTE 標題加底線，簽名公司名下面加一條橫線。
 - CPA 列印視窗有四個按鈕：DRJ／ABC，各有 Version 1（Full）同 Version 2（價錢同數量）。版面由按鈕決定，唔再讀 `debit_note_template`。信頭、匯款、`invoice_payment` 仍然讀這張單所屬 Team 的 Extra Details，所以可以用 DRJ 版面配 ABC 的 JSON。ABC 版用該 Team 已上傳的 logo；D/N no. 直接印發票編號；日期寫成 `November 2, 2026`；Attn 印監護人 1 的姓名，地址欄印在 Attn 下面；表格高度同 DRJ；頁尾唔印 DRJ 圖。
 - 員工更表登入卡加 Back to sign in，返回 ERP 登入頁。

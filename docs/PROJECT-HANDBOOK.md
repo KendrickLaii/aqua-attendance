@@ -13,6 +13,8 @@
    - [1.12 員工更表](#112-員工更表)
    - [1.13 出勤彙總與薪資](#113-出勤彙總與薪資)
    - [1.14 Inventory 模組](#114-inventory-模組2026-10-27-推翻原決定)
+   - [1.15 品牌](#115-品牌per-server-brand)
+   - [1.16 Job Management](#116-job-managementcpa-工時)
 2. [本地開發與快速開始](#2-本地開發與快速開始)
 3. [生產部署](#3-生產部署)
 4. [CI/CD 說明](#4-cicd-說明)
@@ -160,7 +162,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `POST /api/uploads` | Admin |
 | `GET /api/uploads/{key}` | 無（UUID 路徑；上傳仍要 admin） |
 | `GET /api/health` | 無。DB 連不上回 503 `Database unavailable`（細節只寫 log） |
-| `GET /api/features` | 無（feature flags；`{"inventory": bool}`） |
+| `GET /api/features` | 無（feature flags；`{"inventory": bool, "job_management": bool}`） |
 | `GET /api/branding` | 無（per-server 品牌；`{"brand": "aqua"}`，見 §1.15） |
 | `GET/POST /api/invoice-jobs`、`DELETE /api/invoice-jobs/{id}` | Admin。CPA 發票行 JOB 下拉。同名（不分大小寫）POST 回已有列；刪除只移走選項，已印發票的字保留 |
 | `GET/POST/PATCH/DELETE /api/inventory/...` | Admin（`admin`／`superadmin`，同其他 Admin 端點一致）；`INVENTORY_ENABLED=false` 時全部 **404** |
@@ -191,6 +193,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `INVENTORY_ALERTS_ENABLED` | `true` | 低庫存提示 loop 開關；要 `INVENTORY_ENABLED` 都係 true 先生效 |
 | `INVENTORY_INVOICE_OVERDUE_DAYS` | `30` | Inventory 發票過期日數 |
 | `INVENTORY_ALERT_INTERVAL_HOURS` | `24` | 庫存提示 loop 間隔（小時） |
+| `JOB_MANAGEMENT_ENABLED` | `false` | Job Management runtime flag（§1.16）；`/api/features` 回 `job_management`。只在 CPA demo 開 |
 
 **Web** (`apps/web/.env`)：`VITE_ATTENDANCE_API_URL` = `http://localhost:8000/api`（生產 image 在 build 時烘焙）
 
@@ -516,6 +519,29 @@ API（AdminOnly，仍受 `INVENTORY_ENABLED` 把關）：
 
 同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，用字同版面嘅覆寫對 aqua 係 no-op；標誌係盈達。demo 機設 `APP_BRAND=cpa`（用字仍然係 placeholder）。補習社（`aqua`）側欄、登入頁、載入畫面同瀏覽器圖示用盈達標誌（`apps/web/public/brands/yingda-logo.png`）。CPA 側欄同登入頁仍然用 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`）。`index.html` 載入畫面同未載入品牌前的圖示係盈達；CPA 要等 `GET /api/branding` 返回先換成 E。手機 app 的 icon、splash 同登入標誌跟 `EXPO_PUBLIC_APP_VARIANT`：`aqua` 用盈達（`apps/mobile/assets/logo-aqua.png`），`cpa` 用 E（`apps/mobile/assets/logo.png`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
 
+### 1.16 Job Management（CPA 工時）
+
+CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_Daily_Timesheet_Template.xlsx`（AFRC 巡查及 HKSQM 1／2）。只給 CPA 用。
+
+**開關**：API env `JOB_MANAGEMENT_ENABLED`（預設 `false`），`GET /api/features` 回 `job_management`。Web `useFeatureFlags().featureFlags.jobManagement` 為 `false` 時，側欄不顯示 Job Management 群組，進入 `/attendance/job-management/*` 會被 router guard 導回 dashboard。品牌 `aqua` 的 `hiddenRoutes` 亦包含 `attendance-job-management`，所以補習社即使誤開也看不到。
+
+**已做**
+
+- Guide（`/attendance/job-management/guide`）：靜態說明頁，所有登入角色可開。內容取自 Excel 第 1 張並改寫成系統做法：開始前、填寫工時、狀態、誰審批、各職級要寫多細、合規檢查、為何要記錄工時。中英並列，英文為主。
+
+**資料關係（規劃）**：Client（沿用 Client Management）→ Job（屬於一位 Client 及一個 Team）→ 工時（一位 Staff 在某日為某 Job 或非收費活動記的時數）。登入帳號 `users` 可連一位 Staff（一對一），連了才可以填工時及審批。
+
+**規劃中的頁面**（按次序，每步一個 PR）
+
+1. Guide（已做）。
+2. Lists：審計職級、專案角色、工時類別、審計階段、工作地點、人事狀態、非收費活動。全公司共用。規則要用的項目（收費類別、質量覆核角色、第 6 階段、補假、培訓等）有固定代號，只可改名不可刪。
+3. Jobs：畫面同 Client Management。欄位：Client、Team、編號（同 Team 內唯一）、上市或非上市、股票代號、專案類型與年度、年結日、負責合夥人、質量覆核、經理（三者選 Staff）、預算工時、報告日期；歸檔截止日 = 報告日 + 60 日，只顯示。同時在 Staff 表單加審計職級及預設審批人，在 Users 頁加「對應員工」。現有 Position 不改。
+4. My Timesheet：每日每 Job 一行；只列自己 Team 的進行中 Job。存檔時抄下當時的審計職級。狀態 Draft → Submitted → Approved／Queried；已提交不可改，Queried 退回修改，Approved 鎖定。
+5. Review：審批人由規則決定。收費行：助理或高級 → 該 Job 經理；經理 → 該 Job 負責合夥人；合夥人或質量覆核 → 本人預設審批人。非收費或假期 → 本人預設審批人。管理員另有全部待審（含找不到審批人的行）。人事核對為獨立欄位。
+6. Dashboard：篩選期間、Team、員工、Job。補假結餘及培訓時數只按人計。
+
+**合規檢查（規劃）**：收費行缺 Job、角色、階段或工作內容；工時為 0；報告日後只准第 6 階段；質量覆核在報告日後；過了歸檔截止日；提交比工作日遲超過 10 日或超過 10 日仍未提交；當日正常工時合計超過標準日（預設 8 小時）只作提示。一次列出所有問題。Excel 原本漏了「收費行沒有 Job」及「未提交逾期」，系統要補上。
+
 ---
 
 ## 2. 本地開發與快速開始
@@ -683,6 +709,7 @@ Windows 無 OpenSSL：使用 WSL/Git Bash，或 PowerShell：
 | `SECRET_KEY` / `QR_SECRET` | 兩組 `openssl rand -hex 32` |
 | `CORS_ORIGINS` | `https://app.yourdomain.com` |
 | `INVENTORY_ENABLED` | （可選，預設 `false`）Inventory 已在測試機同本地關掉，之後會移除（§5 #L13）。生產維持唔設 |
+| `JOB_MANAGEMENT_ENABLED` | （可選，預設 `false`）只在 CPA demo 設 `true`。手工複製的 compose 要先在 `api.environment` 加 `JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}`（§1.16） |
 
 API 會把上傳圖片寫進 Docker volume `uploads`（container 內 `/data/uploads`）。重新套用 `docker-compose.prod.yml` 後才會掛上；未掛 volume 則下次佈署圖會消失。
 
