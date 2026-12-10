@@ -17,7 +17,7 @@
 
 - 側欄 Staff Management 下面新增 Job Management，用來記錄每日工時和審批，格式跟 AFRC Daily Timesheet Excel 一樣
 - 先看 Policy Guide。What to do 分頁按步驟說明要按哪一頁
-- 現時有一套示範資料（Team Audit，Client 編號以 CCTH- 開頭），可以用來試用，之後會刪除
+- 現時有一套示範資料可以試用，之後會刪除。示範資料都在 Demo Team，名稱後面有 (Demo)，Staff 和 Client 編號以 CCTH-DEMO- 開頭，Engagement 編號以 DEMO- 開頭，請不要用來記錄真實工時
 
 ### Engagement Master
 

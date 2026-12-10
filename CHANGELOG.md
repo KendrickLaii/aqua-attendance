@@ -19,7 +19,7 @@
 - **Job Management 表單**：專案、工時列和新增清單的對話框改為欄位名稱在輸入框上方，並按 Engagement、People、日期分組。Client 的 Entity Category 與 HKEX Stock Code 移到基本資料後面。新增按鈕帶圖示。
 - **Policy Guide**：正文改跟 Excel 第 1 張的三節，並在六步使用說明加上畫面示意。開頭的操作步驟和例子保留。各頁表格標題與換行統一。說明頁再分成 What to do、Regulatory purpose、How to record 三個分頁。
 - **本地示範帳號**：admin 連到員工 May Wong，superadmin 連到經理 Kenneth Ho。2026-12-07 那週有已提交的工時，Approvals 和 All Timesheets 預設看得到。
-- **`seed_job_demo.py`**：Excel 路徑改由指令帶入。資料庫不在 localhost 時必須加 `--server`，否則直接退出；`--server` 不動 admin／superadmin，`ccth.*` 用隨機密碼。新增 `--remove` 刪除整套示範（手冊 §1.8）。
+- **`seed_job_demo.py`**：Excel 路徑改由指令帶入。資料庫不在 localhost 時必須加 `--server`，否則直接退出；`--server` 不動 admin／superadmin，`demo.*` 用隨機密碼。新增 `--remove` 刪除整套示範（手冊 §1.8）。示範資料全部標明：Team 叫 Demo Team（`CCTH-DEMO`），Staff 和 Client 編號用 `CCTH-DEMO-`、名稱後加 `(Demo)`，Engagement 編號用 `DEMO-`，登入用 `demo.*`。
 - **Job Management 側欄**：群組移到 Staff Management 下面。頁面次序改為 Policy Guide、Reference Lists、Engagement Master、Daily Timesheet、Approvals、All Timesheets、Summary Dashboard。Review 改名 Approvals，All lines 改名 All Timesheets。
 - **Job Management 欄名跟 Excel**：側欄改為 Policy Guide、Daily Timesheet、Summary Dashboard、Engagement Master、Reference Lists。表單和表格用 Excel 的欄名，例如 HKEX Stock Code、FYE、Engagement / Activity ID、Entity Category (AFRC)。
 

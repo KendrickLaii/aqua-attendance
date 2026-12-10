@@ -220,7 +220,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | 角色 | `user`（被指派 Team 的日常資料）、`admin`（該 Team 的負責人：薪資含刪除、更表、自己 Team 的 `user` 登入帳號）、`superadmin`（全部 Team 的支援：全部帳號、Audit Logs、刪 Team、刪帳號） |
 | 示範據點 | 例如香港分校（`HK-CWB`、`HK-MK` 等，以 `seed.py` 為準） |
 | 示範人員 | 例如 `STAFF-001`（staff）、`STU-001`（student）；另含彙總／薪資測試資料 |
-| Job Management 示範 | `python seed_job_demo.py <AFRC Excel>` 讀 Excel 第 5 和第 3 張，建立 Team `CCTH`、`CCTH-*` Staff 和 Client、`ccth.*` 登入、Engagement 和工時。只會取代自己建立的資料。本地時 admin 連到 May Wong、superadmin 連到 Kenneth Ho；資料庫不在 localhost 時要加 `--server`，這時不動 admin／superadmin，改由 `ccth.may`、`ccth.kenneth` 登入，所有 `ccth.*` 共用一個隨機密碼（只印在畫面）。`--remove` 刪除整套示範 |
+| Job Management 示範 | `python seed_job_demo.py <AFRC Excel>` 讀 Excel 第 5 和第 3 張，建立 Team Demo Team（`CCTH-DEMO`）、`CCTH-DEMO-*` Staff 和 Client（名稱後加 `(Demo)`）、`DEMO-*` Engagement、`demo.*` 登入和工時。只會取代自己建立的資料，舊版的 `CCTH`／`CCTH-*`／`ccth.*` 示範也會一併清走。本地時 admin 連到 May Wong、superadmin 連到 Kenneth Ho；資料庫不在 localhost 時要加 `--server`，這時不動 admin／superadmin，改由 `demo.may`、`demo.kenneth` 登入，所有 `demo.*` 共用一個隨機密碼（只印在畫面）。`--remove` 刪除整套示範 |
 
 **生產環境務必在 seed 後立即修改所有預設密碼；公開文件請勿列出實際密碼。**
 
