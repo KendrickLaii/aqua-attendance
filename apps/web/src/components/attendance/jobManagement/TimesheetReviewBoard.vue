@@ -180,23 +180,25 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
     <div class="text-body-2 text-medium-emphasis mb-3">
       {{ entries.length }} lines · {{ totalHours.toFixed(1) }} h · {{ alertCount }} alerts
     </div>
-    <div class="jm-toolbar mb-2">
-      <VBtnToggle
-        v-if="isAdmin"
-        v-model="view"
-        mandatory
-        density="compact"
-        color="primary"
-        variant="outlined"
+    <VBtnToggle
+      v-if="isAdmin"
+      v-model="view"
+      class="jm-view-toggle mb-3"
+      mandatory
+      density="compact"
+      color="primary"
+      variant="outlined"
+      divided
+    >
+      <VBtn
+        v-for="option in viewOptions"
+        :key="option.value"
+        :value="option.value"
       >
-        <VBtn
-          v-for="option in viewOptions"
-          :key="option.value"
-          :value="option.value"
-        >
-          {{ option.title }}
-        </VBtn>
-      </VBtnToggle>
+        {{ option.title }}
+      </VBtn>
+    </VBtnToggle>
+    <div class="jm-toolbar mb-2">
       <VSelect
         v-model="statusFilter"
         class="jm-field"
@@ -477,6 +479,23 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
 
 <style scoped lang="scss">
 @use "@/components/attendance/jobManagement/job-tables.scss";
+.jm-view-toggle.v-btn-group {
+  width: fit-content;
+  max-width: 100%;
+  block-size: auto;
+  padding: 4px;
+
+  :deep(.v-btn.v-btn--density-compact) {
+    flex: 0 0 auto;
+    max-inline-size: none;
+    inline-size: auto !important;
+    block-size: auto !important;
+    min-block-size: 36px;
+    padding-inline: 16px !important;
+    white-space: nowrap;
+  }
+}
+
 .jm-toolbar {
   display: flex;
   flex-wrap: wrap;
