@@ -10,7 +10,7 @@ import DateRangePresets from '@/components/attendance/jobManagement/DateRangePre
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { toIsoDate } from '@/utils/shiftDisplay'
-import { enteredOnBehalfBy, timesheetStatusColor, timesheetStatusLabel, weekdayLabel } from '@/utils/timesheetDisplay'
+import { approvedByLabel, dateOnly, enteredOnBehalfBy, timesheetStatusColor, timesheetStatusLabel, weekdayLabel } from '@/utils/timesheetDisplay'
 
 definePage({ meta: {} })
 
@@ -109,17 +109,6 @@ async function loadReport() {
 }
 
 watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
-
-function dateOnly(value: string | null) {
-  return value ? value.slice(0, 10) : '—'
-}
-
-function approvedBy(entry: TimesheetEntry) {
-  if (entry.status === 'approved')
-    return entry.reviewed_by?.full_name || entry.reviewed_by?.username || '—'
-
-  return entry.approver ? `${entry.approver.full_name} (pending)` : 'Admin (pending)'
-}
 </script>
 
 <template>
@@ -317,7 +306,7 @@ function approvedBy(entry: TimesheetEntry) {
                   {{ entry.total_hours.toFixed(1) }}
                 </td>
                 <td>{{ dateOnly(entry.submitted_at) }}</td>
-                <td>{{ approvedBy(entry) }}</td>
+                <td>{{ approvedByLabel(entry) }}</td>
                 <td>{{ entry.status === 'approved' ? dateOnly(entry.reviewed_at) : '—' }}</td>
                 <td>{{ entry.hr_status?.label ?? '—' }}</td>
                 <td>

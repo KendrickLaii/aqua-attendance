@@ -24,6 +24,18 @@ export function timesheetStatusColor(status: TimesheetStatus): string | undefine
 }
 
 /** Engagement / Activity ID with the company or activity name, as on the Excel sheet. */
+export function dateOnly(value: string | null): string {
+  return value ? value.slice(0, 10) : '—'
+}
+
+/** Reviewer once approved; otherwise the assigned approver, still pending. */
+export function approvedByLabel(entry: TimesheetEntry): string {
+  if (entry.status === 'approved')
+    return entry.reviewed_by?.full_name || entry.reviewed_by?.username || '—'
+
+  return entry.approver ? `${entry.approver.full_name} (pending)` : 'Admin (pending)'
+}
+
 export function timesheetWorkLabel(entry: TimesheetEntry): string {
   if (entry.job)
     return `${entry.job.code} · ${entry.job.client?.full_name ?? ''}`

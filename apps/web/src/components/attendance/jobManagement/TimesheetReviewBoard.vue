@@ -13,10 +13,11 @@ import {
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 import {
+  approvedByLabel,
+  dateOnly,
   enteredOnBehalfBy,
   timesheetStatusColor,
   timesheetStatusLabel,
-  timesheetWorkLabel,
   weekdayLabel,
 } from '@/utils/timesheetDisplay'
 
@@ -293,21 +294,33 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
               </th>
               <th>Status</th>
               <th>Staff / Partner Name</th>
+              <th>Firm Grade / Position</th>
               <th>Work Date</th>
+              <th>Day</th>
+              <th>Time Category</th>
               <th>Engagement / Activity ID</th>
+              <th>Client Code</th>
+              <th>Company / Non-Chargeable Name</th>
+              <th>PIE / Non-PIE (AFRC)</th>
+              <th>Engagement Type & Period</th>
               <th>Role on Engagement</th>
               <th>Audit Phase (AFRC Annex D)</th>
-              <th>Work Performed / WP Ref</th>
+              <th>Work Performed / Audit Area & WP Ref</th>
+              <th>Work Location</th>
               <th class="text-end">
                 Normal Hours
               </th>
               <th class="text-end">
                 Overtime (OT) Hours
               </th>
-              <th>AFRC Compliance Check</th>
-              <th v-if="isAdmin">
-                HR / Admin Verified
+              <th class="text-end">
+                Total Actual Hours
               </th>
+              <th>Monday Submission Date</th>
+              <th>Approved By (Mgr / EP / QMP)</th>
+              <th>Approval Date</th>
+              <th>HR / Admin Verified</th>
+              <th>AFRC Compliance Check</th>
             </tr>
           </thead>
           <tbody>
@@ -343,7 +356,7 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
               <td>
                 {{ entry.staff?.full_name ?? '—' }}
                 <div class="text-caption text-medium-emphasis">
-                  {{ entry.staff?.code }} · Approved By: {{ entry.approver?.full_name ?? 'Admin' }}
+                  {{ entry.staff?.code }}
                 </div>
                 <div
                   v-if="enteredOnBehalfBy(entry)"
@@ -352,31 +365,59 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
                   Entered by {{ enteredOnBehalfBy(entry) }}
                 </div>
               </td>
-              <td>
-                {{ weekdayLabel(entry.work_date) }}
-                <div class="text-caption text-medium-emphasis">
-                  {{ entry.work_date }}
-                </div>
+              <td>{{ entry.audit_grade?.label ?? '—' }}</td>
+              <td>{{ entry.work_date }}</td>
+              <td>{{ weekdayLabel(entry.work_date) }}</td>
+              <td>{{ entry.category?.label ?? '—' }}</td>
+              <td class="font-weight-medium">
+                {{ entry.job?.code ?? entry.activity?.code ?? '—' }}
               </td>
+              <td>{{ entry.job?.client?.code ?? '—' }}</td>
+              <td>{{ entry.job?.client?.full_name ?? entry.activity?.label ?? '—' }}</td>
               <td>
-                {{ timesheetWorkLabel(entry) }}
-                <div
-                  v-if="entry.job"
-                  class="text-caption text-medium-emphasis"
-                >
-                  {{ entry.job.engagement }}
-                </div>
+                <template v-if="entry.job">
+                  {{ entry.job.entity_category === 'pie' ? 'PIE (Listed)' : 'Non-PIE' }}
+                </template>
+                <template v-else>
+                  N/A
+                </template>
               </td>
-              <td>{{ entry.role?.label ?? '—' }}</td>
-              <td>{{ entry.phase?.label ?? '—' }}</td>
+              <td>{{ entry.job?.engagement ?? 'N/A' }}</td>
+              <td>{{ entry.role?.label ?? 'N/A - Non-Chargeable' }}</td>
+              <td>{{ entry.phase?.label ?? 'N/A - Non-Chargeable' }}</td>
               <td class="ts-desc">
                 {{ entry.description ?? '' }}
               </td>
+              <td>{{ entry.work_location?.label ?? '—' }}</td>
               <td class="text-end">
                 {{ entry.normal_hours.toFixed(1) }}
               </td>
               <td class="text-end">
                 {{ entry.ot_hours.toFixed(1) }}
+              </td>
+              <td class="text-end font-weight-medium">
+                {{ entry.total_hours.toFixed(1) }}
+              </td>
+              <td>{{ dateOnly(entry.submitted_at) }}</td>
+              <td>{{ approvedByLabel(entry) }}</td>
+              <td>{{ entry.status === 'approved' ? dateOnly(entry.reviewed_at) : '—' }}</td>
+              <td>
+                <JobListField
+                  v-if="isAdmin"
+                  :model-value="entry.hr_status_id"
+                  :items="hrOptions"
+                  list-key="hr_status"
+                  label=""
+                  placeholder="HR / Admin"
+                  density="compact"
+                  hide-details
+                  clearable
+                  @update:model-value="value => changeHrStatus(entry, value)"
+                  @created="item => hrStatuses.push(item)"
+                />
+                <template v-else>
+                  {{ entry.hr_status?.label ?? '—' }}
+                </template>
               </td>
               <td>
                 <VChip
@@ -396,24 +437,10 @@ async function changeHrStatus(entry: TimesheetEntry, value: string | null) {
                   {{ alert.message }}
                 </div>
               </td>
-              <td v-if="isAdmin">
-                <JobListField
-                  :model-value="entry.hr_status_id"
-                  :items="hrOptions"
-                  list-key="hr_status"
-                  label=""
-                  placeholder="HR / Admin"
-                  density="compact"
-                  hide-details
-                  clearable
-                  @update:model-value="value => changeHrStatus(entry, value)"
-                  @created="item => hrStatuses.push(item)"
-                />
-              </td>
             </tr>
             <tr v-if="!entries.length && !loading">
               <td
-                colspan="12"
+                :colspan="canAct ? 24 : 23"
                 class="text-center text-medium-emphasis py-8"
               >
                 Nothing to show.

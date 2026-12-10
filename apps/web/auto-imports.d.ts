@@ -76,6 +76,7 @@ declare global {
   const alphaValidator: typeof import('./src/@core/utils/validators')['alphaValidator']
   const applyBrandPrimaryColor: typeof import('./src/composables/useBranding')['applyBrandPrimaryColor']
   const applyHoursPreset: typeof import('./src/utils/locationHours')['applyHoursPreset']
+  const approvedByLabel: typeof import('./src/utils/timesheetDisplay')['approvedByLabel']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const attendanceCreatePasswordValidator: typeof import('./src/@core/utils/validators')['attendanceCreatePasswordValidator']
   const attendanceRoleToCaslRules: typeof import('./src/utils/attendanceCasl')['attendanceRoleToCaslRules']
@@ -138,6 +139,7 @@ declare global {
   const creditLinesFromInvoice: typeof import('./src/utils/invoiceDisplay')['creditLinesFromInvoice']
   const customRef: typeof import('vue')['customRef']
   const cycleSort: typeof import('./src/utils/tableSort')['cycleSort']
+  const dateOnly: typeof import('./src/utils/timesheetDisplay')['dateOnly']
   const dateTimeLocalToIso: typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']
   const debitNoteAttn: typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']
   const debitNoteFirmLocation: typeof import('./src/utils/printTuitionDebitNote')['debitNoteFirmLocation']
@@ -768,6 +770,7 @@ declare module 'vue' {
     readonly alphaValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['alphaValidator']>
     readonly applyBrandPrimaryColor: UnwrapRef<typeof import('./src/composables/useBranding')['applyBrandPrimaryColor']>
     readonly applyHoursPreset: UnwrapRef<typeof import('./src/utils/locationHours')['applyHoursPreset']>
+    readonly approvedByLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['approvedByLabel']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly attendanceCreatePasswordValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['attendanceCreatePasswordValidator']>
     readonly attendanceRoleToCaslRules: UnwrapRef<typeof import('./src/utils/attendanceCasl')['attendanceRoleToCaslRules']>
@@ -830,6 +833,7 @@ declare module 'vue' {
     readonly creditLinesFromInvoice: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['creditLinesFromInvoice']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly cycleSort: UnwrapRef<typeof import('./src/utils/tableSort')['cycleSort']>
+    readonly dateOnly: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['dateOnly']>
     readonly dateTimeLocalToIso: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']>
     readonly debitNoteAttn: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']>
     readonly debitNoteFirmLocation: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteFirmLocation']>
