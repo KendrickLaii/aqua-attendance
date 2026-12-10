@@ -374,9 +374,14 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
   white-space: nowrap;
 }
 
-.ts-table :deep(td.ts-desc),
-.ts-table :deep(.ts-note) {
+.ts-table :deep(td.ts-desc) {
   white-space: normal;
   min-width: 220px;
+}
+
+.ts-table :deep(td.col-status .ts-note) {
+  display: block;
+  max-width: 7.5rem;
+  white-space: normal;
 }
 </style>
