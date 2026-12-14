@@ -20,6 +20,7 @@
 
 ### 變更
 
+- **ABC debit note**：已開的 CPA Invoice 可以改 Date，列印跟這個日期。簽名線留在第一頁並加闊至 120mm。Bill to、Attn 人名和地址同一欄對齊。金額為 0 的明細不印 `-`，Version 2 的 Price 和 Qty 同樣留空。說明換行使用較密行高，簽名線留在第一頁。明細格補到 8 行。Annual return deadline（Migration **069**）有填才在 Total 下印截止提醒，日期跟這欄，不跟開單日期。
 - **Daily Timesheet 選員工自動帶資料**：頁頂改為選 Staff / Partner Name（姓名 · 編號），編號、Firm Grade、Primary Approver、標準工時從 Staff Management 帶出，唯讀。一般員工只有自己；Admin 及管 Team 職級可選自己 Team 的員工代填（`/api/timesheets/mine*` 加 `staff_unit_id`）。新端點 `GET /api/timesheets/access`。
 - **All Timesheets 改為報表**：沒有 Approve／Query／HR 操作，管 Team 職級亦可開（側欄不再限 `JobAdmin`）。照 Excel 多角色紀錄 22 欄，加 8 張 KPI 卡（EP、EQR、Manager、Senior & Staff、Leadership %、OT、PIE、警示）。`/api/timesheets/review` 的 `status` 加 `any`，`scope=all` 開放給管 Team 職級。
 - **Approvals**：表格改成跟 All Timesheets 同一套欄位（Status 加 Excel 22 欄），最前保留勾選。HR / Admin Verified 仍在這一欄，Admin 可改，其他人只讀。Admin 預設是 My teams，可改為 Assigned to me。沒有連 Staff 時仍留在 My teams。顯示代填人。

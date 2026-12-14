@@ -9,6 +9,21 @@
 
 ---
 
+## 14/12/2026
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+- 已開的 Invoice 可以改 Date。列印上的日期跟這個 Date。
+- Invoice no. 仍然不能改。已付款或已取消的 Invoice 不能改 Date。
+- ABC 列印的簽名線留在第一頁，簽名位置加闊。
+- Attn 的人名和地址跟公司名稱對齊。
+- 沒有銀碼的明細，Amount 留空。價錢填 0 的明細同樣留空。ABC Version 2 的 Price 和 Qty 同樣留空。
+- ABC 列印的明細格固定 8 行。明細多過 8 行才再加高。說明換行時行距收緊，簽名線留在第一頁。
+- Invoice 新增 Annual return deadline。有填這個日期，ABC 列印才在 Total 下面印周年申報提醒，日子跟這個欄位。
+- 這個日子跟右上角的 Date 不同。留空就不印那段提醒。已付款或已取消的 Invoice 不能改。
+
 ## 11/12/2026
 
 ### 輸入欄
