@@ -20,7 +20,8 @@
 
 ### 變更
 
-- **ABC debit note**：已開的 CPA Invoice 可以改 Date，列印跟這個日期。簽名線留在第一頁，闊度跟簽署公司名稱，名稱和線之間留空位簽名。Bill to、Attn 人名和地址同一欄對齊。金額為 0 的明細不印 `-`，Version 2 的 Price 和 Qty 同樣留空。說明換行使用較密行高，簽名線留在第一頁。明細格補到 8 行。Annual return deadline（Migration **069**）有填才印截止提醒，日期跟這欄，不跟開單日期。Remark 2 和這段提醒在 Total 左側，不蓋住 Total。
+- **CPA Client 表單**：Job Management 開啟時，School & guardian 與 Entity Category、HKEX Stock Code 一起顯示。ABC debit note 的 Attn 仍印 Contact person name。
+- **ABC debit note**：已開的 CPA Invoice 可以改 Date，列印跟這個日期。簽名線留在第一頁，闊度跟簽署公司名稱，名稱和線之間留空位簽名。Bill to、Attn 人名和地址同一欄對齊。金額為 0 的明細不印 `-`，Version 2 的 Price 和 Qty 同樣留空。說明換行使用較密行高，簽名線留在第一頁。ABC 和 DRJ 明細都先空一行、金額貼住說明最後一行，並補到 8 行。說明換行用較密行高。ABC 列印字級和字體跟 DRJ（Arial，標題 15px、正文 12px）。Annual return deadline（Migration **069**）有填才印截止提醒，日期跟這欄，不跟開單日期。Remark 2 和這段提醒在 Total 左側，不蓋住 Total。Attn 改印 Client 的 Contact person name（`emergency_contact_name`），不再用監護人。CPA Client 表單的 Emergency contact 改稱 Contact person。補習社仍叫 Emergency contact。
 - **Daily Timesheet 選員工自動帶資料**：頁頂改為選 Staff / Partner Name（姓名 · 編號），編號、Firm Grade、Primary Approver、標準工時從 Staff Management 帶出，唯讀。一般員工只有自己；Admin 及管 Team 職級可選自己 Team 的員工代填（`/api/timesheets/mine*` 加 `staff_unit_id`）。新端點 `GET /api/timesheets/access`。
 - **All Timesheets 改為報表**：沒有 Approve／Query／HR 操作，管 Team 職級亦可開（側欄不再限 `JobAdmin`）。照 Excel 多角色紀錄 22 欄，加 8 張 KPI 卡（EP、EQR、Manager、Senior & Staff、Leadership %、OT、PIE、警示）。`/api/timesheets/review` 的 `status` 加 `any`，`scope=all` 開放給管 Team 職級。
 - **Approvals**：表格改成跟 All Timesheets 同一套欄位（Status 加 Excel 22 欄），最前保留勾選。HR / Admin Verified 仍在這一欄，Admin 可改，其他人只讀。Admin 預設是 My teams，可改為 Assigned to me。沒有連 Staff 時仍留在 My teams。顯示代填人。
@@ -36,7 +37,7 @@
 ### 新增
 
 - **管 Team 的職級**（Migration **068**）：`job_list_items.can_supervise`，Reference Lists 的 Grades 加「Manages team」開關，預設 Partner、EQCR、Audit Director、Senior Audit Manager、Audit Manager 開。這些職級的員工可看及代填自己登記 Team 的工時，但不會有 Admin 權限。`timesheet_entries.entered_by_user_id` 記錄每行由誰輸入，只作紀錄，不擋審批。
-- **Client 的上市資料**（Migration **067**）：Job Management 開啟時，Client 表單用 Entity Category (AFRC) 和 HKEX Stock Code 取代 School & guardian。新增專案時選 Client 會抄下這兩欄，這個專案仍可改。
+- **Client 的上市資料**（Migration **067**）：Job Management 開啟時，Client 表單加上 Entity Category (AFRC) 和 HKEX Stock Code。School & guardian 一度被這兩欄取代，現已同時顯示。新增專案時選 Client 會抄下這兩欄，這個專案仍可改。
 - **Reference Lists 可在表單新增**：工時表單、Staff 的 Firm Grade，以及 Approvals 的 HR status，都可以搜尋清單。Admin 在下拉找不到時可直接新增，不必先去 Reference Lists。
 - **Job Management Review 拆成兩頁**：Review 只顯示審批人是自己的行。Admin 另有 All lines，看自己 Team 的全部已提交工時。
 - **Job Management 第 6 步：Dashboard**（CPA 工時）：`/api/timesheets/dashboard` 按期間、Team、Staff、Job 計總時數、收費、PIE、OT、使用率及警示；每人另計培訓時數及 OTL 結餘；每個 Job 比較累計時數與預算。Admin 看自己 Team，其他帳號只看自己。新頁 `/attendance/job-management/dashboard`。

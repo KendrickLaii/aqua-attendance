@@ -2,7 +2,7 @@
 
 給用戶看的更新公告，最新在最上面，可以直接貼到 WhatsApp。技術細節見 [CHANGELOG.md](CHANGELOG.md)。
 
-寫法：用戶一眼看懂，用書面語。一句寫結果，限制和例外另起一行。不寫程式怎樣判斷。畫面上的名稱用英文，跟側欄和按鈕一致，例如 Invoice、Shift、Team、Client、Service、Generate、Draft、Issue；補習社用 Location、Student、Course。`###` 只用這些短名。同一日只有一個日期。不要加【正式機】或【測試機】。每個頁面網址前面標 **CPA** 或 **補習社**，兩邊都有就兩條都標。新改動如果取代舊句，改舊句，只留最新。舊日期不必整篇重寫。
+寫法：用戶一眼看懂，用書面語。一句寫結果，限制和例外另起一行。不寫程式怎樣判斷。畫面上的名稱用英文，跟側欄和按鈕一致，例如 Invoice、Shift、Team、Client、Service、Generate、Draft、Issue；補習社用 Location、Student、Course。`###` 只用這些短名。同一日只有一個日期。不要加【正式機】或【測試機】。每個頁面網址前面標 **CPA** 或 **補習社**，兩邊都有就兩條都標。新改動如果取代舊句，改舊句，只留最新。舊日期不必整篇重寫。改動會影響已經在用的畫面、列印或已儲存的資料時，要列出影響：哪一頁少了或多了什麼、列印變成怎樣、舊資料還在不在。不要只寫新功能。每次公告在日期下面先寫：更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
 - **CPA**：<http://35.73.36.116>
 - **補習社**：<http://57.180.114.85>
@@ -10,6 +10,8 @@
 ---
 
 ## 14/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
 ### Invoices
 
@@ -19,10 +21,20 @@
 - Invoice no. 仍然不能改。已付款或已取消的 Invoice 不能改 Date。
 - ABC 列印的簽名線留在第一頁。線的闊度跟公司名稱，名稱和線之間留空位簽名。
 - Attn 的人名和地址跟公司名稱對齊。
+- ABC 列印的 Attn 不再印監護人。請在 Client 填 Contact person name。沒有填就不印人名。
 - 沒有銀碼的明細，Amount 留空。價錢填 0 的明細同樣留空。ABC Version 2 的 Price 和 Qty 同樣留空。
-- ABC 列印的明細格固定 8 行。明細多過 8 行才再加高。說明換行時行距收緊，簽名線留在第一頁。
+- ABC 和 DRJ 的明細都先空一行，金額貼住該項說明的最後一行。
+- ABC 和 DRJ 的明細格都固定 8 行。明細多過 8 行才再加高。說明換行時行距收緊，簽名和頁尾留在第一頁。
+- ABC 列印的字級和字體跟 DRJ 一樣。
 - Invoice 新增 Annual return deadline。有填這個日期，ABC 列印才印周年申報提醒，日子跟這個欄位。提醒和 Remark 2 在 Total 左邊，不會蓋住 Total。Total 保持在金額欄下面。
 - 這個日子跟右上角的 Date 不同。留空就不印那段提醒。已付款或已取消的 Invoice 不能改。
+
+### Client Management
+
+**CPA** http://35.73.36.116/attendance/clients
+
+- Client 同時顯示 School & guardian、Entity Category 和 HKEX Stock Code。客戶名單的 School / Class 欄仍然顯示 Entity / HKEX。ABC debit note 的 Attn 仍然印 Contact person name，不印監護人。舊的監護人資料還在。
+- Emergency contact 改名為 Contact person。Contact person name 會印在 ABC debit note 的 Attn。補習社仍叫 Emergency contact。
 
 ## 11/12/2026
 
@@ -46,7 +58,7 @@
 **CPA** http://35.73.36.116/attendance/job-management/jobs
 
 - 每個 Engagement 屬於一個 Client 和一個 Team。選了 Client 後，Entity Category 和 HKEX Stock Code 會自動填上
-- Client 的 Entity Category 和 HKEX Stock Code 在 Client Management 的 Client 資料裡填寫
+- Client 的 Entity Category 和 HKEX Stock Code 在 Client Management 的 Client 資料裡填寫。School & guardian 仍然保留。
 
 ### Daily Timesheet
 
@@ -90,7 +102,7 @@
 
 - DRJ 的 Invoice 列印標題改為 DEBIT NOTE。Credit Note 和 Official Receipt 的標題不變
 - 右上角公司名稱和地址放大。DN NO 和 DATE 略為左移
-- 明細在說明之前先空一行。DESCRIPTION(S) 靠左，AMOUNT 靠右。金額對齊該項說明的最後一行
+- 明細在說明之前先空一行，明細格固定 8 行。DESCRIPTION(S) 靠左，AMOUNT 靠右。金額對齊該項說明的最後一行
 - Remark 2 在 Total 左邊。Total 保持在表格右下方。付款說明在 Remark 2 下面
 - Team 的付款說明裡，用兩個星號包住的字會印成粗體，例如 **DRJ Limited**
 
@@ -132,7 +144,7 @@
 - 按 DRJ 就用 DRJ 的信頭。按 ABC 就用 ABC 的信頭
 - 匯款資料跟這張單所屬 Team。Client、Attn、地址和明細仍然是這張單的資料
 - 選 ABC 時，單號直接印發票編號，日期寫成 November 2, 2026
-- Attn 印監護人 1 的姓名。地址欄印在下面，例如 (by email)
+- 地址欄印在 Attn 下面，例如 (by email)
 - ABC 的 DEBIT NOTE 標題有底線。簽名公司名下面有一條橫線
 
 ---
