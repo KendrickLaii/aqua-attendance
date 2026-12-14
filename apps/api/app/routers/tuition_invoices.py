@@ -792,6 +792,7 @@ async def create_manual_tuition_invoice(
         currency=body.currency,
         top_notes=body.top_notes,
         notes=body.notes,
+        annual_return_deadline=body.annual_return_deadline,
         invoice_no=invoice_no,
         issued_at=datetime.now(timezone.utc),
     )
@@ -858,13 +859,14 @@ async def update_tuition_invoice(
     update_data = body.model_dump(exclude_unset=True)
     line_payload = update_data.pop("lines", None)
     period = update_data.pop("period", None)
+    issue_date = update_data.pop("date", None)
     if update_data.get("currency") is None:
         update_data.pop("currency", None)
     if period is not None and invoice.kind != "manual":
         raise HTTPException(status_code=422, detail="Only manual invoices have an editable month")
     if invoice.status not in _EDITABLE_STATUS:
         extra_fields = set(update_data) - {"status", "payable_to_name", "payee_name"}
-        if extra_fields or line_payload is not None or period is not None:
+        if extra_fields or line_payload is not None or period is not None or issue_date is not None:
             raise HTTPException(
                 status_code=422,
                 detail="Cannot edit a paid or cancelled invoice",
@@ -917,6 +919,9 @@ async def update_tuition_invoice(
     old_total = invoice.total
     for field, value in update_data.items():
         setattr(invoice, field, value)
+    if issue_date is not None:
+        old_values["issue_date"] = invoice.issue_date
+        invoice.issue_date = issue_date
     if line_payload is not None:
         ignore_ids = {line.id for line in invoice.lines}
         lines, purchase_links = await _build_manual_lines(
@@ -935,6 +940,9 @@ async def update_tuition_invoice(
             purchase.billed_invoice_line_id = line.id
             if purchase.unit_price is None:
                 purchase.unit_price = line.unit_price
+    if issue_date is not None and invoice.total < 0:
+        invoice.period_start = issue_date
+        invoice.period_end = issue_date
     if period is not None:
         if invoice.total < 0:
             raise HTTPException(status_code=422, detail="A credit note stays in the month of its date")
@@ -986,6 +994,8 @@ async def update_tuition_invoice(
         new_values["lines_replaced"] = True
     if period is not None:
         new_values["period"] = period
+    if issue_date is not None:
+        new_values["issue_date"] = issue_date
     if new_values:
         label = invoice.invoice_no or invoice_id
         if new_status is not None and new_status != old_status:

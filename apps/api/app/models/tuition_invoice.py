@@ -48,6 +48,8 @@ class TuitionInvoice(Base):
     # Date typed on a manual invoice / credit note. The billing month lives in
     # period_start/period_end, so a bill opened early still lands in its month.
     issue_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # ABC debit note only. Blank means the annual-return reminder is not printed.
+    annual_return_deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default=TuitionInvoiceStatus.draft.value)
     kind: Mapped[str] = mapped_column(String(20), nullable=False, default="tuition")
     manual_student_name: Mapped[str | None] = mapped_column(String(255), nullable=True)

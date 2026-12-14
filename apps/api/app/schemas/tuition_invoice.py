@@ -1,4 +1,5 @@
 import uuid
+import datetime as dt
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
@@ -47,6 +48,7 @@ class TuitionInvoiceOut(BaseModel):
     period_start: date
     period_end: date
     issue_date: date | None = None
+    annual_return_deadline: date | None = None
     status: TuitionInvoiceStatusLiteral
     kind: str
     total: float
@@ -74,6 +76,10 @@ class TuitionInvoiceUpdate(BaseModel):
     payable_to_name: str | None = Field(default=None, max_length=255)
     payee_name: str | None = Field(default=None, max_length=255)
     period: str | None = Field(default=None, pattern=PERIOD_PATTERN)
+    # Printed date. Credit notes also move their billing day to this date.
+    # `dt.date` because the field name shadows the imported `date` type.
+    date: dt.date | None = None
+    annual_return_deadline: dt.date | None = None
     lines: list["TuitionInvoiceManualLine"] | None = None
 
 
@@ -170,6 +176,7 @@ class TuitionInvoiceManualCreate(BaseModel):
     currency: InvoiceCurrencyLiteral = "HKD"
     top_notes: str | None = None
     notes: str | None = None
+    annual_return_deadline: dt.date | None = None
     lines: list[TuitionInvoiceManualLine] = Field(default_factory=list)
 
     @model_validator(mode="after")

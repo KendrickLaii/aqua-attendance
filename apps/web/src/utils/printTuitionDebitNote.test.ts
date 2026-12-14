@@ -188,12 +188,16 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /ACCOUNTING AND BUSINESS CONSULTANCY LIMITED/)
     assert.match(html, /Tel: \+852 3705-3822/)
     assert.match(html, />DEBIT NOTE</)
+    assert.match(html, /class="bill-grid"/)
     assert.match(html, /Bill to:/)
-    assert.match(html, /Bill to:<\/span> Tin Garden Project Consultant Company Limited</)
+    assert.match(html, /bill-value">Tin Garden Project Consultant Company Limited</)
     assert.match(html, /Attn:/)
     assert.match(html, /Mr\. Wong Kin Lung/)
-    assert.match(html, /class="addr">\(by\u00A0email\)/)
+    assert.match(html, /class="bill-value addr">\(by\u00A0email\)/)
+    assert.ok(html.indexOf('Tin Garden') < html.indexOf('Mr. Wong Kin Lung'))
     assert.ok(html.indexOf('Mr. Wong Kin Lung') < html.indexOf('(by\u00A0email)'))
+    assert.match(html, /width: 120mm/)
+    assert.match(html, /class="abc-body"/)
     assert.match(html, /D\/N no\.:/)
     assert.match(html, /202611001/)
     assert.doesNotMatch(html, /202611001\/26/)
@@ -215,7 +219,64 @@ describe('printTuitionDebitNote', () => {
 
     const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
 
-    assert.equal(body?.[1].match(/<tr/g)?.length, 15)
+    assert.equal(body?.[1].match(/<tr/g)?.length, 8)
+    assert.match(html, /tr\.spacer \{ height: 3\.3mm/)
+    assert.doesNotMatch(html, /tbody tr \{ height: auto/)
+    assert.doesNotMatch(html, /late filing of Annual Return/)
+  })
+
+  it('leaves a zero ABC amount blank and keeps a number range in the address', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      debitNoteTemplate: 'abc',
+      attn: 'Chin Chak Fung',
+      billTo: 'Room B, 5/F, Wing Chai Industrial Building, 27-29 Ng Fong Street',
+      lines: [
+        { month: '', course: 'Ruri Film Limited (proposal name)', fee: 0, qty: 0, amount: 0 },
+        { month: '', course: 'Disbursements:-', fee: 0, qty: 0, amount: 0 },
+        { month: '', course: 'Company formation', fee: 3000, qty: 1, amount: 3000 },
+      ],
+    }))
+
+    assert.doesNotMatch(html, /<td class="amt">-<\/td>/)
+    assert.doesNotMatch(html, /<td class="amt">0<\/td>/)
+    assert.match(html, /3,000\.00/)
+    assert.match(html, /27\u201129/)
+    assert.match(html, /bill-value">Chin Chak Fung</)
+  })
+
+  it('leaves ABC version 2 price and qty blank when the amount is zero', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      debitNoteTemplate: 'abc',
+      printVersion: 'detailed',
+      lines: [
+        { month: '', course: 'Disbursements:-', fee: 0, qty: 1, amount: 0 },
+        { month: '', course: 'Company formation', fee: 3000, qty: 1, amount: 3000 },
+      ],
+    }))
+
+    assert.doesNotMatch(html, /<td class="num">-<\/td>/)
+    assert.doesNotMatch(html, /<td class="qty">-<\/td>/)
+    assert.doesNotMatch(html, /<td class="amt">-<\/td>/)
+    assert.match(html, /<td class="num">3,000\.00<\/td>/)
+    assert.match(html, /<td class="qty">1<\/td>/)
+  })
+
+  it('prints an ABC annual-return deadline that is not the issue date', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      debitNoteTemplate: 'abc',
+      issueDate: new Date(2026, 9, 13),
+      annualReturnDeadline: new Date(2026, 10, 16),
+      lines: [
+        { month: '', course: 'Preparing and filing the Year 2026 Annual Return', fee: 1000, qty: 1, amount: 1000 },
+      ],
+    }))
+
+    assert.match(html, /October 13, 2026/)
+    assert.match(html, /class="deadline">November 16, 2026</)
+    assert.match(html, /The service fee does not include the late additional filing fee/)
+    assert.ok(html.indexOf('October 13, 2026') < html.indexOf('November 16, 2026'))
+    const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
+    assert.equal(body?.[1].match(/<tr/g)?.length, 8)
   })
 
   it('reads Attn from the first guardian name', () => {

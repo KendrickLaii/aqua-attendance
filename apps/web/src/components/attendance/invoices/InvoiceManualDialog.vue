@@ -112,6 +112,7 @@ const manualForm = ref<{
   staff: string
   currency: string
   topRemark: string
+  annualReturnDeadline: string
   remark: string
   payableTo: string
   payeeName: string
@@ -124,6 +125,7 @@ const manualForm = ref<{
   staff: '',
   currency: DEFAULT_INVOICE_CURRENCY,
   topRemark: '',
+  annualReturnDeadline: '',
   remark: '',
   payableTo: '',
   payeeName: '',
@@ -641,6 +643,7 @@ function fillFromInvoice(invoice: TuitionInvoice, negateFee: boolean) {
     staff: invoice.staff_name ?? '',
     currency: invoice.currency || DEFAULT_INVOICE_CURRENCY,
     topRemark: negateFee ? '' : (invoice.top_notes ?? ''),
+    annualReturnDeadline: negateFee ? '' : (invoice.annual_return_deadline ?? ''),
     remark: negateFee ? '' : (invoice.notes ?? ''),
     payableTo: negateFee ? '' : (invoice.payable_to_name ?? ''),
     payeeName: negateFee ? '' : (invoice.payee_name ?? ''),
@@ -672,6 +675,7 @@ function resetForm() {
     staff: '',
     currency: DEFAULT_INVOICE_CURRENCY,
     topRemark: '',
+    annualReturnDeadline: '',
     remark: '',
     payableTo: '',
     payeeName: '',
@@ -803,6 +807,12 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
     return null
   }
 
+  if (isDebitNote.value && !(manualForm.value.date ?? '').trim()) {
+    manualError.value = 'Enter a date. It is printed on the debit note.'
+
+    return null
+  }
+
   if (manualForm.value.rows.some(row => row.purchaseId && manualNumber(row.fee) == null)) {
     manualError.value = 'Session package lines need a price. 0 is allowed, but it cannot be left blank.'
 
@@ -886,6 +896,9 @@ async function persistManualInvoice(draft: ManualInvoiceDraft) {
   const currency = isDebitNote.value ? manualForm.value.currency : undefined
   const topNotes = isDebitNote.value ? ((manualForm.value.topRemark ?? '').trim() || null) : undefined
   const notes = (manualForm.value.remark ?? '').trim() || null
+  const annualReturnDeadline = isDebitNote.value
+    ? ((manualForm.value.annualReturnDeadline ?? '').trim() || null)
+    : undefined
 
   if (isEdit.value && props.editingInvoice) {
     return await updateTuitionInvoice(props.editingInvoice.id, {
@@ -896,6 +909,7 @@ async function persistManualInvoice(draft: ManualInvoiceDraft) {
       currency,
       top_notes: topNotes,
       notes,
+      ...(isDebitNote.value ? { date: manualForm.value.date, annual_return_deadline: annualReturnDeadline } : {}),
       ...(showPeriod.value && manualForm.value.period ? { period: manualForm.value.period } : {}),
       lines: draft.lines,
     })
@@ -915,6 +929,7 @@ async function persistManualInvoice(draft: ManualInvoiceDraft) {
     currency,
     top_notes: topNotes,
     notes,
+    annual_return_deadline: annualReturnDeadline,
     lines: draft.lines,
   })
 }
@@ -1080,7 +1095,7 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
               density="compact"
               :hint="showPeriod ? 'Printed on the invoice' : 'Printed; counts in this month'"
               persistent-hint
-              :disabled="isEdit"
+              :disabled="isEdit && !isDebitNote"
             />
           </VCol>
           <VCol
@@ -1174,6 +1189,16 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
             v-if="isDebitNote"
             cols="12"
           >
+            <VTextField
+              v-model="manualForm.annualReturnDeadline"
+              label="Annual return deadline"
+              type="date"
+              density="compact"
+              hint="Printed under an ABC debit note. Leave blank to hide it. This is not the invoice Date."
+              persistent-hint
+              clearable
+              class="mb-3"
+            />
             <VTextField
               v-model="manualForm.topRemark"
               label="Remark 1"

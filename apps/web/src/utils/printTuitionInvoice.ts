@@ -38,6 +38,9 @@ export interface TuitionInvoicePrintHeader {
 export interface TuitionInvoicePrintData {
   invoiceNo: string
   issueDate: Date
+
+  /** ABC reminder date. Empty hides the sentence. Separate from issueDate. */
+  annualReturnDeadline?: Date | null
   studentName: string
   billTo?: string
   clientCode?: string
@@ -146,6 +149,9 @@ export function tuitionInvoicePrintData(
     issueDate: invoice.issue_date
       ? new Date(`${invoice.issue_date}T00:00:00`)
       : (invoice.issued_at ? new Date(invoice.issued_at) : new Date()),
+    annualReturnDeadline: invoice.annual_return_deadline
+      ? new Date(`${invoice.annual_return_deadline}T00:00:00`)
+      : null,
     studentName,
     billTo: options?.billTo,
     clientCode: invoice.unit_code ?? undefined,

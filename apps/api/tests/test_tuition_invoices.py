@@ -3012,6 +3012,68 @@ async def test_patch_manual_invoice_period_moves_month(
 
 
 @pytest.mark.asyncio
+async def test_patch_manual_invoice_date(
+    client: AsyncClient, admin_token: str, sample_location: dict
+) -> None:
+    invoice = await _manual_invoice(
+        client, admin_token, sample_location["id"], date="2026-09-30", months=["Sept-26"],
+    )
+    resp = await client.patch(
+        f"/api/tuition-invoices/{invoice['id']}",
+        json={"date": "2026-12-10"},
+        headers=_auth(admin_token),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["issue_date"] == "2026-12-10"
+    assert body["period_start"] == "2026-09-01"
+
+
+@pytest.mark.asyncio
+async def test_patch_annual_return_deadline_is_separate_from_issue_date(
+    client: AsyncClient, admin_token: str, sample_location: dict
+) -> None:
+    invoice = await _manual_invoice(
+        client, admin_token, sample_location["id"], date="2026-09-30", months=["Sept-26"],
+    )
+    resp = await client.patch(
+        f"/api/tuition-invoices/{invoice['id']}",
+        json={"annual_return_deadline": "2026-11-16"},
+        headers=_auth(admin_token),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["annual_return_deadline"] == "2026-11-16"
+    assert body["issue_date"] == "2026-09-30"
+    cleared = await client.patch(
+        f"/api/tuition-invoices/{invoice['id']}",
+        json={"annual_return_deadline": None},
+        headers=_auth(admin_token),
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["annual_return_deadline"] is None
+
+
+@pytest.mark.asyncio
+async def test_patch_credit_note_date_moves_its_day(
+    client: AsyncClient, admin_token: str, sample_location: dict
+) -> None:
+    credit = await _manual_invoice(
+        client, admin_token, sample_location["id"], date="2026-09-30", months=["Oct-26"], fee=-190,
+    )
+    resp = await client.patch(
+        f"/api/tuition-invoices/{credit['id']}",
+        json={"date": "2026-12-10"},
+        headers=_auth(admin_token),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["issue_date"] == "2026-12-10"
+    assert body["period_start"] == "2026-12-10"
+    assert body["period_end"] == "2026-12-10"
+
+
+@pytest.mark.asyncio
 async def test_patch_period_rejected_for_credit_note(
     client: AsyncClient, admin_token: str, sample_location: dict
 ) -> None:

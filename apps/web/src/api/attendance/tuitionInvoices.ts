@@ -40,6 +40,9 @@ export interface TuitionInvoice {
 
   /** Date typed on a manual invoice / credit note; billing month is period_start–period_end. */
   issue_date: string | null
+
+  /** ABC annual-return deadline. Blank hides the reminder. Not the issue date. */
+  annual_return_deadline?: string | null
   status: TuitionInvoiceStatus
   kind: TuitionInvoiceKind
   total: number
@@ -193,6 +196,7 @@ export interface ManualInvoicePayload {
   currency?: string
   top_notes?: string | null
   notes?: string | null
+  annual_return_deadline?: string | null
   lines: ManualInvoiceLine[]
 }
 
@@ -213,6 +217,8 @@ export async function updateTuitionInvoice(
     payable_to_name?: string | null
     payee_name?: string | null
     period?: string
+    date?: string
+    annual_return_deadline?: string | null
     lines?: ManualInvoiceLine[]
   },
 ): Promise<TuitionInvoice> {

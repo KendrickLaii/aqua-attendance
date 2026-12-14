@@ -168,6 +168,14 @@ function formatMoneyOrDash(value: number | null): string {
   return Number(value) === 0 ? '-' : formatMoney(value)
 }
 
+/** ABC header rows are stored as 0. Leave the amount cell empty. */
+function formatAbcAmount(value: number | null): string {
+  if (value == null || Number.isNaN(value) || Number(value) === 0)
+    return ''
+
+  return formatMoney(value)
+}
+
 function formatQtyOrDash(value: number | null): string {
   if (value == null || Number.isNaN(value))
     return ''
@@ -177,13 +185,19 @@ function formatQtyOrDash(value: number | null): string {
     : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
 }
 
-function detailCells(line: TuitionInvoicePrintLine | null, detailed: boolean): string {
+function detailCells(line: TuitionInvoicePrintLine | null, detailed: boolean, blankZero = false): string {
   if (!detailed)
     return ''
 
+  const hide = blankZero && (line == null || line.amount == null || Number(line.amount) === 0)
+
+  const fee = hide ? null : (line?.fee ?? null)
+
+  const qty = hide ? null : (line?.qty ?? null)
+
   return `
-          <td class="num">${escapeHtml(formatMoneyOrDash(line?.fee ?? null))}</td>
-          <td class="qty">${escapeHtml(formatQtyOrDash(line?.qty ?? null))}</td>`
+          <td class="num">${escapeHtml(formatMoneyOrDash(fee))}</td>
+          <td class="qty">${escapeHtml(formatQtyOrDash(qty))}</td>`
 }
 
 /** Debit notes use D/M/YY, for example 13/11/26. */
@@ -242,30 +256,34 @@ export function debitNoteAttn(unit: {
   return named[0] ?? ''
 }
 
-/** Attn is the guardian name. The address is a separate line under it. */
-function abcAttn(value: string): string {
-  const lines = value.split('\n')
-
-  const first = lines[0]?.trim() ?? ''
-
-  const more = lines.slice(1)
-    .filter(line => line.trim())
-    .map(line => `<div class="attn-more">${escapeHtml(line.trim())}</div>`)
-    .join('')
-
-  return `<div class="attn"><span class="k">Attn:</span> ${escapeHtml(first)}</div>${more}`
+/** Keep "27-29" on one line when the address wraps. */
+function keepNumberRanges(value: string): string {
+  return value.replace(/(\d)-(\d)/g, '$1\u2011$2')
 }
 
+/**
+ * Bill to, Attn, and the address share one value column, so the person
+ * and the address line up with the company name.
+ */
 function abcBillBlock(data: TuitionInvoicePrintData): string {
   const name = clientName(data)
 
-  const address = (data.billTo ?? '').trim()
+  const attnLines = (data.attn ?? '').split('\n').map(line => line.trim()).filter(Boolean)
 
-  const who = `<div class="bill-line"><span class="k">Bill to:</span> ${escapeHtml(name)}</div>`
+  const address = keepNumberRanges(glueAddress((data.billTo ?? '').trim()))
 
-  const addr = address ? `<div class="addr">${escapeHtml(glueAddress(address))}</div>` : ''
+  const rows = [
+    `<div class="k">Bill to:</div><div class="bill-value">${escapeHtml(name)}</div>`,
+    `<div class="k">Attn:</div><div class="bill-value">${escapeHtml(attnLines[0] ?? '')}</div>`,
+  ]
 
-  return `${who}${abcAttn(data.attn ?? '')}${addr}`
+  for (const line of attnLines.slice(1))
+    rows.push(`<div class="k"></div><div class="bill-value">${escapeHtml(line)}</div>`)
+
+  if (address)
+    rows.push(`<div class="k"></div><div class="bill-value addr">${escapeHtml(address)}</div>`)
+
+  return `<div class="bill-grid">${rows.join('')}</div>`
 }
 
 const ABC_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -307,14 +325,17 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
   const detailed = data.printVersion === 'detailed'
 
   // DRJ leaves one empty row under the header before any description.
+  // ABC keeps eight rows. A taller box pushes the signature onto page 2.
   const leadRows = abc ? 0 : 1
 
-  while (rows.length + (topRemark ? 1 : 0) + leadRows < MIN_BODY_ROWS)
+  const minBodyRows = abc ? 8 : MIN_BODY_ROWS
+
+  while (rows.length + (topRemark ? 1 : 0) + leadRows < minBodyRows)
     rows.push({ month: '', course: '', fee: null, qty: null, amount: null })
 
   const remarkRow = topRemark
     ? `        <tr>
-          <td class="desc">${textBlock(topRemark)}</td>${detailCells(null, detailed)}
+          <td class="desc">${textBlock(topRemark)}</td>${detailCells(null, detailed, abc)}
           <td class="amt"></td>
         </tr>
 `
@@ -322,7 +343,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const leadRow = leadRows
     ? `        <tr class="lead">
-          <td class="desc"></td>${detailCells(null, detailed)}
+          <td class="desc"></td>${detailCells(null, detailed, abc)}
           <td class="amt"></td>
         </tr>
 `
@@ -335,8 +356,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       const blank = gap || !line.course.trim()
 
       return `        <tr${gap ? ' class="spacer"' : ''}>
-          <td class="desc">${blank ? '' : escapeHtml(line.course)}</td>${detailCells(blank ? null : line, detailed)}
-          <td class="amt">${blank ? '' : escapeHtml(formatMoneyOrDash(line.amount))}</td>
+          <td class="desc">${blank ? '' : escapeHtml(line.course)}</td>${detailCells(blank ? null : line, detailed, abc)}
+          <td class="amt">${blank ? '' : escapeHtml(abc ? formatAbcAmount(line.amount) : formatMoneyOrDash(line.amount))}</td>
         </tr>`
     })
     .join('\n')
@@ -441,6 +462,12 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const dueText = data.dueText?.trim() || ABC_DUE
 
+  const deadline = data.annualReturnDeadline
+
+  const annualReturnHtml = abc && deadline && !Number.isNaN(deadline.getTime())
+    ? `<div class="annual-return">* Please be reminded that to settle the payment on or before <span class="deadline">${escapeHtml(formatAbcDate(deadline))}</span>, late filing of Annual Return will cause additional government filing fee. The service fee does not include the late additional filing fee.</div>`
+    : ''
+
   const signatory = data.signatory?.trim() || data.letterheadName?.trim() || ''
 
   const signatoryHtml = signatory ? `<div>${escapeHtml(signatory)}</div>` : ''
@@ -456,6 +483,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       <div></div>
       ${totalTable}
     </div>
+    ${annualReturnHtml}
     <div class="due">${escapeHtml(dueText)}</div>
     <div class="remit">${remitHtml}</div>
     ${paidHtml}
@@ -695,28 +723,58 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .sheet.abc h1 {
       font-size: 22px;
       letter-spacing: 0.14em;
-      margin: 8mm 0 5mm;
+      margin: 5mm 0 3mm;
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    .sheet.abc .bill-line .k, .sheet.abc .attn .k, .sheet.abc .refs .k {
-      width: auto;
-      min-width: 18mm;
-      margin-right: 2mm;
-      font-weight: 700;
+    .sheet.abc table.items td.desc {
+      font-size: 11px;
+      line-height: 1.2;
     }
-    .sheet.abc .attn-more { padding-left: 20mm; }
-    .sheet.abc .due, .sheet.abc .remit { margin-top: 4mm; font-size: 11px; line-height: 1.45; }
-    .sheet.abc .rk { display: inline-block; min-width: 32mm; }
-    .sheet.abc .sign {
-      margin-top: 10mm;
-      text-align: right;
-      font-weight: 700;
+    .sheet.abc .billto { max-width: 120mm; }
+    .sheet.abc .annual-return {
+      margin-top: 3mm;
+      font-size: 11px;
       line-height: 1.45;
     }
+    .sheet.abc .deadline {
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .sheet.abc .bill-grid {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 3mm;
+      align-items: start;
+    }
+    .sheet.abc .bill-grid .k, .sheet.abc .refs .k {
+      width: auto;
+      min-width: 0;
+      margin-right: 0;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .sheet.abc .bill-value.addr {
+      max-width: none;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+    .sheet.abc .due, .sheet.abc .remit { margin-top: 2mm; font-size: 11px; line-height: 1.3; }
+    .sheet.abc .rk { display: inline-block; min-width: 32mm; }
+    .sheet.abc .sign {
+      margin-top: 4mm;
+      text-align: right;
+      font-weight: 700;
+      line-height: 1.3;
+      break-before: avoid;
+      page-break-before: avoid;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
     .sheet.abc .sign-line {
-      width: 68mm;
-      margin-top: 16mm;
+      width: 120mm;
+      margin-top: 8mm;
       margin-left: auto;
       border-bottom: 1px solid #111;
     }
@@ -732,6 +790,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
     ${abc ? `${titleHtml}\n    ${meta}` : `${meta}\n    ${titleHtml}`}
 
+    <div class="${abc ? 'abc-body' : 'note-body'}">
     <table class="items">
       <thead>
         <tr>
@@ -743,6 +802,7 @@ ${bodyRows}
       </tbody>
     </table>
     ${abc ? bottomRemark : ''}
+    </div>
 
     ${closing}
   </div>
