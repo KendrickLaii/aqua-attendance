@@ -123,6 +123,9 @@ const statusOptions = [
 
 const { brand, t } = useBranding()
 const isCpa = computed(() => brand.value.key === 'cpa')
+const contactHeading = computed(() => (isCpa.value ? 'Contact person' : 'Emergency contact'))
+const contactNameLabel = computed(() => (isCpa.value ? 'Contact person name' : 'Emergency contact name'))
+const contactPhoneLabel = computed(() => (isCpa.value ? 'Contact person phone' : 'Emergency contact phone'))
 
 const { featureFlags } = useFeatureFlags()
 const showJobFields = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'staff')
@@ -680,7 +683,7 @@ async function handleSave() {
       </VRow>
 
       <h4 class="text-subtitle-2 text-medium-emphasis mb-2 mt-4">
-        Emergency contact
+        {{ contactHeading }}
       </h4>
       <VRow class="dense-form-row">
         <VCol
@@ -689,7 +692,7 @@ async function handleSave() {
         >
           <VTextField
             v-model="form.emergency_contact_name"
-            label="Emergency contact name"
+            :label="contactNameLabel"
             maxlength="255"
           />
         </VCol>
@@ -699,13 +702,13 @@ async function handleSave() {
         >
           <VTextField
             v-model="form.emergency_contact_phone"
-            label="Emergency contact phone"
+            :label="contactPhoneLabel"
             maxlength="50"
           />
         </VCol>
       </VRow>
 
-      <template v-if="!showClientListing && form.unit_type === 'student'">
+      <template v-if="form.unit_type === 'student'">
         <h4 class="text-subtitle-2 text-medium-emphasis mb-2 mt-4">
           School & guardian
         </h4>
