@@ -480,10 +480,12 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const closing = abc
     ? `<div class="after">
-      <div></div>
+      <div class="after-notes">
+        ${bottomRemark}
+        ${annualReturnHtml}
+      </div>
       ${totalTable}
     </div>
-    ${annualReturnHtml}
     <div class="due">${escapeHtml(dueText)}</div>
     <div class="remit">${remitHtml}</div>
     ${paidHtml}
@@ -733,10 +735,11 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     .sheet.abc .billto { max-width: 120mm; }
     .sheet.abc .annual-return {
-      margin-top: 3mm;
+      margin: 0 6mm 0 0;
       font-size: 11px;
       line-height: 1.45;
     }
+    .sheet.abc .after-notes .remark.bottom + .annual-return { margin-top: 2mm; }
     .sheet.abc .deadline {
       font-weight: 700;
       text-decoration: underline;
@@ -764,6 +767,9 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .sheet.abc .rk { display: inline-block; min-width: 32mm; }
     .sheet.abc .sign {
       margin-top: 4mm;
+      margin-left: auto;
+      width: max-content;
+      max-width: 100%;
       text-align: right;
       font-weight: 700;
       line-height: 1.3;
@@ -773,9 +779,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       page-break-inside: avoid;
     }
     .sheet.abc .sign-line {
-      width: 120mm;
-      margin-top: 8mm;
-      margin-left: auto;
+      width: 100%;
+      margin-top: 28mm;
       border-bottom: 1px solid #111;
     }
     @media print {
@@ -801,7 +806,6 @@ ${headRow}
 ${bodyRows}
       </tbody>
     </table>
-    ${abc ? bottomRemark : ''}
     </div>
 
     ${closing}
