@@ -233,27 +233,11 @@ function billToBlock(data: TuitionInvoicePrintData): string {
   return `${who}${addr}`
 }
 
-/** First saved guardian name. Guardian 1 is the Attn line on an ABC debit note. */
+/** Contact person on the client. Printed as Attn on an ABC debit note. */
 export function debitNoteAttn(unit: {
-  student_profile?: { guardians?: Record<string, unknown> | null } | null
+  emergency_contact_name?: string | null
 }): string {
-  const guardians = unit.student_profile?.guardians
-
-  if (!guardians)
-    return ''
-
-  const named = Object.values(guardians)
-    .map(raw => {
-      if (!raw || typeof raw !== 'object' || !('name' in raw))
-        return ''
-
-      const name = (raw as { name?: unknown }).name
-
-      return typeof name === 'string' ? name.trim() : ''
-    })
-    .filter(Boolean)
-
-  return named[0] ?? ''
+  return (unit.emergency_contact_name ?? '').trim()
 }
 
 /** Keep "27-29" on one line when the address wraps. */
@@ -306,8 +290,8 @@ function debitNoteNumber(data: TuitionInvoicePrintData): string {
 
 const EMPTY_PAYMENT_HINT = 'Add invoice_payment in this Team Extra Details.'
 
-/** Blank rows keep a short bill the same height as the DRJ sample. */
-const MIN_BODY_ROWS = 15
+/** Both layouts pad to eight rows. More lines grow the table. */
+const MIN_BODY_ROWS = 8
 
 /**
  * DRJ debit note. Logo, letterhead, and footer are the fixed company images.
@@ -324,11 +308,10 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const detailed = data.printVersion === 'detailed'
 
-  // DRJ leaves one empty row under the header before any description.
-  // ABC keeps eight rows. A taller box pushes the signature onto page 2.
-  const leadRows = abc ? 0 : 1
+  // One empty row under the header, then descriptions. Eight rows in total.
+  const leadRows = 1
 
-  const minBodyRows = abc ? 8 : MIN_BODY_ROWS
+  const minBodyRows = MIN_BODY_ROWS
 
   while (rows.length + (topRemark ? 1 : 0) + leadRows < minBodyRows)
     rows.push({ month: '', course: '', fee: null, qty: null, amount: null })
@@ -651,9 +634,10 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .sheet:not(.abc) table.items th.amt {
       text-align: right;
     }
-    .sheet:not(.abc) table.items td.desc,
-    .sheet:not(.abc) table.items td.amt {
+    table.items td.desc,
+    table.items td.amt {
       vertical-align: bottom;
+      line-height: 1.2;
     }
     .remark {
       line-height: 1.4;
@@ -707,9 +691,6 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       height: auto;
       display: block;
     }
-    .sheet.abc {
-      font-family: "Times New Roman", Times, "Microsoft JhengHei", serif;
-    }
     .sheet.abc .brandbar {
       justify-content: flex-start;
       align-items: center;
@@ -720,23 +701,16 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       max-height: 28mm;
     }
     .sheet.abc .letterhead-text { line-height: 1.35; }
-    .sheet.abc .co-name { font-weight: 700; font-size: 13px; }
-    .sheet.abc .co-addr, .sheet.abc .co-tel { font-size: 11px; }
+    .sheet.abc .co-name { font-weight: 700; }
     .sheet.abc h1 {
-      font-size: 22px;
       letter-spacing: 0.14em;
       margin: 5mm 0 3mm;
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    .sheet.abc table.items td.desc {
-      font-size: 11px;
-      line-height: 1.2;
-    }
     .sheet.abc .billto { max-width: 120mm; }
     .sheet.abc .annual-return {
       margin: 0 6mm 0 0;
-      font-size: 11px;
       line-height: 1.45;
     }
     .sheet.abc .after-notes .remark.bottom + .annual-return { margin-top: 2mm; }
@@ -763,7 +737,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       white-space: pre-wrap;
       overflow-wrap: break-word;
     }
-    .sheet.abc .due, .sheet.abc .remit { margin-top: 2mm; font-size: 11px; line-height: 1.3; }
+    .sheet.abc .due, .sheet.abc .remit { margin-top: 2mm; line-height: 1.3; }
     .sheet.abc .rk { display: inline-block; min-width: 32mm; }
     .sheet.abc .sign {
       margin-top: 4mm;

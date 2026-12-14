@@ -41,6 +41,8 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /height: 52mm/)
     assert.match(html, /margin-right: 15mm/)
     assert.match(html, /<tr class="lead">/)
+    const drjBody = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
+    assert.equal(drjBody?.[1].match(/<tr/g)?.length, 8)
     assert.match(html, /th\.desc \{\s*text-align: left/)
     assert.match(html, /th\.amt \{\s*text-align: right/)
     assert.match(html, /td\.amt \{\s*vertical-align: bottom/)
@@ -184,6 +186,12 @@ describe('printTuitionDebitNote', () => {
     }))
 
     assert.match(html, /class="sheet abc"/)
+    assert.match(html, /font-family: Arial/)
+    assert.match(html, /font-size: 15px/)
+    assert.match(html, /font-size: 12px/)
+    assert.doesNotMatch(html, /Times New Roman/)
+    assert.doesNotMatch(html, /font-size: 22px/)
+    assert.doesNotMatch(html, /font-size: 13px/)
     assert.match(html, /\/uploads\/abc-logo\.png/)
     assert.match(html, /ACCOUNTING AND BUSINESS CONSULTANCY LIMITED/)
     assert.match(html, /Tel: \+852 3705-3822/)
@@ -222,6 +230,7 @@ describe('printTuitionDebitNote', () => {
     const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
 
     assert.equal(body?.[1].match(/<tr/g)?.length, 8)
+    assert.match(html, /<tr class="lead">/)
     assert.match(html, /tr\.spacer \{ height: 3\.3mm/)
     assert.doesNotMatch(html, /tbody tr \{ height: auto/)
     assert.doesNotMatch(html, /late filing of Annual Return/)
@@ -285,16 +294,10 @@ describe('printTuitionDebitNote', () => {
     assert.equal(body?.[1].match(/<tr/g)?.length, 8)
   })
 
-  it('reads Attn from the first guardian name', () => {
-    assert.equal(debitNoteAttn({
-      student_profile: {
-        guardians: {
-          guardian1: { name: 'Mr. Wong Kin Lung', phone: '66093999' },
-          guardian2: { name: 'Second Person' },
-        },
-      },
-    }), 'Mr. Wong Kin Lung')
-    assert.equal(debitNoteAttn({ student_profile: null }), '')
+  it('reads Attn from the contact person name', () => {
+    assert.equal(debitNoteAttn({ emergency_contact_name: 'Ma Miu Wan' }), 'Ma Miu Wan')
+    assert.equal(debitNoteAttn({ emergency_contact_name: '  ' }), '')
+    assert.equal(debitNoteAttn({}), '')
   })
 
   it('uses a receipt heading and number when asked', () => {
