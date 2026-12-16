@@ -36,7 +36,7 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /THANK YOU FOR YOUR BUSINESS/)
     assert.match(html, /\/brands\/drj-logo\.png/)
     assert.doesNotMatch(html, /BEASHKHH/)
-    assert.match(html, /Add invoice_payment/)
+    assert.match(html, /Add bank_invoice/)
     assert.doesNotMatch(html, /月份/)
     assert.match(html, /height: 52mm/)
     assert.match(html, /margin-right: 15mm/)
@@ -99,7 +99,7 @@ describe('printTuitionDebitNote', () => {
   it('prints team payment text and leaves the block empty when it is missing', () => {
     const copy = debitNoteTeamCopy({
       details: {
-        invoice_payment: 'Pay by FPS',
+        bank_invoice: 'Pay by FPS',
         invoice_footer: 'Thank you\nDRJ',
         floor: '15',
       },
@@ -117,7 +117,7 @@ describe('printTuitionDebitNote', () => {
 
     const empty = buildDebitNotePrintHtml(debitNote())
 
-    assert.match(empty, /Add invoice_payment/)
+    assert.match(empty, /Add bank_invoice/)
   })
 
   it('prints a full empty line and a half-height gap between fees', () => {
@@ -151,7 +151,7 @@ describe('printTuitionDebitNote', () => {
         invoice_bank_code: '004 (for local payment)',
         invoice_swift: 'HSBCHKHHHKH',
         invoice_signatory: 'Accounting and Business Consultancy Limited',
-        invoice_payment: 'Pay by FPS',
+        bank_invoice: 'Pay by FPS',
       },
     })
 
@@ -189,7 +189,7 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /font-family: Arial/)
     assert.match(html, /Times New Roman/)
     assert.match(html, /font-size: 11pt/)
-    assert.match(html, /font-size: 13pt/)
+    assert.match(html, /font-size: 16pt/)
     assert.match(html, /width: 34mm/)
     assert.match(html, /\.sheet\.abc \.pay \{[^}]*line-height: 1\.8/)
     assert.match(html, /\.sheet\.abc \.remark \{[^}]*line-height: 1\.5/)
@@ -351,11 +351,19 @@ describe('printTuitionDebitNote', () => {
 
   it('reads ABC payment from the firm team, like DRJ', () => {
     const fields = debitNotePrintFields(
-      debitNoteTeamCopy({ details: { letterhead_name: 'ABC LTD', invoice_payment: 'Pay **ABC**' } }),
-      debitNoteTeamCopy({ details: { invoice_beneficiary: 'CAN LTD', invoice_account_no: '123', invoice_payment: 'Bill team' } }),
+      debitNoteTeamCopy({ details: { letterhead_name: 'ABC LTD', bank_invoice: 'Pay **ABC**' } }),
+      debitNoteTeamCopy({ details: { invoice_beneficiary: 'CAN LTD', invoice_account_no: '123', bank_invoice: 'Bill team' } }),
     )
 
     assert.equal(fields.letterheadName, 'ABC LTD')
     assert.equal(fields.paymentText, 'Pay **ABC**')
+    assert.equal(
+      debitNoteTeamCopy({ details: { invoice_payment: 'Old text' } }).paymentText,
+      'Old text',
+    )
+    assert.equal(
+      debitNoteTeamCopy({ details: { bank_invoice: 'New text', invoice_payment: 'Old text' } }).paymentText,
+      'New text',
+    )
   })
 })

@@ -23,6 +23,9 @@ export interface DebitNoteTeamCopy {
 
 const ABC_DUE = 'This debit note is due on presents.'
 
+/** Optional Remark 1 text. Printed above the fee lines. */
+export const ABC_PROFESSIONAL_FEE_REMARK = 'Being professional fee for the following:'
+
 /** Optional Remark 2 text. The user types the date in place of the blank. */
 export const ABC_ANNUAL_RETURN_REMARK = '* Please be reminded that to settle the payment on or before ________, late filing of Annual Return will cause additional government filing fee. The service fee does not include the late additional filing fee.'
 
@@ -85,7 +88,7 @@ export function debitNoteTeamCopy(location: {
   const details = location.details ?? {}
 
   return {
-    paymentText: detailString(details, 'invoice_payment'),
+    paymentText: detailString(details, 'bank_invoice') || detailString(details, 'invoice_payment'),
     letterheadName: detailString(details, 'letterhead_name'),
     letterheadAddress: detailString(details, 'letterhead_address'),
     letterheadContact: detailString(details, 'letterhead_contact'),
@@ -125,7 +128,7 @@ function textBlock(value: string): string {
   return escapeHtml(value).replace(/\n/g, '<br>')
 }
 
-/** `**words**` in invoice_payment prints bold. The rest stays plain text. */
+/** `**words**` in bank_invoice prints bold. The rest stays plain text. */
 function paymentBlock(value: string): string {
   return textBlock(value).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
 }
@@ -291,7 +294,7 @@ function debitNoteNumber(data: TuitionInvoicePrintData): string {
   return [data.clientCode?.trim(), data.invoiceNo.trim(), year].filter(Boolean).join('/')
 }
 
-const EMPTY_PAYMENT_HINT = 'Add invoice_payment in this Team Extra Details.'
+const EMPTY_PAYMENT_HINT = 'Add bank_invoice in this Team Extra Details.'
 
 /** Both layouts pad to eight rows. More lines grow the table. */
 const MIN_BODY_ROWS = 8
@@ -702,7 +705,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .sheet.abc .letterhead-text { line-height: 1.5; }
     .sheet.abc .co-name { font-weight: 700; }
     .sheet.abc h1 {
-      font-size: 13pt;
+      font-size: 16pt;
       letter-spacing: 0.14em;
       margin: 5mm 0 3mm;
       text-decoration: underline;

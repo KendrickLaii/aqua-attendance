@@ -28,7 +28,7 @@ const { brand } = useBranding()
         v-if="brand.key === 'cpa'"
         class="text-caption text-medium-emphasis mb-2"
       >
-        The DRJ and ABC buttons each read that firm's Team. Both print invoice_payment the same way. Wrap words in **double asterisks** to print them bold. ABC also reads letterhead_name, letterhead_address, letterhead_contact, and invoice_signatory. Attn is the client's Contact person name. The address line is the client's Address.
+        The DRJ and ABC buttons each read that firm's Team. Both print bank_invoice the same way. An old invoice_payment value still prints until it is renamed. Wrap words in **double asterisks** to print them bold. ABC also reads letterhead_name, letterhead_address, letterhead_contact, and invoice_signatory. Attn is the client's Contact person name. The address line is the client's Address.
       </p>
       <VTextarea
         v-model="form.details_json"

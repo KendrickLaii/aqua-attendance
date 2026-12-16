@@ -40,7 +40,7 @@ import {
   printTuitionInvoice,
   tuitionInvoicePrintData,
 } from '@/utils/printTuitionInvoice'
-import { ABC_ANNUAL_RETURN_REMARK, debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { ABC_ANNUAL_RETURN_REMARK, ABC_PROFESSIONAL_FEE_REMARK, debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import {
   type InvoiceJobOption,
   deleteInvoiceJob,
@@ -144,7 +144,10 @@ const manualRemovedPackages = ref<UnbilledPackage[]>([])
 const lockedUnitId = ref<string | null>(null)
 const manualTutorUnitId = ref<string | null>(null)
 const hydratingForm = ref(false)
-const showOldDeadline = ref(false)
+
+const remark1Templates = [
+  { title: 'Professional fee', value: 'professional-fee' },
+]
 
 const remarkTemplates = [
   { title: 'Annual return reminder', value: 'annual-return' },
@@ -656,7 +659,6 @@ function fillFromInvoice(invoice: TuitionInvoice, negateFee: boolean) {
   manualUnbilledPackages.value = []
   manualRemovedPackages.value = []
   manualNoEdited.value = false
-  showOldDeadline.value = !negateFee && Boolean(invoice.annual_return_deadline)
   void nextTick().then(() => {
     hydratingForm.value = false
   })
@@ -689,7 +691,6 @@ function resetForm() {
   manualUnbilledPackages.value = []
   manualRemovedPackages.value = []
   manualNoEdited.value = false
-  showOldDeadline.value = false
   manualLocationId.value = props.defaultLocationId
   hydratingForm.value = false
 }
@@ -895,18 +896,21 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
   }
 }
 
-function insertAnnualReturnRemark() {
-  const current = (manualForm.value.remark ?? '').trim()
-  if (current.includes(ABC_ANNUAL_RETURN_REMARK))
+function insertRemark(field: 'topRemark' | 'remark', text: string) {
+  const current = (manualForm.value[field] ?? '').trim()
+  if (current.includes(text))
     return
-  manualForm.value.remark = current
-    ? `${current}\n\n${ABC_ANNUAL_RETURN_REMARK}`
-    : ABC_ANNUAL_RETURN_REMARK
+  manualForm.value[field] = current ? `${current}\n\n${text}` : text
+}
+
+function onRemark1Template(value: string | null) {
+  if (value === 'professional-fee')
+    insertRemark('topRemark', ABC_PROFESSIONAL_FEE_REMARK)
 }
 
 function onRemarkTemplate(value: string | null) {
   if (value === 'annual-return')
-    insertAnnualReturnRemark()
+    insertRemark('remark', ABC_ANNUAL_RETURN_REMARK)
 }
 
 async function persistManualInvoice(draft: ManualInvoiceDraft) {
@@ -1210,6 +1214,22 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
               placeholder="Optional — printed under the title"
               clearable
             />
+            <div
+              v-if="!isCredit"
+              class="remark-tools"
+            >
+              <VSelect
+                class="remark-template"
+                :model-value="null"
+                :items="remark1Templates"
+                label="Add to Remark 1"
+                placeholder="Choose a remark"
+                density="compact"
+                hide-details
+                clearable
+                @update:model-value="onRemark1Template"
+              />
+            </div>
           </VCol>
           <VCol
             v-if="isCredit"
@@ -1539,6 +1559,17 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
           </div>
         </div>
         </div>
+        <VTextarea
+          v-if="isDebitNote"
+          v-model="manualForm.remark"
+          class="invoice-remark"
+          label="Remark 2"
+          density="compact"
+          rows="2"
+          auto-grow
+          :placeholder="isCredit ? 'Optional — printed on the credit note' : 'Optional — printed under the table'"
+          clearable
+        />
         <div
           v-if="isDebitNote && !isCredit"
           class="remark-tools"
@@ -1554,27 +1585,7 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
             clearable
             @update:model-value="onRemarkTemplate"
           />
-          <VAlert
-            v-model="showOldDeadline"
-            type="warning"
-            variant="tonal"
-            density="compact"
-            closable
-          >
-            這張單以前的 Annual return deadline（{{ editingInvoice?.annual_return_deadline }}）不會再印。請在 Remark 2 填上日期。
-          </VAlert>
         </div>
-        <VTextarea
-          v-if="isDebitNote"
-          v-model="manualForm.remark"
-          class="invoice-remark"
-          label="Remark 2"
-          density="compact"
-          rows="2"
-          auto-grow
-          :placeholder="isCredit ? 'Optional — printed on the credit note' : 'Optional — printed under the table'"
-          clearable
-        />
         <VTextField
           v-else
           v-model="manualForm.remark"
@@ -1668,38 +1679,19 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
 
 .remark-tools {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 .remark-template {
+  flex: 0 0 280px;
+  width: 280px;
   max-width: 280px;
 }
 
 .remark-template :deep(.v-field),
 .remark-template :deep(.v-field__append-inner) {
   align-items: center;
-}
-
-.remark-tools :deep(.v-alert__close) {
-  align-self: center;
-}
-
-.remark-tools :deep(.v-alert__close > .v-btn) {
-  margin-block: 0;
-}
-
-.remark-tools :deep(.v-alert__close .v-btn__content) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
-.remark-tools :deep(.v-alert__close .v-icon) {
-  --v-icon-size-multiplier: 1;
-  margin: 0;
 }
 
 .invoice-remark {
