@@ -187,6 +187,8 @@ describe('printTuitionDebitNote', () => {
 
     assert.match(html, /class="sheet abc"/)
     assert.match(html, /font-family: Arial/)
+    assert.match(html, /\.sheet\.abc \.sign \{[^}]*Times New Roman/)
+    assert.doesNotMatch(html, /\.sheet\.abc \.sign \{[^}]*Arial/)
     assert.match(html, /Times New Roman/)
     assert.match(html, /font-size: 11pt/)
     assert.match(html, /font-size: 16pt/)

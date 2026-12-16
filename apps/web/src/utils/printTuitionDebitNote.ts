@@ -789,7 +789,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       width: max-content;
       max-width: 100%;
       text-align: right;
-      font-family: Arial, "Microsoft JhengHei", "PingFang HK", sans-serif;
+      font-family: "Times New Roman", Times, "PMingLiU", "Microsoft JhengHei", serif;
       font-size: 12px;
       letter-spacing: normal;
       font-weight: 700;
