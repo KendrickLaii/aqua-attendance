@@ -429,7 +429,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
         ${letterheadAddressHtml}
         ${letterheadContactHtml}
       </div>
-    </header>`
+    </header>
+    <div class="letterhead-rule"></div>`
     : `<header class="brandbar">
       <img class="logo" src="${escapeHtml(logoSrc)}" alt="" />
       <img class="wordmark" src="${escapeHtml(letterheadSrc)}" alt="DRJ INTERNATIONAL" />
@@ -696,6 +697,14 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       height: auto;
       max-height: 28mm;
     }
+    .sheet.abc .letterhead-rule {
+      height: 2.8mm;
+      margin-top: 1.5mm;
+      border-radius: 0.3mm;
+      background: linear-gradient(to bottom, #ffffff 0%, #f4f4f4 22%, #d5d5d5 58%, #9a9a9a 100%);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
     .sheet.abc {
       font-family: "Times New Roman", Times, "PMingLiU", "Microsoft JhengHei", serif;
       font-size: 11pt;
@@ -780,6 +789,9 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       width: max-content;
       max-width: 100%;
       text-align: right;
+      font-family: Arial, "Microsoft JhengHei", "PingFang HK", sans-serif;
+      font-size: 12px;
+      letter-spacing: normal;
       font-weight: 700;
       line-height: 1.3;
       break-before: avoid;
@@ -789,7 +801,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     .sheet.abc .sign-line {
       width: 100%;
-      margin-top: 16mm;
+      margin-top: 28mm;
       border-bottom: 1px solid #111;
     }
     @media print {
