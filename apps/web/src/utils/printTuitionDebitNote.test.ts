@@ -34,6 +34,8 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /<svg/)
     assert.match(html, /\/brands\/drj-letterhead\.png/)
     assert.match(html, /THANK YOU FOR YOUR BUSINESS/)
+    assert.match(html, /min-height: 282mm/)
+    assert.doesNotMatch(html, /min-height: 297mm/)
     assert.match(html, /\/brands\/drj-logo\.png/)
     assert.doesNotMatch(html, /BEASHKHH/)
     assert.match(html, /Add bank_invoice/)

@@ -510,7 +510,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     .sheet {
       width: 210mm;
-      min-height: 297mm;
+      /* Shorter than A4. A full 297mm sheet prints the footer onto page 2. */
+      min-height: 282mm;
       margin: 0 auto;
       padding: 12mm 16mm 12mm;
       display: flex;
@@ -682,6 +683,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .foot {
       margin-top: auto;
       padding-top: 8mm;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .foot-svg {
       width: 100%;
@@ -806,7 +809,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     @media print {
       html, body, .sheet { width: 210mm; margin: 0; }
-      .sheet { min-height: 297mm; }
+      .sheet { min-height: 282mm; }
     }
   </style>
 </head>
