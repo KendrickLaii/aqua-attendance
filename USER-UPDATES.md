@@ -17,12 +17,12 @@
 
 **CPA** http://35.73.36.116/attendance/invoices
 
-- ABC 列印改用 Times New Roman，字體加大，行距拉開。Amount 欄闊 34mm，總額和明細同一字級。明細上下的空行是半行。Total 上面有一條橫線。This debit note is due on presents. 和 Information for Remittance 之間多空一行。
+- ABC 列印改用 Times New Roman，字體加大，行距拉開。DEBIT NOTE 標題再加大。Amount 欄闊 34mm，總額和明細同一字級。明細上下的空行是半行。Total 上面有一條橫線。This debit note is due on presents. 和付款說明之間多空一行。
 - ABC 和 DRJ 的 Remark 1 印在明細空行之前。明細最後多空一行。
 - ABC 的 Total 在明細最後一行左邊。金額在 Amount 欄，例如 HK$3,205.00。Remark 2 和到期句用較小的字。DESCRIPTION(S) 靠左。This debit note is due on presents. 上面多空半行。簽名線留在第一頁。
-- ABC 的付款說明跟 DRJ 一樣，寫在 Team 的 invoice_payment。要用粗體就在字兩邊加 **。付款說明的行距比 Remark 2 疏，Remark 2 又比到期句疏。信頭的公司名、地址和電話不變。舊的分行匯款欄不再印。
-- Annual return deadline 不再印。舊單已填的日期還在，但不會印出來。開單時 Remark 2 仍然留空。
-- 需要周年申報提醒時，在 Remark 2 的下拉選 Annual return reminder，再把 ________ 改成日期。不選就不會印這段。舊日期的提示可以關掉。
+- ABC 和 DRJ 的付款說明寫在 Team 的 bank_invoice。舊的 invoice_payment 在改名之前仍會印。要用粗體就在字兩邊加 **。付款說明的行距比 Remark 2 疏，Remark 2 又比到期句疏。信頭的公司名、地址和電話不變。舊的分行匯款欄不再印。
+- Annual return deadline 不再印。舊單已填的日期還在，但不會印出來。開單時 Remark 1 和 Remark 2 仍然留空。
+- Remark 1 的下拉在文字框下面靠右，只佔選單本身的寬度，可選 Professional fee，插入 Being professional fee for the following:。Remark 2 的下拉同樣靠右，可選 Annual return reminder，再把 ________ 改成日期。不選就不會印這段。
 
 ## 14/12/2026
 
