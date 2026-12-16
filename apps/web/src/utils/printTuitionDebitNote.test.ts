@@ -42,7 +42,7 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /margin-right: 15mm/)
     assert.match(html, /<tr class="lead">/)
     const drjBody = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
-    assert.equal(drjBody?.[1].match(/<tr/g)?.length, 8)
+    assert.equal(drjBody?.[1].match(/<tr/g)?.length, 9)
     assert.match(html, /th\.desc \{\s*text-align: left/)
     assert.match(html, /th\.amt \{\s*text-align: right/)
     assert.match(html, /td\.amt \{\s*vertical-align: bottom/)
@@ -180,16 +180,22 @@ describe('printTuitionDebitNote', () => {
       letterheadAddress: copy.letterheadAddress,
       letterheadContact: copy.letterheadContact,
       dueText: copy.dueText,
-      remittance: copy.remittance,
+      paymentText: 'Cheque payable to **ABC Limited**',
       signatory: copy.signatory,
       printVersion: 'detailed',
     }))
 
     assert.match(html, /class="sheet abc"/)
     assert.match(html, /font-family: Arial/)
+    assert.match(html, /Times New Roman/)
+    assert.match(html, /font-size: 11pt/)
+    assert.match(html, /font-size: 13pt/)
+    assert.match(html, /width: 34mm/)
+    assert.match(html, /\.sheet\.abc \.pay \{[^}]*line-height: 1\.8/)
+    assert.match(html, /\.sheet\.abc \.remark \{[^}]*line-height: 1\.5/)
+    assert.match(html, /\.sheet\.abc \.pay \{ padding-top: 4mm/)
     assert.match(html, /font-size: 15px/)
     assert.match(html, /font-size: 12px/)
-    assert.doesNotMatch(html, /Times New Roman/)
     assert.doesNotMatch(html, /font-size: 22px/)
     assert.doesNotMatch(html, /font-size: 13px/)
     assert.match(html, /\/uploads\/abc-logo\.png/)
@@ -206,7 +212,9 @@ describe('printTuitionDebitNote', () => {
     assert.ok(html.indexOf('Mr. Wong Kin Lung') < html.indexOf('(by\u00A0email)'))
     assert.match(html, /width: max-content/)
     assert.match(html, /\.sign-line \{\s*width: 100%/)
-    assert.match(html, /margin-top: 28mm/)
+    assert.match(html, /margin-top: 16mm/)
+    assert.match(html, /th\.desc \{ text-align: left/)
+    assert.match(html, /font-size: 9pt/)
     assert.match(html, /class="abc-body"/)
     assert.match(html, /D\/N no\.:/)
     assert.match(html, /202611001/)
@@ -215,9 +223,9 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /PRICE/)
     assert.match(html, /QTY/)
     assert.match(html, /This debit note is due on presents\./)
-    assert.match(html, /Information for Remittance:/)
-    assert.match(html, /658-139597-838/)
-    assert.match(html, /HSBCHKHHHKH/)
+    assert.match(html, /Cheque payable to <strong>ABC Limited<\/strong>/)
+    assert.doesNotMatch(html, /Information for Remittance:/)
+    assert.doesNotMatch(html, /658-139597-838/)
     assert.match(html, /For and on behalf of/)
     assert.match(html, /class="sign-line"/)
     assert.match(html, /text-decoration: underline/)
@@ -229,7 +237,7 @@ describe('printTuitionDebitNote', () => {
 
     const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
 
-    assert.equal(body?.[1].match(/<tr/g)?.length, 8)
+    assert.equal(body?.[1].match(/<tr/g)?.length, 10)
     assert.match(html, /<tr class="lead">/)
     assert.match(html, /tr\.spacer \{ height: 3\.3mm/)
     assert.doesNotMatch(html, /tbody tr \{ height: auto/)
@@ -272,26 +280,44 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /<td class="qty">1<\/td>/)
   })
 
-  it('prints an ABC annual-return deadline that is not the issue date', () => {
+  it('prints remark 1 before the blank row and leaves a blank row at the bottom', () => {
+    for (const layout of [undefined, 'abc'] as const) {
+      const html = buildDebitNotePrintHtml(debitNote({
+        debitNoteTemplate: layout,
+        topRemark: 'Quote this number',
+        lines: [{ month: '', course: 'Fee', fee: 1, qty: 1, amount: 1 }],
+      }))
+      const remarkAt = html.indexOf('Quote this number')
+      const leadAt = html.indexOf('class="lead"')
+
+      assert.ok(remarkAt >= 0 && leadAt > remarkAt)
+      assert.equal(html.match(/class="lead"/g)?.length, 2)
+    }
+  })
+
+  it('places an ABC remark under the total and shrinks the amount column', () => {
     const html = buildDebitNotePrintHtml(debitNote({
       debitNoteTemplate: 'abc',
       issueDate: new Date(2026, 9, 13),
       annualReturnDeadline: new Date(2026, 10, 16),
+      remark: 'late filing of Annual Return',
       lines: [
         { month: '', course: 'Preparing and filing the Year 2026 Annual Return', fee: 1000, qty: 1, amount: 1000 },
       ],
     }))
 
     assert.match(html, /October 13, 2026/)
-    assert.match(html, /class="deadline">November 16, 2026</)
-    assert.match(html, /The service fee does not include the late additional filing fee/)
-    assert.ok(html.indexOf('October 13, 2026') < html.indexOf('November 16, 2026'))
-    const notesAt = html.indexOf('class="after-notes"')
-    const reminderAt = html.indexOf('class="annual-return"')
-    const totalAt = html.indexOf('class="total"')
-    assert.ok(notesAt >= 0 && reminderAt > notesAt && totalAt > reminderAt)
-    const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
-    assert.equal(body?.[1].match(/<tr/g)?.length, 8)
+    assert.doesNotMatch(html, /November 16, 2026/)
+    assert.doesNotMatch(html, /class="annual-return"/)
+    assert.match(html, /late filing of Annual Return/)
+    assert.match(html, /width: 34mm/)
+    assert.match(html, /tr\.sum td \{\s*border-top: 1px solid #111/)
+    assert.match(html, />TOTAL</)
+    assert.match(html, /HK\$1,000\.00/)
+    const remarkAt = html.indexOf('class="remark bottom"')
+    const totalAt = html.indexOf('class="sum"')
+    assert.ok(totalAt >= 0 && remarkAt > totalAt)
+    assert.doesNotMatch(html, /class="after-notes"/)
   })
 
   it('reads Attn from the contact person name', () => {
@@ -323,16 +349,13 @@ describe('printTuitionDebitNote', () => {
     assert.equal(debitNoteFirmLocation([can], 'abc'), undefined)
   })
 
-  it('prints the ABC letterhead and the bill team beneficiary', () => {
+  it('reads ABC payment from the firm team, like DRJ', () => {
     const fields = debitNotePrintFields(
-      debitNoteTeamCopy({ details: { letterhead_name: 'ABC LTD', invoice_beneficiary: 'ABC LTD' } }),
-      debitNoteTeamCopy({ details: { invoice_beneficiary: 'CAN LTD', invoice_account_no: '123' } }),
+      debitNoteTeamCopy({ details: { letterhead_name: 'ABC LTD', invoice_payment: 'Pay **ABC**' } }),
+      debitNoteTeamCopy({ details: { invoice_beneficiary: 'CAN LTD', invoice_account_no: '123', invoice_payment: 'Bill team' } }),
     )
 
     assert.equal(fields.letterheadName, 'ABC LTD')
-    assert.deepEqual(fields.remittance, [
-      { label: 'Beneficiary', value: 'CAN LTD' },
-      { label: 'Account No.', value: '123' },
-    ])
+    assert.equal(fields.paymentText, 'Pay **ABC**')
   })
 })

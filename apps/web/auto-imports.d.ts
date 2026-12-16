@@ -9,6 +9,7 @@ declare global {
   const $api: typeof import('./src/utils/api')['$api']
   const $attendanceApi: typeof import('./src/utils/attendanceApi')['$attendanceApi']
   const $authApi: typeof import('./src/utils/authApi')['$authApi']
+  const ABC_ANNUAL_RETURN_REMARK: typeof import('./src/utils/printTuitionDebitNote')['ABC_ANNUAL_RETURN_REMARK']
   const ADMIN_PENDING_REQUESTS_HINT: typeof import('./src/utils/shiftStaffCopy')['ADMIN_PENDING_REQUESTS_HINT']
   const ADMIN_REJECT_REASON_HINT: typeof import('./src/utils/shiftStaffCopy')['ADMIN_REJECT_REASON_HINT']
   const ADMIN_REQUEST_APPROVED_TOAST: typeof import('./src/utils/shiftStaffCopy')['ADMIN_REQUEST_APPROVED_TOAST']
@@ -710,6 +711,7 @@ declare module 'vue' {
     readonly $api: UnwrapRef<typeof import('./src/utils/api')['$api']>
     readonly $attendanceApi: UnwrapRef<typeof import('./src/utils/attendanceApi')['$attendanceApi']>
     readonly $authApi: UnwrapRef<typeof import('./src/utils/authApi')['$authApi']>
+    readonly ABC_ANNUAL_RETURN_REMARK: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['ABC_ANNUAL_RETURN_REMARK']>
     readonly ADMIN_PENDING_REQUESTS_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['ADMIN_PENDING_REQUESTS_HINT']>
     readonly ADMIN_REJECT_REASON_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['ADMIN_REJECT_REASON_HINT']>
     readonly ADMIN_SHIFT_PAGE_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['ADMIN_SHIFT_PAGE_HINT']>

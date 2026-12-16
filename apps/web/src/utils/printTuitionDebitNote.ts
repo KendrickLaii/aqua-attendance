@@ -23,6 +23,9 @@ export interface DebitNoteTeamCopy {
 
 const ABC_DUE = 'This debit note is due on presents.'
 
+/** Optional Remark 2 text. The user types the date in place of the blank. */
+export const ABC_ANNUAL_RETURN_REMARK = '* Please be reminded that to settle the payment on or before ________, late filing of Annual Return will cause additional government filing fee. The service fee does not include the late additional filing fee.'
+
 const ABC_REMITTANCE: { label: string; key: string }[] = [
   { label: 'Beneficiary', key: 'invoice_beneficiary' },
   { label: 'Account No.', key: 'invoice_account_no' },
@@ -308,7 +311,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const detailed = data.printVersion === 'detailed'
 
-  // One empty row under the header, then descriptions. Eight rows in total.
+  // Remark 1, then one empty row, then descriptions. One empty row under the last line.
   const leadRows = 1
 
   const minBodyRows = MIN_BODY_ROWS
@@ -332,7 +335,20 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 `
     : ''
 
-  const bodyRows = leadRow + remarkRow + rows
+  const trailRow = `        <tr class="lead">
+          <td class="desc"></td>${detailCells(null, detailed, abc)}
+          <td class="amt"></td>
+        </tr>
+`
+
+  const total = data.lines.reduce((sum, line) => sum + (line.amount ?? 0), 0)
+
+  const abcTotalRow = `        <tr class="sum">
+          <td class="desc total-label"${detailed ? ' colspan="3"' : ''}>TOTAL</td>
+          <td class="amt">${escapeHtml(`${symbol}${formatMoney(total)}`)}</td>
+        </tr>`
+
+  const bodyRows = remarkRow + leadRow + rows
     .map(line => {
       // "\n" is the short gap between fees. An empty description is a full blank row.
       const gap = line.course === '\n'
@@ -343,7 +359,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
           <td class="amt">${blank ? '' : escapeHtml(abc ? formatAbcAmount(line.amount) : formatMoneyOrDash(line.amount))}</td>
         </tr>`
     })
-    .join('\n')
+    .join('\n') + '\n' + trailRow + (abc ? `\n${abcTotalRow}` : '')
 
   const headRow = detailed
     ? `          <th class="desc">DESCRIPTION(S)</th>
@@ -352,8 +368,6 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
           <th class="amt">AMOUNT (${escapeHtml(symbol)})</th>`
     : `          <th class="desc">DESCRIPTION(S)</th>
           <th class="amt">AMOUNT (${escapeHtml(symbol)})</th>`
-
-  const total = data.lines.reduce((sum, line) => sum + (line.amount ?? 0), 0)
 
   const bottomRemark = data.remark?.trim()
     ? `<div class="remark bottom">${textBlock(data.remark.trim())}</div>`
@@ -437,41 +451,20 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
         </tr>
       </table>`
 
-  const remitLines = (data.remittance ?? []).filter(row => row.value.trim())
-
-  const remitHtml = remitLines.length
-    ? `<div class="remit-title">Information for Remittance:</div>${remitLines.map(row => `<div><span class="rk">${escapeHtml(row.label)}:</span> ${escapeHtml(row.value.trim())}</div>`).join('')}`
-    : '<div class="remit-title">Information for Remittance:</div><div class="pay hint">Add invoice_beneficiary in this Team Extra Details.</div>'
-
   const dueText = data.dueText?.trim() || ABC_DUE
-
-  const deadline = data.annualReturnDeadline
-
-  const annualReturnHtml = abc && deadline && !Number.isNaN(deadline.getTime())
-    ? `<div class="annual-return">* Please be reminded that to settle the payment on or before <span class="deadline">${escapeHtml(formatAbcDate(deadline))}</span>, late filing of Annual Return will cause additional government filing fee. The service fee does not include the late additional filing fee.</div>`
-    : ''
 
   const signatory = data.signatory?.trim() || data.letterheadName?.trim() || ''
 
   const signatoryHtml = signatory ? `<div>${escapeHtml(signatory)}</div>` : ''
 
-  const paidHtml = payment ? `<div class="pay">${payment}</div>` : ''
-
-  const drjPayHtml = payment
+  const payHtml = payment
     ? `<div class="pay">${payment}</div>`
     : `<div class="pay hint">${EMPTY_PAYMENT_HINT}</div>`
 
   const closing = abc
-    ? `<div class="after">
-      <div class="after-notes">
-        ${bottomRemark}
-        ${annualReturnHtml}
-      </div>
-      ${totalTable}
-    </div>
+    ? `${bottomRemark}
     <div class="due">${escapeHtml(dueText)}</div>
-    <div class="remit">${remitHtml}</div>
-    ${paidHtml}
+    ${payHtml}
     <div class="sign">
       <div>For and on behalf of</div>
       ${signatoryHtml}
@@ -480,7 +473,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     : `<div class="after">
       <div class="after-notes">
         ${bottomRemark}
-        ${drjPayHtml}
+        ${payHtml}
       </div>
       ${totalTable}
     </div>
@@ -700,25 +693,63 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       height: auto;
       max-height: 28mm;
     }
-    .sheet.abc .letterhead-text { line-height: 1.35; }
+    .sheet.abc {
+      font-family: "Times New Roman", Times, "PMingLiU", "Microsoft JhengHei", serif;
+      font-size: 11pt;
+      letter-spacing: 0.02em;
+      line-height: 1.45;
+    }
+    .sheet.abc .letterhead-text { line-height: 1.5; }
     .sheet.abc .co-name { font-weight: 700; }
     .sheet.abc h1 {
+      font-size: 13pt;
       letter-spacing: 0.14em;
       margin: 5mm 0 3mm;
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    .sheet.abc .billto { max-width: 120mm; }
-    .sheet.abc .annual-return {
-      margin: 0 6mm 0 0;
-      line-height: 1.45;
+    .sheet.abc table.items td.desc,
+    .sheet.abc table.items td.amt,
+    .sheet.abc .remark {
+      line-height: 1.5;
     }
-    .sheet.abc .after-notes .remark.bottom + .annual-return { margin-top: 2mm; }
-    .sheet.abc .deadline {
+    .sheet.abc table.items tbody tr { height: 7.6mm; }
+    .sheet.abc table.items tbody tr.spacer,
+    .sheet.abc table.items tbody tr.lead { height: 3.8mm; line-height: 0; }
+    .sheet.abc table.items tbody tr.lead td { line-height: 0; font-size: 0; }
+    .sheet.abc table.items th.amt,
+    .sheet.abc table.items td.amt {
+      width: 34mm;
+      min-width: 34mm;
+      max-width: 34mm;
+      padding-left: 1.5mm;
+      padding-right: 1.5mm;
+      white-space: nowrap;
+    }
+    .sheet.abc table.items tbody tr.sum td {
+      border-top: 1px solid #111;
       font-weight: 700;
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      vertical-align: middle;
     }
+    .sheet.abc tr.sum td.total-label {
+      text-align: left;
+      padding-left: 2mm;
+    }
+    .sheet.abc table.items th.desc { text-align: left; padding-left: 2mm; }
+    .sheet.abc .due {
+      font-size: 9pt;
+      line-height: 1.35;
+    }
+    .sheet.abc .remark {
+      font-size: 9pt;
+      line-height: 1.5;
+    }
+    .sheet.abc .pay {
+      font-size: 9pt;
+      line-height: 1.8;
+    }
+    .sheet.abc .remark.bottom { margin: 2mm 0 0; }
+    .sheet.abc .billto { max-width: 120mm; }
     .sheet.abc .bill-grid {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
@@ -737,7 +768,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       white-space: pre-wrap;
       overflow-wrap: break-word;
     }
-    .sheet.abc .due, .sheet.abc .remit { margin-top: 2mm; line-height: 1.3; }
+    .sheet.abc .due { margin-top: 6mm; }
+    .sheet.abc .pay { padding-top: 4mm; padding-right: 0; }
     .sheet.abc .rk { display: inline-block; min-width: 32mm; }
     .sheet.abc .sign {
       margin-top: 4mm;
@@ -754,7 +786,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     }
     .sheet.abc .sign-line {
       width: 100%;
-      margin-top: 28mm;
+      margin-top: 16mm;
       border-bottom: 1px solid #111;
     }
     @media print {

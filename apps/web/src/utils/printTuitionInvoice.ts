@@ -39,7 +39,7 @@ export interface TuitionInvoicePrintData {
   invoiceNo: string
   issueDate: Date
 
-  /** ABC reminder date. Empty hides the sentence. Separate from issueDate. */
+  /** Kept for older invoices. ABC no longer prints this date. */
   annualReturnDeadline?: Date | null
   studentName: string
   billTo?: string
