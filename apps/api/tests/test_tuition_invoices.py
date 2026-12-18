@@ -2792,6 +2792,27 @@ async def test_manual_invoice_accepts_negative_fee(
 
 
 @pytest.mark.asyncio
+async def test_manual_invoice_accepts_negative_qty(
+    client: AsyncClient, admin_token: str, sample_unit: dict, sample_location: dict
+) -> None:
+    resp = await client.post(
+        "/api/tuition-invoices/manual",
+        json={
+            "date": "2026-09-02",
+            "location_id": sample_location["id"],
+            "unit_id": sample_unit["id"],
+            "lines": [{"month": "2026-09", "course": "Credit note", "fee": 200, "qty": -1}],
+        },
+        headers=_auth(admin_token),
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert float(body["total"]) == -200
+    assert float(body["lines"][0]["unit_price"]) == 200
+    assert float(body["lines"][0]["quantity"]) == -1
+
+
+@pytest.mark.asyncio
 async def test_manual_invoice_saves_payable_names(
     client: AsyncClient, admin_token: str, sample_unit: dict, sample_location: dict
 ) -> None:

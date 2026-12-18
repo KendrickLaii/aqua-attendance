@@ -140,6 +140,7 @@ declare global {
   const createUnrefFn: typeof import('@vueuse/core')['createUnrefFn']
   const createUrl: typeof import('./src/@core/composable/createUrl')['createUrl']
   const creditLinesFromInvoice: typeof import('./src/utils/invoiceDisplay')['creditLinesFromInvoice']
+  const creditNoteUsesNegativePrice: typeof import('./src/utils/invoiceDisplay')['creditNoteUsesNegativePrice']
   const customRef: typeof import('vue')['customRef']
   const cycleSort: typeof import('./src/utils/tableSort')['cycleSort']
   const dateOnly: typeof import('./src/utils/timesheetDisplay')['dateOnly']
@@ -152,6 +153,7 @@ declare global {
   const debouncedRef: typeof import('@vueuse/core')['debouncedRef']
   const debouncedWatch: typeof import('@vueuse/core')['debouncedWatch']
   const defaultCreditFee: typeof import('./src/utils/invoiceDisplay')['defaultCreditFee']
+  const defaultCreditQty: typeof import('./src/utils/invoiceDisplay')['defaultCreditQty']
   const defaultDetailPhotoRows: typeof import('./src/utils/locationPhotos')['defaultDetailPhotoRows']
   const defaultHoursSchedule: typeof import('./src/utils/locationHours')['defaultHoursSchedule']
   const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
@@ -317,6 +319,7 @@ declare global {
   const needsAuthenticatedMediaFetch: typeof import('./src/utils/mediaUrl')['needsAuthenticatedMediaFetch']
   const needsManualReview: typeof import('./src/utils/summaryDisplay')['needsManualReview']
   const nextTick: typeof import('vue')['nextTick']
+  const normalizeCreditNoteLine: typeof import('./src/utils/invoiceDisplay')['normalizeCreditNoteLine']
   const normalizeFormNumber: typeof import('./src/utils/unitFormPayload')['normalizeFormNumber']
   const normalizeFormString: typeof import('./src/utils/unitFormPayload')['normalizeFormString']
   const normalizeHhmm: typeof import('./src/utils/shiftDisplay')['normalizeHhmm']
@@ -841,6 +844,7 @@ declare module 'vue' {
     readonly createUnrefFn: UnwrapRef<typeof import('@vueuse/core')['createUnrefFn']>
     readonly createUrl: UnwrapRef<typeof import('./src/@core/composable/createUrl')['createUrl']>
     readonly creditLinesFromInvoice: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['creditLinesFromInvoice']>
+    readonly creditNoteUsesNegativePrice: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['creditNoteUsesNegativePrice']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly cycleSort: UnwrapRef<typeof import('./src/utils/tableSort')['cycleSort']>
     readonly dateOnly: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['dateOnly']>
@@ -853,6 +857,7 @@ declare module 'vue' {
     readonly debouncedRef: UnwrapRef<typeof import('@vueuse/core')['debouncedRef']>
     readonly debouncedWatch: UnwrapRef<typeof import('@vueuse/core')['debouncedWatch']>
     readonly defaultCreditFee: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['defaultCreditFee']>
+    readonly defaultCreditQty: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['defaultCreditQty']>
     readonly defaultDetailPhotoRows: UnwrapRef<typeof import('./src/utils/locationPhotos')['defaultDetailPhotoRows']>
     readonly defaultHoursSchedule: UnwrapRef<typeof import('./src/utils/locationHours')['defaultHoursSchedule']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
@@ -1017,6 +1022,7 @@ declare module 'vue' {
     readonly needsAuthenticatedMediaFetch: UnwrapRef<typeof import('./src/utils/mediaUrl')['needsAuthenticatedMediaFetch']>
     readonly needsManualReview: UnwrapRef<typeof import('./src/utils/summaryDisplay')['needsManualReview']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
+    readonly normalizeCreditNoteLine: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['normalizeCreditNoteLine']>
     readonly normalizeFormNumber: UnwrapRef<typeof import('./src/utils/unitFormPayload')['normalizeFormNumber']>
     readonly normalizeFormString: UnwrapRef<typeof import('./src/utils/unitFormPayload')['normalizeFormString']>
     readonly normalizeHhmm: UnwrapRef<typeof import('./src/utils/shiftDisplay')['normalizeHhmm']>

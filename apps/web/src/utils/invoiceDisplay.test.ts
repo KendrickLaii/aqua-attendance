@@ -6,7 +6,9 @@ import {
   buildInvoiceListCsv,
   classPreview,
   creditLinesFromInvoice,
+  creditNoteUsesNegativePrice,
   defaultCreditFee,
+  defaultCreditQty,
   filterChargeInvoices,
   filterCreditNoteInvoices,
   filterTuitionInvoices,
@@ -24,6 +26,7 @@ import {
   isCreditInvoice,
   mergeCurrencyTotals,
   monthLabelToPeriod,
+  normalizeCreditNoteLine,
   periodFromMonthLabels,
   setAccountingNegatives,
 } from './invoiceDisplay'
@@ -106,16 +109,36 @@ describe('invoiceDisplay', () => {
     assert.equal(invoiceLinesEditable('void'), false)
   })
 
-  it('builds credit-note lines with the opposite fee', () => {
+  it('builds credit-note lines with the opposite quantity', () => {
     assert.deepEqual(creditLinesFromInvoice(invoice({
       lines: [line({ month_label: 'Sept-26', name_zh: '私補', unit_price: 200, quantity: 1 })],
-    })), [{ month: 'Sept-26', course: '私補', fee: -200, qty: 1 }])
+    })), [{ month: 'Sept-26', course: '私補', fee: 200, qty: -1 }])
+    assert.deepEqual(creditLinesFromInvoice(invoice({
+      lines: [line({ month_label: 'Dec-26', name_zh: 'Disbursements', unit_price: 0, quantity: 0 })],
+    })), [{ month: 'Dec-26', course: 'Disbursements', fee: 0, qty: 0 }])
   })
 
-  it('defaults a class fee to a negative credit amount', () => {
-    assert.equal(defaultCreditFee(1785), '-1785')
-    assert.equal(defaultCreditFee(-1785), '-1785')
+  it('defaults a class fee to a positive amount and quantity to -1', () => {
+    assert.equal(defaultCreditFee(1785), '1785')
+    assert.equal(defaultCreditFee(-1785), '1785')
     assert.equal(defaultCreditFee(null), '')
+    assert.equal(defaultCreditQty(), '-1')
+  })
+
+  it('keeps old credit notes on a negative price and saves new ones with a negative quantity', () => {
+    assert.equal(creditNoteUsesNegativePrice(invoice({
+      total: -200,
+      lines: [line({ unit_price: -200, quantity: 1, amount: -200 })],
+    })), true)
+    assert.equal(creditNoteUsesNegativePrice(invoice({
+      total: -200,
+      lines: [line({ unit_price: 200, quantity: -1, amount: -200 })],
+    })), false)
+    assert.deepEqual(normalizeCreditNoteLine(200, 1, false), { fee: 200, qty: -1 })
+    assert.deepEqual(normalizeCreditNoteLine(-200, 1, false), { fee: 200, qty: -1 })
+    assert.deepEqual(normalizeCreditNoteLine(0, 0, false), { fee: 0, qty: 0 })
+    assert.deepEqual(normalizeCreditNoteLine(-200, 1, true), { fee: -200, qty: 1 })
+    assert.deepEqual(normalizeCreditNoteLine(200, 1, true), { fee: -200, qty: 1 })
   })
 
   it('splits charge invoices from credit notes', () => {

@@ -151,7 +151,7 @@ class TuitionInvoiceManualLine(BaseModel):
     month: str = Field(..., max_length=50)
     course: str = Field(..., max_length=255)
     fee: float
-    qty: float = Field(..., ge=0)
+    qty: float
     staff_name: str | None = Field(default=None, max_length=255)
     # Set when this line settles an unbilled per-session EnrollmentPurchase:
     # the typed `fee` is the charged price (purchases may have no price yet);
@@ -162,6 +162,10 @@ class TuitionInvoiceManualLine(BaseModel):
     def purchase_fee_not_negative(self):
         if self.purchase_id is not None and self.fee < 0:
             raise ValueError("Session package lines cannot have a negative fee")
+        if self.purchase_id is not None and self.qty < 0:
+            raise ValueError("Session package lines cannot have a negative quantity")
+        if self.qty < 0 and self.fee < 0:
+            raise ValueError("A credit line cannot have both a negative price and a negative quantity")
         return self
 
 

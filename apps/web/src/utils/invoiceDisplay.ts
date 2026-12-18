@@ -129,12 +129,33 @@ export function isChargeInvoice(invoice: { total: number }): boolean {
   return !isCreditInvoice(invoice)
 }
 
-/** Class price shown on a credit-note line — always a negative amount. */
+/** Class price shown on a new credit-note line — keep the original amount. */
 export function defaultCreditFee(price: number | null | undefined): string {
   if (price == null || Number.isNaN(Number(price)))
     return ''
 
-  return String(-Math.abs(Number(price)))
+  return String(Math.abs(Number(price)))
+}
+
+/** New credit-note lines reverse the quantity, not the price. */
+export function defaultCreditQty(): string {
+  return '-1'
+}
+
+/** Old credit notes stored a negative price and a positive quantity. */
+export function creditNoteUsesNegativePrice(invoice: { lines: Array<{ unit_price: number }> }): boolean {
+  return invoice.lines.some(line => Number(line.unit_price) < 0)
+}
+
+export function normalizeCreditNoteLine(
+  fee: number,
+  qty: number,
+  keepNegativePrice: boolean,
+): { fee: number; qty: number } {
+  if (keepNegativePrice)
+    return { fee: -Math.abs(fee), qty }
+
+  return { fee: Math.abs(fee), qty: qty === 0 ? 0 : -Math.abs(qty) }
 }
 
 export function invoiceLinesEditable(status: string): boolean {
@@ -240,8 +261,8 @@ export function creditLinesFromInvoice(invoice: TuitionInvoice): Array<{
     .map(line => ({
       month: line.month_label ?? '',
       course: line.name_zh,
-      fee: -Math.abs(Number(line.unit_price)),
-      qty: Number(line.quantity),
+      fee: Math.abs(Number(line.unit_price)),
+      qty: Number(line.quantity) === 0 ? 0 : -Math.abs(Number(line.quantity)),
     }))
 }
 

@@ -27,13 +27,16 @@ import {
   DEFAULT_INVOICE_CURRENCY,
   INVOICE_CURRENCIES,
   creditLinesFromInvoice,
+  creditNoteUsesNegativePrice,
   defaultCreditFee,
+  defaultCreditQty,
   formatInvoiceMoney,
   invoiceListDate,
   invoicePrintHeaderFromLocation,
   invoiceStudentLabel,
   isChargeInvoice,
   isCreditInvoice,
+  normalizeCreditNoteLine,
   periodFromMonthLabels,
 } from '@/utils/invoiceDisplay'
 import {
@@ -189,6 +192,10 @@ const isCredit = computed(() =>
   Boolean(props.creditFromInvoice && !props.editingInvoice)
   || Boolean(props.creditMode && !props.editingInvoice)
   || Boolean(props.editingInvoice && isCreditInvoice(props.editingInvoice)),
+)
+
+const keepOldCreditFormat = computed(() =>
+  Boolean(props.editingInvoice && creditNoteUsesNegativePrice(props.editingInvoice)),
 )
 
 const studentLocked = computed(() =>
@@ -587,9 +594,15 @@ function onClassPicked(id: string | null) {
 
   row.course = sku.name_zh
   row.fee = sku.price != null
-    ? (isCredit.value ? defaultCreditFee(sku.price) : String(sku.price))
+    ? (isCredit.value && !keepOldCreditFormat.value
+      ? defaultCreditFee(sku.price)
+      : isCredit.value
+        ? String(-Math.abs(Number(sku.price)))
+        : String(sku.price))
     : ''
-  row.qty = sku.billing_unit === 'per_session' ? '' : '1'
+  row.qty = sku.billing_unit === 'per_session'
+    ? ''
+    : (isCredit.value && !keepOldCreditFormat.value ? defaultCreditQty() : '1')
 
   suggestManualStaff(sku.staff_id)
   pushManualRow(row)
@@ -903,15 +916,28 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
 
     const fee = manualNumber(row.fee)
     const qty = manualNumber(row.qty)
-    if (!(row.course.trim() && fee != null && Number.isFinite(fee) && qty != null && (isDebitNote.value ? qty >= 0 : qty > 0)))
+
+    const qtyOk = qty != null && (
+      isCredit.value
+        ? (keepOldCreditFormat.value
+          ? (isDebitNote.value ? qty >= 0 : qty > 0)
+          : (isDebitNote.value ? qty <= 0 : qty < 0))
+        : (isDebitNote.value ? qty >= 0 : qty > 0)
+    )
+
+    if (!(row.course.trim() && fee != null && Number.isFinite(fee) && qtyOk))
       return []
+
+    const creditLine = isCredit.value
+      ? normalizeCreditNoteLine(fee, qty, keepOldCreditFormat.value)
+      : { fee, qty }
 
     return [{
       id: isEdit.value ? row.lineId : undefined,
       month: row.month.trim(),
       course: row.course.trim(),
-      fee: isCredit.value ? -Math.abs(fee) : fee,
-      qty,
+      fee: creditLine.fee,
+      qty: creditLine.qty,
       staff_name: (manualForm.value.staff ?? '').trim() || null,
       purchase_id: isCredit.value ? undefined : (row.purchaseId || undefined),
     }]
@@ -925,8 +951,12 @@ function validateManualInvoice(): ManualInvoiceDraft | null {
 
   if (billableLines.length < touchedRows) {
     manualError.value = isDebitNote.value
-      ? 'Each filled line needs a course, a price and a quantity. 0 is allowed. Fix or remove the line. Use a negative price for a credit note.'
-      : 'Each filled line needs a course, a price (0 is allowed) and a quantity above 0 — fix or remove it. Use a negative price for a credit note.'
+      ? (isCredit.value && !keepOldCreditFormat.value
+        ? 'Each filled line needs a course, a price and a quantity. 0 is allowed. Fix or remove the line. Use a negative quantity for a credit note.'
+        : 'Each filled line needs a course, a price and a quantity. 0 is allowed. Fix or remove the line. Use a negative price for a credit note.')
+      : (isCredit.value && !keepOldCreditFormat.value
+        ? 'Each filled line needs a course, a price (0 is allowed) and a quantity below 0 — fix or remove it.'
+        : 'Each filled line needs a course, a price (0 is allowed) and a quantity above 0 — fix or remove it. Use a negative price for a credit note.')
 
     return null
   }
@@ -1553,7 +1583,7 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
                   hide-details
                   type="number"
                   step="0.01"
-                  :placeholder="isCredit ? '-1785' : undefined"
+                  :placeholder="isCredit ? (keepOldCreditFormat ? '-1785' : '1785') : undefined"
                 />
               </td>
               <td>
@@ -1563,7 +1593,9 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
                   density="compact"
                   hide-details
                   type="number"
-                  min="0"
+                  :min="isCredit && !keepOldCreditFormat ? undefined : 0"
+                  :max="isCredit && !keepOldCreditFormat ? 0 : undefined"
+                  :placeholder="isCredit && !keepOldCreditFormat ? '-1' : undefined"
                   :disabled="Boolean(row.purchaseId)"
                   :title="row.purchaseId ? 'Bills the whole purchased package' : undefined"
                 />

@@ -45,4 +45,20 @@ describe('printTuitionCreditNote', () => {
     assert.match(html, /原發票/)
     assert.match(html, /INV-88/)
   })
+
+  it('prints a negative quantity and a positive fee on a new credit note', () => {
+    const html = buildTuitionCreditNotePrintHtml(creditPrintData({
+      lines: [{
+        month: 'Jan-25',
+        course: '功課輔導班',
+        fee: 1785,
+        qty: -1,
+        amount: -1785,
+      }],
+    }))
+
+    assert.match(html, /1,785\.00/)
+    assert.match(html, /-1\.00/)
+    assert.match(html, /-1,785\.00/)
+  })
 })
