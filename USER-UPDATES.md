@@ -9,7 +9,7 @@
 
 ---
 
-## 18/12/2026
+## 19/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
@@ -17,8 +17,38 @@
 
 **CPA** http://35.73.36.116/attendance/invoices
 
+**補習社** http://57.180.114.85/attendance/invoices
+
+- 上面的統計數字會跟目前篩選一起變。搜尋或選客戶之後，數字只計列出的單。
+- 篩選列加了客戶欄，可輸入編號或名稱。Search 仍然可用。CPA 這欄叫 Client，補習社叫 Student。
+- 按 To collect，下面列表只留未收款的 Draft 和 Issued。
+- 加了 Export，下載目前列出的單。沒有列出的單不會下載。
+- CPA 列表改用 Date 的 From 和 To，並有 Today、This week、This month 等快捷。打開頁面預設本月。Generate 旁邊仍要選 Bill month。
+- 補習社列表仍然用月份，沒有改成 Date 由至。
+- 已儲存的發票資料還在。
 - ABC 和 DRJ 列印時，有說明但金額是 0 的明細，Amount 留空。不再印 `-`。Total 仍印數字。
 - ABC 的 Remark 2 用 8.5pt，行距跟 This debit note is due on presents. 一樣。
+
+### Credit Notes
+
+**CPA** http://35.73.36.116/attendance/credit-notes
+
+**補習社** http://57.180.114.85/attendance/credit-notes
+
+- 從已付款的 Invoice 開 Credit note 時，會帶入該單的客戶和明細，並顯示原發票編號。
+- New credit note 可以選原發票，也可以不選。
+- Credit note 和原發票仍是兩張單。原發票的金額和狀態不變。舊的 Credit note 沒有原發票編號。
+- 列印時，有連結的 Credit note 會印原發票編號。
+
+### Shifts
+
+**CPA** http://35.73.36.116/attendance/shifts
+
+**補習社** http://57.180.114.85/attendance/shifts
+
+- 新增或修改更表、模板時，Start 和 End 改為 24 小時制，例如 18:00。不再顯示 AM/PM。
+- 員工申請更表的 Start 和 End 也改為 24 小時制。
+- Location 的營業時間輸入這次沒有改。
 
 ## 17/12/2026
 

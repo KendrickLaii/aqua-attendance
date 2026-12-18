@@ -150,7 +150,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `GET/POST/PATCH/DELETE /api/course-skus` | Admin |
 | `GET/POST/PATCH/DELETE /api/course-enrollments` | 辦公室帳號；只限自己 Team（含用報名編號直接讀寫） |
 | `GET/POST /api/course-enrollments/{id}/purchases` | 辦公室帳號、自己 Team（堂費 top-up） |
-| `GET/PATCH /api/tuition-invoices` | Admin |
+| `GET/PATCH /api/tuition-invoices` | Admin。列表可加 `year`+`month`，或 CPA 用的 `date_from`+`date_to`（只填一邊回 422） |
 | `POST /api/tuition-invoices/generate` | Admin；同時有另一個 Generate 在跑回 **409** |
 | `POST /api/tuition-invoices/manual` | Admin（手動發票，建立即 issued） |
 | `GET /api/tuition-invoices/next-no?location_id=` | Admin（預覽下一編號） |
@@ -271,7 +271,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 | 層級 | 資料表 | 說明 |
 | ------ | ------ | ------ |
-| Invoice | `tuition_invoices` | `kind = tuition` 時，補習社一學生一曆月一張。CPA 按服務的 Team 分，同一學生同一月份每個 Team 一張。未出草稿的唯一鍵是 `(unit_id, period_start, period_end, location_id)`（062）。`kind = manual` 為手動發票（`unit_id` 可空、`manual_student_name` 給 walk-in）。狀態 `draft` / `issued` / `paid` / `void`。發出後有 `invoice_no`（字串）與 `issued_at`，編號**每中心獨立系列**（`location_id`），唯一鍵 `(location_id, invoice_no)`。`total < 0` 視為 credit note。`payable_to_name`／`payee_name` 印喺退款單（CHEQUE PAYABLE TO / NAME）。 |
+| Invoice | `tuition_invoices` | `kind = tuition` 時，補習社一學生一曆月一張。CPA 按服務的 Team 分，同一學生同一月份每個 Team 一張。未出草稿的唯一鍵是 `(unit_id, period_start, period_end, location_id)`（062）。`kind = manual` 為手動發票（`unit_id` 可空、`manual_student_name` 給 walk-in）。狀態 `draft` / `issued` / `paid` / `void`。發出後有 `invoice_no`（字串）與 `issued_at`，編號**每中心獨立系列**（`location_id`），唯一鍵 `(location_id, invoice_no)`。`total < 0` 視為 credit note。`payable_to_name`／`payee_name` 印喺退款單（CHEQUE PAYABLE TO / NAME）。Credit note 可選 `source_invoice_id` 連回原收費單，只帶資料，不改原單金額或狀態（070）。 |
 | Line | `tuition_invoice_lines` | 出賬當下快照 SKU 代碼、中文名、`billing_unit`、單價、數量、金額；手動行另有 `month_label`。 |
 | Purchase | `enrollment_purchases` | 堂費購買記錄：堂數、單價（可空＝出單時先定，私補）、購買日、`billed_invoice_line_id`；出單後與發票行雙向連結。 |
 
@@ -286,11 +286,11 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 - 兩人同時 Generate 撞唯一約束回 **409**（不是 500）。
 - **堂費** = `enrollment_purchases` 中 `billed_invoice_line_id` 為空（或所連行屬 void/本期重產）且 `purchased_at <=` 月末的購買，每條一行、行與 purchase 連結防止重複收費；月費每 enrollment 一行，數量 1。年費同樣一行數量 1，只在開始月份（冇開始日就 1 月）出。CPA 手動發票行的第一欄係 JOB，可以留空。空白不會彈出建議；開始打字才列出這個 Team 已有的名稱。打新字只留在這一行，不會加入清單。清單仍然可以刪除，舊單保留已寫低的字（`invoice_job_options` 每個 Team 一份），Aqua 仍然係月份。手動發票可以只 Save（淺紫色），不必列印。補習社同 CPA 都有。列印版本只在 CPA 問；補習社 Save & print 直接列印。CPA 手動發票 Esc 關閉並放棄未儲存內容。Remark 1、明細、Remark 2 貼住，明細變多時 Remark 2 先向下。價錢欄夠放負號加 6 位數字。Add Item 的堂費顯示 One-off。發票列表第二行顯示開單日期（`issue_date`，沒有就用 `period_start`），補單標籤在狀態下面一行。Aqua 列表仍顯示計費期間。服務和更表模板同樣每個 Team 一份。CPA 收條列印用 debit note 同一版面，標題係 OFFICIAL RECEIPT。
 - 發票編號：Issue 或 Manual 建立時按 `location_id` 從 `invoice_counters` 取下一號。`invoice_no` 係字串，但純數字會當整數推進該中心 counter，自動派號跳過已佔用號碼。上限按 `APP_BRAND`：`aqua` 維持 **1–999999**；`cpa` 放到 PostgreSQL INTEGER 上限 **2147483647**，所以可以手打 `202611001` 呢類 YYYYMM####（`2026110001` 都入到）。唔用 9999999999，因為 `invoice_counters.next_no` 係 INTEGER，超過 2147483647 要改欄位。帶字母或斜線嘅編號（例如 `KYS003/0404/26`）唔當數字，唔會推進 counter。手打一個大數字之後，下一張自動編號會跟住嗰個數，唔會自己變返下一個月份。
-- Web：`/attendance/invoices` 只顯示收費單（`total >= 0`）；`/attendance/credit-notes` 只顯示退款單（`total < 0`）。兩邊共用 `InvoiceListPage`。收費單：選月份 → Generate → Issue / Mark paid / Edit / Void。退款單：Manual credit note、列印退款單（REFUND REQUEST + REFUND ACKNOWLEDGEMENT）。Issue 後自動開列印；手動發票可選學生並一鍵加入其未出單堂費 package。Courses 名冊掣名 **Join class / Leave class / Back in class / Remove record**；hint 同確認框用粵語。
+- Web：`/attendance/invoices` 只顯示收費單（`total >= 0`）；`/attendance/credit-notes` 只顯示退款單（`total < 0`）。兩邊共用 `InvoiceListPage`。補習社列表仍選月份或 All months。CPA 列表改用 Date 由至（`issue_date`，沒有就用 `period_start`），打開預設 This month，快捷與 Job Management 相同並多 All dates。Generate 仍要選 Bill month。兩邊都可按 Client 篩選；統計卡跟目前列表；點 To collect 只留 Draft 和 Issued；Export 下載目前篩選列。收費單：Generate → Issue / Mark paid / Edit / Void。退款單：Manual credit note、列印退款單（REFUND REQUEST + REFUND ACKNOWLEDGEMENT）。從已付發票開 Credit note 會帶入客戶和明細，並記下原發票。New credit note 可選原發票，可不選。原發票金額、狀態、To collect、收條不變。Issue 後自動開列印；手動發票可選學生並一鍵加入其未出單堂費 package。Courses 名冊掣名 **Join class / Leave class / Back in class / Remove record**；hint 同確認框用粵語。
 
 #### 手動發票
 
-- `POST /api/tuition-invoices/manual`：自由行項目；行上加 `purchase_id` 可結算堂費購買（私補主路徑）— 行上打的 `fee` 就係實收價（購買可無價），堂數永遠用 purchase 嘅數量；建立即 `issued` 並派號，可列印、之後 Mark paid / Void。`fee` 可以係負數（credit note）；綁 `purchase_id` 嘅行不准負數。新單預設行數同上限嚟自品牌：`aqua` 開 1 行、最多 5 行（同之前一樣）；`cpa` 開 1 行、最多 100 行。列印：`aqua` 用現有學費發票（補到 5 行）；`cpa` 用 DRJ debit note（BILL TO 名稱一行、地址下一行，地址太長會在逗號後面換行，同一段地址不會被拆開，名稱不附編號，DN NO 係客戶編號/單號/年份，日期係日/月/年，描述、金額、總額係單上資料）。信頭用內置 letterhead PNG（約 52mm 高），logo 在左、信頭在右。DN NO 同 DATE 從頁面右緣向左約 15mm。頁尾仍是 SVG。列印時頁面高度略短於 A4，頁尾留在第一頁。付款方法讀 DRJ Team 的 `details.bank_invoice`，沒有時仍讀 `invoice_payment`。`**文字**` 印成粗體，冇填就留提示。列印視窗有四個按鈕：DRJ Version 1、DRJ Version 2、ABC Version 1、ABC Version 2。版面由按鈕決定。DRJ 按鈕讀 Team code 或名稱係 DRJ 的 Extra Details，信頭圖仍然用內置 DRJ 圖。ABC 按鈕讀 Team code 或名稱係 ABC 的已上傳 logo 同信頭。付款說明讀該公司 Team 的 `bank_invoice`，沒有時仍讀 `invoice_payment`。`**文字**` 印成粗體，ABC 同 DRJ 一樣。ABC 付款說明行高是 1.8。Remark 2 是 8.5pt，行高跟到期句一樣是 1.35。到期句維持 9pt。ABC 的 DEBIT NOTE 標題是 16pt。信頭文字下面有一條灰色漸層橫線。簽名公司名用 Times New Roman、12px，簽名線距公司名 28mm。Remark 1 下拉可插入 `Being professional fee for the following:`。ABC 信頭仍讀 `letterhead_name`、`letterhead_address`、`letterhead_contact`。客戶、Attn、地址、明細仍然係這張單。信頭文字讀 `letterhead_name`、`letterhead_address`、`letterhead_contact`；標題在 Bill to 上面；D/N no. 直接印發票編號；日期係 `November 2, 2026` 呢種寫法；Attn 印 Client 的 Contact person name（`emergency_contact_name`），留空不印。CPA 表單把這欄叫做 Contact person；補習社仍叫 Emergency contact。Bill to 公司名、Attn 人名、地址的左緣對齊，地址跟住人名下面，門牌範圍（例如 27-29）不會被拆開。Remark 1 在空行之前，然後先空一行先至印明細，明細最後再空一行，再補到 8 行，唔再拉高成頁，金額貼住說明最後一行。簽名線留在第一頁，闊度跟簽署公司名稱，名稱同線之間留位簽名。ABC 用 Times New Roman，正文 11pt，行距比 DRJ 疏。Amount 欄 34mm，總額同明細同一字級。明細上下空行係半行。Total 行上方有橫線，左邊寫 TOTAL，金額欄印幣種符號加數字。到期句同匯款說明之間多空一行。明細多過 8 行先再加高。`annual_return_deadline` 不再用於列印，欄位仍留在資料庫，舊單唔會抄去 Remark 2。Remark 2 預設空白，表單可從下拉選 Annual return reminder 插入固定英文，日期由用戶改空白。ABC 的 Remark 2 在表格下面，文字靠左。有說明但金額係 0 的行，Amount、Version 2 的 Price 同 Qty 都留空，唔印 `-`。說明換行用較密的行高，簽名線留在第一頁。Version 2 同樣加 Price 同 Qty；頁尾唔再印 DRJ 圖，改印 `This debit note is due on presents.`、該 Team 的 `invoice_payment` 同 `invoice_signatory`。退款單兩邊都用原本嘅 credit note。
+- `POST /api/tuition-invoices/manual`：可帶 `source_invoice_id`。只准 Credit note 使用；原單必須是未取消的收費單，而且同一客戶、同一 Team。列表、詳情、列印顯示原發票編號；原發票展開列顯示已連結的 Credit note。自由行項目；行上加 `purchase_id` 可結算堂費購買（私補主路徑）— 行上打的 `fee` 就係實收價（購買可無價），堂數永遠用 purchase 嘅數量；建立即 `issued` 並派號，可列印、之後 Mark paid / Void。`fee` 可以係負數（credit note）；綁 `purchase_id` 嘅行不准負數。新單預設行數同上限嚟自品牌：`aqua` 開 1 行、最多 5 行（同之前一樣）；`cpa` 開 1 行、最多 100 行。列印：`aqua` 用現有學費發票（補到 5 行）；`cpa` 用 DRJ debit note（BILL TO 名稱一行、地址下一行，地址太長會在逗號後面換行，同一段地址不會被拆開，名稱不附編號，DN NO 係客戶編號/單號/年份，日期係日/月/年，描述、金額、總額係單上資料）。信頭用內置 letterhead PNG（約 52mm 高），logo 在左、信頭在右。DN NO 同 DATE 從頁面右緣向左約 15mm。頁尾仍是 SVG。列印時頁面高度略短於 A4，頁尾留在第一頁。付款方法讀 DRJ Team 的 `details.bank_invoice`，沒有時仍讀 `invoice_payment`。`**文字**` 印成粗體，冇填就留提示。列印視窗有四個按鈕：DRJ Version 1、DRJ Version 2、ABC Version 1、ABC Version 2。版面由按鈕決定。DRJ 按鈕讀 Team code 或名稱係 DRJ 的 Extra Details，信頭圖仍然用內置 DRJ 圖。ABC 按鈕讀 Team code 或名稱係 ABC 的已上傳 logo 同信頭。付款說明讀該公司 Team 的 `bank_invoice`，沒有時仍讀 `invoice_payment`。`**文字**` 印成粗體，ABC 同 DRJ 一樣。ABC 付款說明行高是 1.8。Remark 2 是 8.5pt，行高跟到期句一樣是 1.35。到期句維持 9pt。ABC 的 DEBIT NOTE 標題是 16pt。信頭文字下面有一條灰色漸層橫線。簽名公司名用 Times New Roman、12px，簽名線距公司名 28mm。Remark 1 下拉可插入 `Being professional fee for the following:`。ABC 信頭仍讀 `letterhead_name`、`letterhead_address`、`letterhead_contact`。客戶、Attn、地址、明細仍然係這張單。信頭文字讀 `letterhead_name`、`letterhead_address`、`letterhead_contact`；標題在 Bill to 上面；D/N no. 直接印發票編號；日期係 `November 2, 2026` 呢種寫法；Attn 印 Client 的 Contact person name（`emergency_contact_name`），留空不印。CPA 表單把這欄叫做 Contact person；補習社仍叫 Emergency contact。Bill to 公司名、Attn 人名、地址的左緣對齊，地址跟住人名下面，門牌範圍（例如 27-29）不會被拆開。Remark 1 在空行之前，然後先空一行先至印明細，明細最後再空一行，再補到 8 行，唔再拉高成頁，金額貼住說明最後一行。簽名線留在第一頁，闊度跟簽署公司名稱，名稱同線之間留位簽名。ABC 用 Times New Roman，正文 11pt，行距比 DRJ 疏。Amount 欄 34mm，總額同明細同一字級。明細上下空行係半行。Total 行上方有橫線，左邊寫 TOTAL，金額欄印幣種符號加數字。到期句同匯款說明之間多空一行。明細多過 8 行先再加高。`annual_return_deadline` 不再用於列印，欄位仍留在資料庫，舊單唔會抄去 Remark 2。Remark 2 預設空白，表單可從下拉選 Annual return reminder 插入固定英文，日期由用戶改空白。ABC 的 Remark 2 在表格下面，文字靠左。有說明但金額係 0 的行，Amount、Version 2 的 Price 同 Qty 都留空，唔印 `-`。說明換行用較密的行高，簽名線留在第一頁。Version 2 同樣加 Price 同 Qty；頁尾唔再印 DRJ 圖，改印 `This debit note is due on presents.`、該 Team 的 `invoice_payment` 同 `invoice_signatory`。退款單兩邊都用原本嘅 credit note。
 - 幣種／備註（Migration **056**）：`tuition_invoices.currency`（`String(3)` NOT NULL 預設 `HKD`；schema 白名單 HKD／USD／CNY／EUR／GBP／SGD／JPY，其他 422）同 `top_notes`（Remark 1，可空；`notes` 即 Remark 2）。Manual create／PATCH 可帶兩者，PATCH 只准喺行項目可改嘅狀態（`draft`／`issued`）改。CPA 的 Edit 可以改 Date（`date`，寫入 `issue_date`，列印跟這個日期）；credit note 的計費日跟住改，普通發票的 Bill month 唔會跟住改。Invoice no. 在 Edit 仍然不能改。已付款或已取消不能改日期。Generate 出嚟嘅單一律 HKD；由發票開 credit note 時前端預填原幣種。Web 只有 `invoicePrintTemplate === 'debit-note'`（CPA）先見 Currency、Remark 1（底部 Remark 改叫 Remark 2）同列印版本選擇；金額一律用 `formatInvoiceMoney(value, currency)`（符號 HK$／US$／RMB／€／£／S$／JP¥，兩位小數），列表統計卡用 `formatMoneyByCurrency` 按幣種合計（HKD 先、其後跟清單次序）。CPA 四格是 Bills、Invoice amount（未取消單合計）、Paid、To collect。Aqua 仍然是 To collect、Paid、Drafts、Bills。統計卡底下只留月份（或 All months），不重複 Team 名稱；頁頂副題同 Team 篩選仍然有。CPA 手動發票只有 **Add line** 和 **Space**。Add line 留空（沒有說明、價錢、數量）會存成價錢 0 的空行，列印高度同正常行；打了說明和價錢就係費用。**Space** 列印成半行高（3.3mm），用來隔開上一項，加新行或加堂不會蓋掉它。Aqua 的空行仍然不儲存。Credit note 不會帶這兩種行。DRJ debit note 列印：正數標題係 DEBIT NOTE（CREDIT NOTE、OFFICIAL RECEIPT 保持）。DESCRIPTION(S) 靠左，AMOUNT 靠右。表身先空一行再印描述，明細格補到 8 行，多過 8 行先再加高，說明換行用較密行高。金額貼住該行最後一行文字。Remark 1 在明細第一行。Remark 2 在表下左側，Total 貼住金額欄下緣，Remark 2 唔會把 Total 推低；Method of payment 在 Remark 2 下面。`AMOUNT (符號)`、`Total 符號`跟單幣種；真實行金額（Version 2 連單價／數量）為 0 留空，空白補行維持空白。列印前彈出 `InvoicePrintVersionDialog`：Version 1 Full（DESCRIPTION／AMOUNT）、Version 2 `detailed`（DESCRIPTION／PRICE／QTY／AMOUNT）；`window.open` 必須喺版本按鈕 click 內同步呼叫。
 - `PATCH /api/tuition-invoices/{id}`：未 Paid 可改 `lines`／notes／staff／退款抬頭；Generated 行會保留 `enrollment_id`／SKU。Paid 或 Cancelled 連編號、行項目都唔准改 → 422，但 `payable_to_name`／`payee_name` 仍可改。
 - purchase 檢查在派號**之前**：購買須存在、屬所選學生、未被出單；失敗不消耗編號。void 手動發票後其 purchase 回復可出單。行項目 GET 會帶 `purchase_id`（如該行結算咗一條購買），Edit 要原封交返去，唔好拆咗連結。
@@ -338,7 +338,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 #### 規則
 
-- 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。
+- 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。新增／修改更、模板、員工申請的 Start / End 用文字輸入 `HH:mm`（可打 `9:00`，離開欄位補成 `09:00`），不再用瀏覽器原生時間框。Location 營業時間仍用原生時間框，見 §5 #L21。
 - Admin 直接開更：同人同日可以有多更；時間重疊只喺 UI 提示，後端唔擋。新增／修改視窗 Notes 下面、Cancel 同一行可以選客戶，規則同員工申請一樣：必須是這個 Team 已有的客戶，空白可以儲存。
 - 員工申請：可以係過去日期（忘記交可以補）。地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。客戶可選：`GET /api/staff-shifts/clients?location_id=&q=` 只列該 Team 已啟用客戶，可打編號或名稱。`client_unit_id` 不是這個 Team 的客戶、已停用、或根本不存在，回 **422**。空白可以提交。
 - 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
@@ -1252,6 +1252,36 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **問題**：總額為負嘅發票一律用共用 credit note 版面，所以 CPA 嘅列印版本選擇冇作用，Remark 1（`top_notes`）亦唔會印；但手動發票彈窗對退款單仍然彈出版本選擇
 - **建議**：做 debit-note 風格嘅 credit 版面，或退款單唔彈版本選擇
 
+#### #L17 Credit note 不沖減原發票
+
+- **位置**：`tuition_invoices`、Invoices To collect、收條
+- **問題**：Credit note 與原發票分開，To collect 和收條仍用原發票全額。
+- **建議**：之後若要做應收，再讓連結的 Credit note 減少未收。
+
+#### #L18 Receipt 顯示每位客戶結餘
+
+- **位置**：`apps/web/src/pages/attendance/receipts/index.vue`
+- **問題**：只顯示已收金額，沒有客戶未收結餘。
+- **建議**：按客戶合計未付發票。
+
+#### #L19 部分收款
+
+- **位置**：`apps/api/app/routers/tuition_receipts.py`、`tuition_receipt_invoices`
+- **問題**：一張發票只能被一張有效收條全數結清。
+- **建議**：允許分次收款，並留下未收餘額。
+
+#### #L20 AR aging
+
+- **位置**：Invoices / Receipts
+- **問題**：沒有帳齡報表。
+- **建議**：在沖減和部分收款之後再做。
+
+#### #L21 Location 營業時間仍用原生時間框
+
+- **位置**：`LocationHoursEditor.vue`
+- **問題**：Windows 英文環境可能顯示 12 小時制。
+- **建議**：跟 Shift 一樣改成 `HH:mm`。
+
 #### #L16 Debit note 明細太多時整段往下排
 
 - **位置**：`apps/web/src/utils/printTuitionDebitNote.ts`
@@ -1386,7 +1416,7 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head --sql
 | 升級中途失敗 | 先看錯誤；**升級前務必有備份**（§6.5）。必要時 `alembic downgrade -1` 回退一步後修正 |
 | 很舊的 DB（含 003 之前 `user_id` attendance 列） | 可能需手動遷移 |
 
-> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 069**（069 發票 `annual_return_deadline`；068 職級 `can_supervise`（管 Team）及工時行 `entered_by_user_id`（代填人）；067 Client 的 Entity Category 及 HKEX Stock Code 存在 `student_profiles`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 登入帳號連 Staff、員工審計職級及預設審批人；063 Job Management 下拉選項 `job_list_items`；062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
+> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 070**（070 Credit note `source_invoice_id`；069 發票 `annual_return_deadline`；068 職級 `can_supervise`（管 Team）及工時行 `entered_by_user_id`（代填人）；067 Client 的 Entity Category 及 HKEX Stock Code 存在 `student_profiles`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 登入帳號連 Staff、員工審計職級及預設審批人；063 Job Management 下拉選項 `job_list_items`；062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
 >
 > 本機開發請用 `python -m alembic upgrade head`（從 `apps/api`）。生產 container 內 `alembic` 已在 PATH，可用 `docker compose ... exec api alembic upgrade head`。
 
@@ -1767,7 +1797,7 @@ Superadmin 在 Location Management → **Attachments** 上傳圖片，按 `YYYY-
 
 #### Migration 狀態
 
-目前 Alembic head：**069**（069 `tuition_invoices.annual_return_deadline`；068 `job_list_items.can_supervise`、`timesheet_entries.entered_by_user_id`；067 `student_profiles.entity_category`／`stock_code`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 `users.staff_unit_id`、`staff_profiles.audit_grade_id`／`default_approver_id`；063 Job Management 下拉選項 `job_list_items`，見 §10.4；062 學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）→ Job Management（063–066）。
+目前 Alembic head：**070**（070 `tuition_invoices.source_invoice_id`；069 `tuition_invoices.annual_return_deadline`；068 `job_list_items.can_supervise`、`timesheet_entries.entered_by_user_id`；067 `student_profiles.entity_category`／`stock_code`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 `users.staff_unit_id`、`staff_profiles.audit_grade_id`／`default_approver_id`；063 Job Management 下拉選項 `job_list_items`，見 §10.4；062 學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）→ Job Management（063–066）。
 
 ### 10.2 核心 ER 圖
 
@@ -2063,6 +2093,7 @@ erDiagram
         text top_notes "Remark 1 (056)"
         text notes "Remark 2"
         date annual_return_deadline "ABC 周年申報截止日，可空 (069)"
+        uuid source_invoice_id FK "Credit note 連回的原發票，可空 (070)"
         datetime created_at
         datetime updated_at
     }
@@ -2160,6 +2191,7 @@ erDiagram
     units ||--o{ tuition_invoices : "tutors (tutor_unit_id)"
     locations ||--o{ tuition_invoices : "issued at"
     locations ||--o{ invoice_counters : "number series"
+    tuition_invoices ||--o{ tuition_invoices : "credit note from"
     tuition_invoices ||--o{ tuition_invoice_lines : "has"
     course_enrollments ||--o{ tuition_invoice_lines : "source"
     course_skus ||--o{ tuition_invoice_lines : "source"

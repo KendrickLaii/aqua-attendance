@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **Invoices 列表查詢**：統計卡跟目前篩選。加 Client 篩選，可打編號或名稱。點 To collect 只留 Draft 和 Issued。Export 下載目前列出的單。CPA 列表改用 Date 由至和快捷，Generate 仍選 Bill month。補習社列表仍用月份。
+- **Credit note 連回原發票**（Migration **070**）：`tuition_invoices.source_invoice_id`。從發票開 Credit note 會帶入資料並記下原單。New credit note 可選原發票。原發票金額、狀態、To collect、收條不變。
+- **Shift 輸入改 24 小時制**：新增／修改更、模板、員工申請的 Start / End 改為 `HH:mm`。
+
 ### 部署
 
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-acfb5ce`。ABC 與 DRJ 明細對齊，CPA Client 顯示 School & guardian，Emergency contact 改稱 Contact person。更新前備份 `attendance_20261214_123543.sql.gz`、`attendance_20261214_123629.sql.gz`。
