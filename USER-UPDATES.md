@@ -9,6 +9,17 @@
 
 ---
 
+## 18/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+- ABC 和 DRJ 列印時，有說明但金額是 0 的明細，Amount 留空。不再印 `-`。Total 仍印數字。
+- ABC 的 Remark 2 用 8.5pt，行距跟 This debit note is due on presents. 一樣。
+
 ## 17/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
