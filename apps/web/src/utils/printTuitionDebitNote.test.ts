@@ -43,7 +43,9 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /height: 52mm/)
     assert.match(html, /margin-right: 15mm/)
     assert.match(html, /<tr class="lead">/)
+
     const drjBody = html.match(/<tbody>([\s\S]*?)<\/tbody>/)
+
     assert.equal(drjBody?.[1].match(/<tr/g)?.length, 9)
     assert.match(html, /th\.desc \{\s*text-align: left/)
     assert.match(html, /th\.amt \{\s*text-align: right/)
@@ -122,6 +124,20 @@ describe('printTuitionDebitNote', () => {
     assert.match(empty, /Add bank_invoice/)
   })
 
+  it('leaves a zero DRJ line amount blank', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      lines: [
+        { month: '', course: 'Add:', fee: 0, qty: 0, amount: 0 },
+        { month: '', course: 'Annual Government Fee', fee: 9678, qty: 1, amount: 9678 },
+      ],
+    }))
+
+    assert.match(html, /Add:/)
+    assert.doesNotMatch(html, /<td class="amt">-<\/td>/)
+    assert.doesNotMatch(html, /<td class="amt">0<\/td>/)
+    assert.match(html, /9,678\.00/)
+  })
+
   it('prints a full empty line and a half-height gap between fees', () => {
     const html = buildDebitNotePrintHtml(debitNote({
       lines: [
@@ -196,7 +212,8 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /font-size: 16pt/)
     assert.match(html, /width: 34mm/)
     assert.match(html, /\.sheet\.abc \.pay \{[^}]*line-height: 1\.8/)
-    assert.match(html, /\.sheet\.abc \.remark \{[^}]*line-height: 1\.5/)
+    assert.match(html, /\.sheet\.abc \.remark \{[^}]*font-size: 8\.5pt/)
+    assert.match(html, /\.sheet\.abc \.remark \{[^}]*line-height: 1\.35/)
     assert.match(html, /\.sheet\.abc \.pay \{ padding-top: 4mm/)
     assert.match(html, /font-size: 15px/)
     assert.match(html, /font-size: 12px/)
@@ -293,7 +310,9 @@ describe('printTuitionDebitNote', () => {
         topRemark: 'Quote this number',
         lines: [{ month: '', course: 'Fee', fee: 1, qty: 1, amount: 1 }],
       }))
+
       const remarkAt = html.indexOf('Quote this number')
+
       const leadAt = html.indexOf('class="lead"')
 
       assert.ok(remarkAt >= 0 && leadAt > remarkAt)
@@ -320,8 +339,11 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /tr\.sum td \{\s*border-top: 1px solid #111/)
     assert.match(html, />TOTAL</)
     assert.match(html, /HK\$1,000\.00/)
+
     const remarkAt = html.indexOf('class="remark bottom"')
+
     const totalAt = html.indexOf('class="sum"')
+
     assert.ok(totalAt >= 0 && remarkAt > totalAt)
     assert.doesNotMatch(html, /class="after-notes"/)
   })

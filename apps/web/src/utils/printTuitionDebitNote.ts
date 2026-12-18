@@ -166,16 +166,8 @@ function formatMoney(value: number | null): string {
   return formatAccountingNumber(Number(value))
 }
 
-/** Real lines print "-" for zero; blank filler rows (null) stay empty. */
+/** A zero amount stays blank. Filler rows (null) stay empty too. */
 function formatMoneyOrDash(value: number | null): string {
-  if (value == null || Number.isNaN(value))
-    return ''
-
-  return Number(value) === 0 ? '-' : formatMoney(value)
-}
-
-/** ABC header rows are stored as 0. Leave the amount cell empty. */
-function formatAbcAmount(value: number | null): string {
   if (value == null || Number.isNaN(value) || Number(value) === 0)
     return ''
 
@@ -186,9 +178,10 @@ function formatQtyOrDash(value: number | null): string {
   if (value == null || Number.isNaN(value))
     return ''
 
-  return Number(value) === 0
-    ? '-'
-    : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
+  if (Number(value) === 0)
+    return ''
+
+  return Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
 }
 
 function detailCells(line: TuitionInvoicePrintLine | null, detailed: boolean, blankZero = false): string {
@@ -351,7 +344,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
           <td class="amt">${escapeHtml(`${symbol}${formatMoney(total)}`)}</td>
         </tr>`
 
-  const bodyRows = remarkRow + leadRow + rows
+  const bodyRows = `${remarkRow}${leadRow}${rows
     .map(line => {
       // "\n" is the short gap between fees. An empty description is a full blank row.
       const gap = line.course === '\n'
@@ -359,10 +352,10 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
       return `        <tr${gap ? ' class="spacer"' : ''}>
           <td class="desc">${blank ? '' : escapeHtml(line.course)}</td>${detailCells(blank ? null : line, detailed, abc)}
-          <td class="amt">${blank ? '' : escapeHtml(abc ? formatAbcAmount(line.amount) : formatMoneyOrDash(line.amount))}</td>
+          <td class="amt">${blank ? '' : escapeHtml(formatMoneyOrDash(line.amount))}</td>
         </tr>`
     })
-    .join('\n') + '\n' + trailRow + (abc ? `\n${abcTotalRow}` : '')
+    .join('\n')}\n${trailRow}${abc ? `\n${abcTotalRow}` : ''}`
 
   const headRow = detailed
     ? `          <th class="desc">DESCRIPTION(S)</th>
@@ -451,7 +444,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
   const totalTable = `<table class="total">
         <tr>
           <td>Total ${escapeHtml(symbol)}</td>
-          <td class="amt">${escapeHtml(formatMoneyOrDash(total))}</td>
+          <td class="amt">${escapeHtml(formatMoney(total))}</td>
         </tr>
       </table>`
 
@@ -724,8 +717,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       text-underline-offset: 3px;
     }
     .sheet.abc table.items td.desc,
-    .sheet.abc table.items td.amt,
-    .sheet.abc .remark {
+    .sheet.abc table.items td.amt {
       line-height: 1.5;
     }
     .sheet.abc table.items tbody tr { height: 7.6mm; }
@@ -756,8 +748,8 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       line-height: 1.35;
     }
     .sheet.abc .remark {
-      font-size: 9pt;
-      line-height: 1.5;
+      font-size: 8.5pt;
+      line-height: 1.35;
     }
     .sheet.abc .pay {
       font-size: 9pt;
