@@ -39,6 +39,8 @@
 - New credit note 可以選原發票，也可以不選。
 - Credit note 和原發票仍是兩張單。原發票的金額和狀態不變。舊的 Credit note 沒有原發票編號。
 - 列印時，有連結的 Credit note 會印原發票編號。
+- 新開的 Credit note，Price 跟原單一樣，Qty 改為負數，例如 -1。Total 仍是負數。
+- 已儲存的舊 Credit note 不變，仍是負數 Price、正數 Qty。
 
 ### Shifts
 
