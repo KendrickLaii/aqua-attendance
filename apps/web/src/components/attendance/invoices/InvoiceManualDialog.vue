@@ -4,6 +4,7 @@ import {
   type TuitionInvoice,
   createManualTuitionInvoice,
   getNextInvoiceNo,
+  listAllTuitionInvoices,
   updateTuitionInvoice,
 } from '@/api/attendance/tuitionInvoices'
 import { type LocationItem } from '@/api/attendance/locations'
@@ -28,8 +29,10 @@ import {
   creditLinesFromInvoice,
   defaultCreditFee,
   formatInvoiceMoney,
+  invoiceListDate,
   invoicePrintHeaderFromLocation,
   invoiceStudentLabel,
+  isChargeInvoice,
   isCreditInvoice,
   periodFromMonthLabels,
 } from '@/utils/invoiceDisplay'
@@ -144,6 +147,12 @@ const manualRemovedPackages = ref<UnbilledPackage[]>([])
 const lockedUnitId = ref<string | null>(null)
 const manualTutorUnitId = ref<string | null>(null)
 const hydratingForm = ref(false)
+const sourceInvoiceId = ref<string | null>(null)
+const sourceInvoices = ref<TuitionInvoice[]>([])
+
+const sourceInvoiceLocked = computed(() =>
+  Boolean(props.creditFromInvoice) || Boolean(props.editingInvoice),
+)
 
 const remark1Templates = [
   { title: 'Professional fee', value: 'professional-fee' },
@@ -181,7 +190,26 @@ const isCredit = computed(() =>
   || Boolean(props.creditMode && !props.editingInvoice)
   || Boolean(props.editingInvoice && isCreditInvoice(props.editingInvoice)),
 )
-const studentLocked = computed(() => isEdit.value || Boolean(props.creditFromInvoice))
+
+const studentLocked = computed(() =>
+  isEdit.value || Boolean(props.creditFromInvoice) || Boolean(sourceInvoiceId.value),
+)
+
+const sourceInvoiceItems = computed(() =>
+  sourceInvoices.value.map(invoice => ({
+    value: invoice.id,
+    title: `${invoice.invoice_no || '—'} · ${invoiceStudentLabel(invoice)} · ${invoiceListDate(invoice)}`,
+  })),
+)
+
+const lockedSourceInvoiceLabel = computed(() => {
+  if (props.creditFromInvoice)
+    return props.creditFromInvoice.invoice_no || '—'
+  if (props.editingInvoice?.source_invoice_no)
+    return props.editingInvoice.source_invoice_no
+
+  return sourceInvoices.value.find(invoice => invoice.id === sourceInvoiceId.value)?.invoice_no || ''
+})
 
 // Credit notes count in the month of their date; generated bills keep their month.
 const showPeriod = computed(() =>
@@ -625,6 +653,36 @@ function rowsFromInvoice(invoice: TuitionInvoice, negateFee: boolean): ManualInv
   return rows.length ? rows : [blankManualRow()]
 }
 
+async function loadSourceInvoices() {
+  if (!isCredit.value || sourceInvoiceLocked.value) {
+    sourceInvoices.value = []
+
+    return
+  }
+  try {
+    const result = await listAllTuitionInvoices({
+      location_id: manualLocationId.value ?? props.defaultLocationId ?? undefined,
+    })
+
+    sourceInvoices.value = result.items.filter(invoice =>
+      isChargeInvoice(invoice) && invoice.status !== 'void',
+    )
+  }
+  catch (e) {
+    sourceInvoices.value = []
+    manualError.value = formatApiError(e, 'Could not load invoices to link.')
+  }
+}
+
+function onSourceInvoicePicked(id: string | null) {
+  sourceInvoiceId.value = id
+  if (!id)
+    return
+  const invoice = sourceInvoices.value.find(row => row.id === id)
+  if (invoice)
+    fillFromInvoice(invoice, true)
+}
+
 function fillFromInvoice(invoice: TuitionInvoice, negateFee: boolean) {
   hydratingForm.value = true
   lockedUnitId.value = invoice.unit_id
@@ -692,22 +750,29 @@ function resetForm() {
   manualRemovedPackages.value = []
   manualNoEdited.value = false
   manualLocationId.value = props.defaultLocationId
+  sourceInvoiceId.value = null
   hydratingForm.value = false
 }
 
 watch(open, value => {
   if (!value)
     return
-  if (props.editingInvoice)
+  if (props.editingInvoice) {
     fillFromInvoice(props.editingInvoice, false)
-  else if (props.creditFromInvoice)
+    sourceInvoiceId.value = props.editingInvoice.source_invoice_id ?? null
+  }
+  else if (props.creditFromInvoice) {
     fillFromInvoice(props.creditFromInvoice, true)
-  else
+    sourceInvoiceId.value = props.creditFromInvoice.id
+  }
+  else {
     resetForm()
+  }
   loadManualStudents()
   loadManualSkus()
   loadManualStaff()
   loadJobs()
+  loadSourceInvoices()
   if (!isEdit.value)
     suggestManualInvoiceNo()
 })
@@ -948,6 +1013,7 @@ async function persistManualInvoice(draft: ManualInvoiceDraft) {
     top_notes: topNotes,
     notes,
     lines: draft.lines,
+    ...(isCredit.value ? { source_invoice_id: sourceInvoiceId.value } : {}),
   })
 }
 
@@ -1086,6 +1152,30 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
         >
           {{ manualError }}
         </VAlert>
+        <VTextField
+          v-if="isCredit && sourceInvoiceLocked && lockedSourceInvoiceLabel"
+          :model-value="lockedSourceInvoiceLabel"
+          label="Original invoice"
+          density="compact"
+          class="mb-3"
+          hide-details
+          readonly
+        />
+        <VAutocomplete
+          v-else-if="isCredit && !isEdit"
+          :model-value="sourceInvoiceId"
+          :items="sourceInvoiceItems"
+          item-title="title"
+          item-value="value"
+          label="Original invoice"
+          placeholder="Optional — copy a bill"
+          density="compact"
+          class="mb-3"
+          hide-details
+          clearable
+          autocomplete="off"
+          @update:model-value="onSourceInvoicePicked"
+        />
         <VRow dense>
           <VCol
             cols="12"

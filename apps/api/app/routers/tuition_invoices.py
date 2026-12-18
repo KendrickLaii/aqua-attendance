@@ -25,6 +25,7 @@ from app.schemas.tuition_invoice import (
     TuitionInvoiceManualCreate,
     TuitionInvoiceManualLine,
     TuitionInvoiceNextNo,
+    LinkedCreditNoteOut,
     TuitionInvoiceOut,
     TuitionInvoiceUpdate,
 )
@@ -47,9 +48,13 @@ def _invoice_to_out(
     invoice: TuitionInvoice,
     receipt_no: str | None = None,
     purchase_ids: dict[uuid.UUID, uuid.UUID] | None = None,
+    source_invoice_no: str | None = None,
+    linked_credit_notes: list[LinkedCreditNoteOut] | None = None,
 ) -> TuitionInvoiceOut:
     out = TuitionInvoiceOut.model_validate(invoice)
     out.receipt_no = receipt_no
+    out.source_invoice_no = source_invoice_no
+    out.linked_credit_notes = linked_credit_notes or []
     if invoice.unit:
         out.unit_name = invoice.unit.full_name
         out.unit_code = invoice.unit.code
@@ -94,10 +99,52 @@ async def _line_purchase_ids(
     return {row[0]: row[1] for row in result.all() if row[0] is not None}
 
 
+async def _source_invoice_nos(
+    db: AsyncSession, invoices: list[TuitionInvoice]
+) -> dict[uuid.UUID, str | None]:
+    source_ids = [invoice.source_invoice_id for invoice in invoices if invoice.source_invoice_id]
+    if not source_ids:
+        return {}
+    result = await db.execute(
+        select(TuitionInvoice.id, TuitionInvoice.invoice_no).where(TuitionInvoice.id.in_(source_ids))
+    )
+    return {row[0]: row[1] for row in result.all()}
+
+
+async def _linked_credit_notes(
+    db: AsyncSession, invoice_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[LinkedCreditNoteOut]]:
+    if not invoice_ids:
+        return {}
+    result = await db.execute(
+        select(TuitionInvoice.id, TuitionInvoice.invoice_no, TuitionInvoice.source_invoice_id)
+        .where(TuitionInvoice.source_invoice_id.in_(invoice_ids))
+        .order_by(TuitionInvoice.created_at.asc())
+    )
+    linked: dict[uuid.UUID, list[dict]] = {}
+    for credit_id, invoice_no, source_id in result.all():
+        if source_id is None:
+            continue
+        linked.setdefault(source_id, []).append(LinkedCreditNoteOut(id=credit_id, invoice_no=invoice_no))
+    return linked
+
+
 async def _invoices_to_out(db: AsyncSession, invoices: list[TuitionInvoice]) -> list[TuitionInvoiceOut]:
-    nos = await _receipt_no_map(db, [invoice.id for invoice in invoices])
+    invoice_ids = [invoice.id for invoice in invoices]
+    nos = await _receipt_no_map(db, invoice_ids)
     purchase_ids = await _line_purchase_ids(db, invoices)
-    return [_invoice_to_out(invoice, nos.get(invoice.id), purchase_ids) for invoice in invoices]
+    source_nos = await _source_invoice_nos(db, invoices)
+    linked = await _linked_credit_notes(db, invoice_ids)
+    return [
+        _invoice_to_out(
+            invoice,
+            nos.get(invoice.id),
+            purchase_ids,
+            source_nos.get(invoice.source_invoice_id) if invoice.source_invoice_id else None,
+            linked.get(invoice.id),
+        )
+        for invoice in invoices
+    ]
 
 
 _INVOICE_LOAD = (
@@ -115,6 +162,8 @@ async def list_tuition_invoices(
     response: Response,
     year: int | None = None,
     month: int | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     status_filter: str | None = Query(default=None, alias="status"),
     location_id: uuid.UUID | None = None,
     page: int = Query(default=1, ge=1),
@@ -136,6 +185,14 @@ async def list_tuition_invoices(
         # notes for any day in the month (period_start == period_end == date).
         clauses.append(TuitionInvoice.period_start >= first_day)
         clauses.append(TuitionInvoice.period_end <= last_day)
+    if (date_from is None) != (date_to is None):
+        raise HTTPException(status_code=422, detail="date_from and date_to must be sent together")
+    if date_from is not None and date_to is not None:
+        if date_from > date_to:
+            raise HTTPException(status_code=422, detail="date_from must be on or before date_to")
+        invoice_date = func.coalesce(TuitionInvoice.issue_date, TuitionInvoice.period_start)
+        clauses.append(invoice_date >= date_from)
+        clauses.append(invoice_date <= date_to)
     if status_filter is not None:
         clauses.append(TuitionInvoice.status == status_filter)
 
@@ -709,6 +766,39 @@ def _month_bounds(year: int, month: int) -> tuple[date, date]:
     return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
 
 
+async def _validated_source_invoice_id(
+    db: AsyncSession,
+    source_invoice_id: uuid.UUID | None,
+    *,
+    total: float,
+    unit_id: uuid.UUID | None,
+    manual_student_name: str | None,
+    location_id: uuid.UUID,
+) -> uuid.UUID | None:
+    if source_invoice_id is None:
+        return None
+    if total >= 0:
+        raise HTTPException(status_code=422, detail="source_invoice_id is only for credit notes")
+    source = await db.get(TuitionInvoice, source_invoice_id)
+    if source is None:
+        raise HTTPException(status_code=422, detail="source_invoice_id does not reference an existing invoice")
+    if float(source.total) < 0:
+        raise HTTPException(status_code=422, detail="source invoice must be a charge invoice")
+    if source.status == TuitionInvoiceStatus.void.value:
+        raise HTTPException(status_code=422, detail="source invoice is cancelled")
+    if source.unit_id is not None:
+        if unit_id != source.unit_id:
+            raise HTTPException(status_code=422, detail="credit note client must match the original invoice")
+    else:
+        source_name = (source.manual_student_name or "").strip()
+        credit_name = (manual_student_name or "").strip()
+        if unit_id is not None or not source_name or credit_name != source_name:
+            raise HTTPException(status_code=422, detail="credit note client must match the original invoice")
+    if source.location_id != location_id:
+        raise HTTPException(status_code=422, detail="credit note team must match the original invoice")
+    return source.id
+
+
 def _manual_period(
     period: str | None, lines: list[TuitionInvoiceLine], fallback: date
 ) -> tuple[date, date]:
@@ -748,6 +838,14 @@ async def create_manual_tuition_invoice(
     lines, purchase_links = await _build_manual_lines(db, body.lines, body.unit_id)
 
     total = sum(line.amount for line in lines)
+    source_invoice_id = await _validated_source_invoice_id(
+        db,
+        body.source_invoice_id,
+        total=total,
+        unit_id=body.unit_id,
+        manual_student_name=body.manual_student_name,
+        location_id=body.location_id,
+    )
     invoice_no = body.invoice_no.strip() if body.invoice_no and body.invoice_no.strip() else None
     is_credit = total < 0
     if invoice_no:
@@ -793,6 +891,7 @@ async def create_manual_tuition_invoice(
         top_notes=body.top_notes,
         notes=body.notes,
         annual_return_deadline=body.annual_return_deadline,
+        source_invoice_id=source_invoice_id,
         invoice_no=invoice_no,
         issued_at=datetime.now(timezone.utc),
     )

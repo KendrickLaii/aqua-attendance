@@ -34,6 +34,7 @@ import {
   hhmm,
   isWeekend,
   mondayOf,
+  normalizeHhmm,
   overlappingShiftIds,
   readableTextColor,
   toIsoDate,
@@ -273,13 +274,22 @@ async function submitRequest() {
 
     return
   }
+  const start = normalizeHhmm(requestForm.start_time)
+  const end = normalizeHhmm(requestForm.end_time)
+  if (!start || !end) {
+    requestError.value = 'Use HH:mm, for example 18:00.'
+
+    return
+  }
+  requestForm.start_time = start
+  requestForm.end_time = end
   requestBusy.value = true
   try {
     await createStaffShiftRequest({
       location_id: requestForm.location_id,
       shift_date: requestDate.value,
-      start_time: requestForm.start_time,
-      end_time: requestForm.end_time,
+      start_time: start,
+      end_time: end,
       title: requestForm.title || null,
       color: requestForm.color,
       notes: requestForm.notes.trim() || null,
@@ -660,12 +670,20 @@ async function cancelRequest(id: string) {
             <VTextField
               v-model="requestForm.start_time"
               label="Start"
-              type="time"
+              placeholder="HH:mm"
+              hint="HH:mm, e.g. 18:00"
+              persistent-hint
+              autocomplete="off"
+              @blur="requestForm.start_time = normalizeHhmm(requestForm.start_time) ?? requestForm.start_time"
             />
             <VTextField
               v-model="requestForm.end_time"
               label="End"
-              type="time"
+              placeholder="HH:mm"
+              hint="HH:mm, e.g. 18:00"
+              persistent-hint
+              autocomplete="off"
+              @blur="requestForm.end_time = normalizeHhmm(requestForm.end_time) ?? requestForm.end_time"
             />
           </div>
           <VTextarea

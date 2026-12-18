@@ -38,4 +38,11 @@ describe('printTuitionCreditNote', () => {
     assert.doesNotMatch(html, /PAID BY:<\/span><span class="fill">[^<]+/)
     assert.doesNotMatch(html, /SUPERVISOR:<\/span><span class="fill">[^<]+/)
   })
+
+  it('prints the original invoice number when the credit note is linked', () => {
+    const html = buildTuitionCreditNotePrintHtml(creditPrintData({ originalInvoiceNo: 'INV-88' }))
+
+    assert.match(html, /原發票/)
+    assert.match(html, /INV-88/)
+  })
 })

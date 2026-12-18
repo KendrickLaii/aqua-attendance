@@ -94,6 +94,7 @@ declare global {
   const buildCategoryOptions: typeof import('./src/utils/inventoryGoods')['buildCategoryOptions']
   const buildDebitNotePrintHtml: typeof import('./src/utils/printTuitionDebitNote')['buildDebitNotePrintHtml']
   const buildDetailPhotos: typeof import('./src/utils/locationPhotos')['buildDetailPhotos']
+  const buildInvoiceListCsv: typeof import('./src/utils/invoiceDisplay')['buildInvoiceListCsv']
   const buildOptionSuggestions: typeof import('./src/utils/inventoryGoods')['buildOptionSuggestions']
   const buildRowsFromObject: typeof import('./src/utils/review-format')['buildRowsFromObject']
   const buildShiftCsv: typeof import('./src/utils/shiftDisplay')['buildShiftCsv']
@@ -248,6 +249,7 @@ declare global {
   const invoiceCurrencySymbol: typeof import('./src/utils/invoiceDisplay')['invoiceCurrencySymbol']
   const invoiceLineFormula: typeof import('./src/utils/invoiceDisplay')['invoiceLineFormula']
   const invoiceLinesEditable: typeof import('./src/utils/invoiceDisplay')['invoiceLinesEditable']
+  const invoiceListDate: typeof import('./src/utils/invoiceDisplay')['invoiceListDate']
   const invoiceMonthLabel: typeof import('./src/utils/printTuitionInvoice')['invoiceMonthLabel']
   const invoiceOpenedBy: typeof import('./src/utils/invoiceDisplay')['invoiceOpenedBy']
   const invoicePeriodLabel: typeof import('./src/utils/invoiceDisplay')['invoicePeriodLabel']
@@ -255,6 +257,7 @@ declare global {
   const invoiceStatusColor: typeof import('./src/utils/invoiceDisplay')['invoiceStatusColor']
   const invoiceStatusFilters: typeof import('./src/utils/invoiceDisplay')['invoiceStatusFilters']
   const invoiceStatusLabel: typeof import('./src/utils/invoiceDisplay')['invoiceStatusLabel']
+  const invoiceStatusTotals: typeof import('./src/utils/invoiceDisplay')['invoiceStatusTotals']
   const invoiceStudentLabel: typeof import('./src/utils/invoiceDisplay')['invoiceStudentLabel']
   const isAttendanceLoggedIn: typeof import('./src/utils/attendanceSession')['isAttendanceLoggedIn']
   const isAutoCheckoutDayNotes: typeof import('./src/utils/attendanceDisplay')['isAutoCheckoutDayNotes']
@@ -304,6 +307,7 @@ declare global {
   const matchesRosterSearch: typeof import('./src/utils/courseRosterDisplay')['matchesRosterSearch']
   const maxCharsRule: typeof import('./src/@core/utils/validators')['maxCharsRule']
   const meetingDaysLabel: typeof import('./src/utils/courseRosterDisplay')['meetingDaysLabel']
+  const mergeCurrencyTotals: typeof import('./src/utils/invoiceDisplay')['mergeCurrencyTotals']
   const mondayOf: typeof import('./src/utils/shiftDisplay')['mondayOf']
   const monthDates: typeof import('./src/utils/shiftDisplay')['monthDates']
   const monthLabelToPeriod: typeof import('./src/utils/invoiceDisplay')['monthLabelToPeriod']
@@ -315,6 +319,7 @@ declare global {
   const nextTick: typeof import('vue')['nextTick']
   const normalizeFormNumber: typeof import('./src/utils/unitFormPayload')['normalizeFormNumber']
   const normalizeFormString: typeof import('./src/utils/unitFormPayload')['normalizeFormString']
+  const normalizeHhmm: typeof import('./src/utils/shiftDisplay')['normalizeHhmm']
   const onActivated: typeof import('vue')['onActivated']
   const onBeforeMount: typeof import('vue')['onBeforeMount']
   const onBeforeRouteLeave: typeof import('vue-router/auto')['onBeforeRouteLeave']
@@ -790,6 +795,7 @@ declare module 'vue' {
     readonly buildCategoryOptions: UnwrapRef<typeof import('./src/utils/inventoryGoods')['buildCategoryOptions']>
     readonly buildDebitNotePrintHtml: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['buildDebitNotePrintHtml']>
     readonly buildDetailPhotos: UnwrapRef<typeof import('./src/utils/locationPhotos')['buildDetailPhotos']>
+    readonly buildInvoiceListCsv: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['buildInvoiceListCsv']>
     readonly buildOptionSuggestions: UnwrapRef<typeof import('./src/utils/inventoryGoods')['buildOptionSuggestions']>
     readonly buildRowsFromObject: UnwrapRef<typeof import('./src/utils/review-format')['buildRowsFromObject']>
     readonly buildShiftCsv: UnwrapRef<typeof import('./src/utils/shiftDisplay')['buildShiftCsv']>
@@ -943,6 +949,7 @@ declare module 'vue' {
     readonly invoiceCurrencySymbol: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceCurrencySymbol']>
     readonly invoiceLineFormula: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceLineFormula']>
     readonly invoiceLinesEditable: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceLinesEditable']>
+    readonly invoiceListDate: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceListDate']>
     readonly invoiceMonthLabel: UnwrapRef<typeof import('./src/utils/printTuitionInvoice')['invoiceMonthLabel']>
     readonly invoiceOpenedBy: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceOpenedBy']>
     readonly invoicePeriodLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoicePeriodLabel']>
@@ -950,6 +957,7 @@ declare module 'vue' {
     readonly invoiceStatusColor: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusColor']>
     readonly invoiceStatusFilters: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusFilters']>
     readonly invoiceStatusLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusLabel']>
+    readonly invoiceStatusTotals: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusTotals']>
     readonly invoiceStudentLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStudentLabel']>
     readonly isAttendanceLoggedIn: UnwrapRef<typeof import('./src/utils/attendanceSession')['isAttendanceLoggedIn']>
     readonly isAutoCheckoutDayNotes: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['isAutoCheckoutDayNotes']>
@@ -999,6 +1007,7 @@ declare module 'vue' {
     readonly matchesRosterSearch: UnwrapRef<typeof import('./src/utils/courseRosterDisplay')['matchesRosterSearch']>
     readonly maxCharsRule: UnwrapRef<typeof import('./src/@core/utils/validators')['maxCharsRule']>
     readonly meetingDaysLabel: UnwrapRef<typeof import('./src/utils/courseRosterDisplay')['meetingDaysLabel']>
+    readonly mergeCurrencyTotals: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['mergeCurrencyTotals']>
     readonly mondayOf: UnwrapRef<typeof import('./src/utils/shiftDisplay')['mondayOf']>
     readonly monthDates: UnwrapRef<typeof import('./src/utils/shiftDisplay')['monthDates']>
     readonly monthLabelToPeriod: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['monthLabelToPeriod']>
@@ -1010,6 +1019,7 @@ declare module 'vue' {
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
     readonly normalizeFormNumber: UnwrapRef<typeof import('./src/utils/unitFormPayload')['normalizeFormNumber']>
     readonly normalizeFormString: UnwrapRef<typeof import('./src/utils/unitFormPayload')['normalizeFormString']>
+    readonly normalizeHhmm: UnwrapRef<typeof import('./src/utils/shiftDisplay')['normalizeHhmm']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
     readonly onBeforeMount: UnwrapRef<typeof import('vue')['onBeforeMount']>
     readonly onBeforeRouteLeave: UnwrapRef<typeof import('vue-router/auto')['onBeforeRouteLeave']>

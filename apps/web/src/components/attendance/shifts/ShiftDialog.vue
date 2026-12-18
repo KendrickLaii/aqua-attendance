@@ -19,6 +19,7 @@ import {
   formatDayHeader,
   formatShiftHours,
   hhmm,
+  normalizeHhmm,
   readableTextColor,
   shiftMinutes,
   timeToMinutes,
@@ -77,16 +78,26 @@ const clientItems = computed(() =>
   })),
 )
 
+const startHhmm = computed(() => normalizeHhmm(form.start_time))
+const endHhmm = computed(() => normalizeHhmm(form.end_time))
+
 const timesValid = computed(() =>
-  /^\d{2}:\d{2}$/.test(form.start_time)
-  && /^\d{2}:\d{2}$/.test(form.end_time)
-  && timeToMinutes(form.end_time) > timeToMinutes(form.start_time),
+  Boolean(startHhmm.value && endHhmm.value)
+  && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!),
 )
+
+function padShiftTime(field: 'start_time' | 'end_time') {
+  const next = normalizeHhmm(form[field])
+  if (next)
+    form[field] = next
+}
 
 const canSave = computed(() => !!form.unit_id && !!form.shift_date && !!form.location_id && timesValid.value)
 
 const durationLabel = computed(() =>
-  timesValid.value ? formatShiftHours(shiftMinutes({ start_time: form.start_time, end_time: form.end_time })) : '',
+  timesValid.value && startHhmm.value && endHhmm.value
+    ? formatShiftHours(shiftMinutes({ start_time: startHhmm.value, end_time: endHhmm.value }))
+    : '',
 )
 
 /** Keep the current (possibly inactive) staff selectable when editing an old shift. */
@@ -305,8 +316,8 @@ async function save() {
     unit_id: form.unit_id,
     location_id: form.location_id,
     shift_date: form.shift_date,
-    start_time: form.start_time,
-    end_time: form.end_time,
+    start_time: startHhmm.value ?? form.start_time,
+    end_time: endHhmm.value ?? form.end_time,
     title: form.title.trim() || null,
     color: form.color,
     notes: form.notes.trim() || null,
@@ -448,20 +459,26 @@ async function confirmDelete() {
           <VCol cols="6">
             <VTextField
               v-model="form.start_time"
-              type="time"
               label="Start"
+              placeholder="HH:mm"
+              hint="HH:mm, e.g. 18:00"
+              persistent-hint
               density="comfortable"
+              autocomplete="off"
+              @blur="padShiftTime('start_time')"
             />
           </VCol>
           <VCol cols="6">
             <VTextField
               v-model="form.end_time"
-              type="time"
               label="End"
+              placeholder="HH:mm"
               density="comfortable"
-              :error-messages="form.start_time && form.end_time && !timesValid ? 'End must be after start (same day).' : ''"
-              :hint="durationLabel"
+              autocomplete="off"
+              :error-messages="form.start_time && form.end_time && !timesValid ? 'Use HH:mm. End must be after start (same day).' : ''"
+              :hint="durationLabel || 'HH:mm, e.g. 18:00'"
               persistent-hint
+              @blur="padShiftTime('end_time')"
             />
           </VCol>
           <VCol cols="12">

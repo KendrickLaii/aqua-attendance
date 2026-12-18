@@ -5,10 +5,16 @@ export interface StatCardItem {
   hint?: string
   icon: string
   color: string
+  clickable?: boolean
+  selected?: boolean
 }
 
 defineProps<{
   cards: StatCardItem[]
+}>()
+
+const emit = defineEmits<{
+  select: [label: string]
 }>()
 </script>
 
@@ -26,7 +32,16 @@ defineProps<{
       md="3"
       class="d-flex"
     >
-      <VCard class="pa-3 w-100 d-flex flex-column">
+      <VCard
+        class="pa-3 w-100 d-flex flex-column"
+        :class="{ 'stat-card--clickable': card.clickable, 'stat-card--selected': card.selected }"
+        :role="card.clickable ? 'button' : undefined"
+        :tabindex="card.clickable ? 0 : undefined"
+        :aria-pressed="card.clickable ? card.selected : undefined"
+        @click="card.clickable ? emit('select', card.label) : undefined"
+        @keydown.enter.prevent="card.clickable ? emit('select', card.label) : undefined"
+        @keydown.space.prevent="card.clickable ? emit('select', card.label) : undefined"
+      >
         <div class="d-flex align-center justify-space-between mb-1">
           <div class="text-caption text-medium-emphasis text-truncate me-2">
             {{ card.label }}
@@ -61,3 +76,13 @@ defineProps<{
     </VCol>
   </VRow>
 </template>
+
+<style scoped>
+.stat-card--clickable {
+  cursor: pointer;
+}
+
+.stat-card--selected {
+  outline: 2px solid rgb(var(--v-theme-primary));
+}
+</style>

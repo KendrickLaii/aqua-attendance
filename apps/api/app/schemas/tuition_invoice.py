@@ -34,6 +34,11 @@ class TuitionInvoiceLineOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class LinkedCreditNoteOut(BaseModel):
+    id: uuid.UUID
+    invoice_no: str | None = None
+
+
 class TuitionInvoiceOut(BaseModel):
     id: uuid.UUID
     unit_id: uuid.UUID | None = None
@@ -57,6 +62,9 @@ class TuitionInvoiceOut(BaseModel):
     notes: str | None = None
     invoice_no: str | None = None
     receipt_no: str | None = None
+    source_invoice_id: uuid.UUID | None = None
+    source_invoice_no: str | None = None
+    linked_credit_notes: list[LinkedCreditNoteOut] = Field(default_factory=list)
     issued_at: datetime | None = None
     lines: list[TuitionInvoiceLineOut] = Field(default_factory=list)
     created_at: datetime
@@ -177,6 +185,7 @@ class TuitionInvoiceManualCreate(BaseModel):
     top_notes: str | None = None
     notes: str | None = None
     annual_return_deadline: dt.date | None = None
+    source_invoice_id: uuid.UUID | None = None
     lines: list[TuitionInvoiceManualLine] = Field(default_factory=list)
 
     @model_validator(mode="after")

@@ -79,6 +79,19 @@ export function hhmm(time: string): string {
   return time.slice(0, 5)
 }
 
+/** Accept `9:00` or `09:00`. Hours 00–23. Returns `HH:mm`, or null when invalid. */
+export function normalizeHhmm(value: string): string | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim())
+  if (!match)
+    return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59)
+    return null
+
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+}
+
 export function timeToMinutes(time: string): number {
   const [h, m] = time.split(':').map(Number)
 

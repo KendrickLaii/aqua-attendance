@@ -66,6 +66,7 @@ export interface TuitionInvoicePrintData {
   numberLabel?: string
   payableTo?: string
   payeeName?: string
+  originalInvoiceNo?: string
   template?: InvoicePrintTemplate
 }
 
@@ -175,6 +176,7 @@ export function tuitionInvoicePrintData(
     title: Number(invoice.total) < 0 ? 'CREDIT NOTE' : 'INVOICE',
     payableTo: options?.payableTo ?? invoice.payable_to_name ?? undefined,
     payeeName: options?.payeeName ?? invoice.payee_name ?? undefined,
+    originalInvoiceNo: invoice.source_invoice_no ?? undefined,
     template: options?.template,
     lines: invoice.lines.map(line => ({
       month: line.month_label ?? invoiceMonthLabel(invoice.period_start),

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import type { TuitionInvoice, TuitionInvoiceLine } from '../api/attendance/tuitionInvoices'
 import {
   billingLabel,
+  buildInvoiceListCsv,
   classPreview,
   creditLinesFromInvoice,
   defaultCreditFee,
@@ -10,18 +11,21 @@ import {
   filterCreditNoteInvoices,
   filterTuitionInvoices,
   formatInvoiceMoney,
-  setAccountingNegatives,
   formatInvoiceQty,
   formatMoneyByCurrency,
   invoiceLineFormula,
   invoiceLinesEditable,
+  invoiceListDate,
   invoiceOpenedBy,
   invoicePeriodLabel,
+  invoiceStatusTotals,
   invoiceStudentLabel,
   isChargeInvoice,
   isCreditInvoice,
+  mergeCurrencyTotals,
   monthLabelToPeriod,
   periodFromMonthLabels,
+  setAccountingNegatives,
 } from './invoiceDisplay'
 
 function line(over: Partial<TuitionInvoiceLine> = {}): TuitionInvoiceLine {
@@ -191,5 +195,52 @@ describe('invoiceDisplay', () => {
     assert.equal(filterTuitionInvoices(rows, { status: 'all', query: 'INV-1' })[0].id, 'inv-1')
     assert.equal(filterTuitionInvoices(rows, { status: 'all', query: '英文' })[0].id, 'inv-2')
     assert.equal(filterTuitionInvoices(rows, { status: 'paid', query: '' }).length, 0)
+  })
+
+  it('filters by client id and keeps walk-in bills out of a client filter', () => {
+    const rows = [
+      invoice(),
+      invoice({ id: 'inv-2', unit_id: 'u-2', unit_code: 'CAS001', unit_name: 'Other' }),
+      invoice({ id: 'inv-3', unit_id: null, unit_code: null, unit_name: null, manual_student_name: 'Walk-in' }),
+    ]
+
+    assert.deepEqual(
+      filterTuitionInvoices(rows, { status: 'all', query: '', unitId: 'u-2' }).map(row => row.id),
+      ['inv-2'],
+    )
+  })
+
+  it('keeps draft and issued bills when collecting, then follows a status chip', () => {
+    const rows = [
+      invoice({ id: 'd', status: 'draft', total: 100 }),
+      invoice({ id: 'i', status: 'issued', total: 200 }),
+      invoice({ id: 'p', status: 'paid', total: 300 }),
+    ]
+
+    const searched = filterTuitionInvoices(rows, { status: 'all', query: '' })
+
+    const collecting = filterTuitionInvoices(rows, { status: 'all', query: '', collectibleOnly: true })
+
+    const paid = filterTuitionInvoices(rows, { status: 'paid', query: '' })
+
+    assert.equal(searched.length, 3)
+    assert.deepEqual(collecting.map(row => row.id), ['d', 'i'])
+    assert.equal(invoiceStatusTotals(collecting).draft.count, 1)
+    assert.equal(mergeCurrencyTotals(invoiceStatusTotals(paid).paid.amount).HKD, 300)
+    assert.equal(invoiceStatusTotals(paid).issued.count, 0)
+  })
+
+  it('uses the printed date and exports the current rows as CSV', () => {
+    assert.equal(invoiceListDate(invoice()), '2026-09-01')
+    assert.equal(invoiceListDate(invoice({ issue_date: '2026-09-15' })), '2026-09-15')
+
+    const csv = buildInvoiceListCsv(
+      [invoice({ unit_name: 'Chan, Tai Man', source_invoice_no: 'INV-9' })],
+      { credit: true, locationName: () => 'DRJ' },
+    )
+
+    assert.ok(csv.startsWith('\uFEFFDate,Client code,Client,Invoice no.,Team,Status,Currency,Amount,Staff,Original invoice'))
+    assert.match(csv, /"Chan, Tai Man"/)
+    assert.match(csv, /INV-9/)
   })
 })

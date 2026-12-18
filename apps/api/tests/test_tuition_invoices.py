@@ -3205,3 +3205,127 @@ async def test_manual_invoice_currency_and_top_notes(
         headers=_auth(admin_token),
     )
     assert resp.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_invoices_date_range_uses_issue_date_or_period_start(
+    client: AsyncClient, admin_token: str, sample_unit: dict, sample_location: dict
+) -> None:
+    spu = await _create_spu(client, admin_token, sample_location["id"])
+    sku = await _create_sku(client, admin_token, spu["id"])
+    await _enroll(
+        client,
+        admin_token,
+        sample_unit["id"],
+        sku["id"],
+        start_date="2026-06-01",
+        end_date="2026-06-30",
+    )
+    generated = await client.post(
+        "/api/tuition-invoices/generate?year=2026&month=6",
+        headers=_auth(admin_token),
+    )
+    assert generated.status_code == 200, generated.text
+    june_listed = await client.get(
+        "/api/tuition-invoices?year=2026&month=6",
+        headers=_auth(admin_token),
+    )
+    june_id = june_listed.json()[0]["id"]
+    assert june_listed.json()[0]["issue_date"] is None
+
+    mid = await client.post(
+        "/api/tuition-invoices/manual",
+        json={
+            "date": "2026-06-15",
+            "period": "2026-06",
+            "location_id": sample_location["id"],
+            "unit_id": sample_unit["id"],
+            "lines": [{"month": "2026-06", "course": "Mid June", "fee": 200, "qty": 1}],
+        },
+        headers=_auth(admin_token),
+    )
+    assert mid.status_code == 201, mid.text
+    mid_id = mid.json()["id"]
+
+    listed = await client.get(
+        "/api/tuition-invoices?date_from=2026-06-10&date_to=2026-06-20",
+        headers=_auth(admin_token),
+    )
+    assert listed.status_code == 200, listed.text
+    ids = {row["id"] for row in listed.json()}
+    assert mid_id in ids
+    assert june_id not in ids
+
+    missing = await client.get(
+        "/api/tuition-invoices?date_from=2026-06-10",
+        headers=_auth(admin_token),
+    )
+    assert missing.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_credit_note_links_original_invoice_without_changing_it(
+    client: AsyncClient, admin_token: str, sample_unit: dict, sample_location: dict
+) -> None:
+    original = await client.post(
+        "/api/tuition-invoices/manual",
+        json={
+            "date": "2026-06-10",
+            "period": "2026-06",
+            "location_id": sample_location["id"],
+            "unit_id": sample_unit["id"],
+            "lines": [{"month": "2026-06", "course": "Audit", "fee": 1000, "qty": 1}],
+        },
+        headers=_auth(admin_token),
+    )
+    assert original.status_code == 201, original.text
+    source = original.json()
+
+    credit = await client.post(
+        "/api/tuition-invoices/manual",
+        json={
+            "date": "2026-06-20",
+            "location_id": sample_location["id"],
+            "unit_id": sample_unit["id"],
+            "source_invoice_id": source["id"],
+            "lines": [{"month": "2026-06", "course": "Audit", "fee": -200, "qty": 1}],
+        },
+        headers=_auth(admin_token),
+    )
+    assert credit.status_code == 201, credit.text
+    note = credit.json()
+    assert note["source_invoice_id"] == source["id"]
+    assert note["source_invoice_no"] == source["invoice_no"]
+    assert float(note["total"]) == -200
+
+    fetched = await client.get(f"/api/tuition-invoices/{source['id']}", headers=_auth(admin_token))
+    assert fetched.status_code == 200, fetched.text
+    body = fetched.json()
+    assert float(body["total"]) == 1000
+    assert body["status"] == "issued"
+    assert body["linked_credit_notes"] == [{"id": note["id"], "invoice_no": note["invoice_no"]}]
+
+    other = await client.post(
+        "/api/units",
+        json={
+            "code": f"STU-{uuid.uuid4().hex[:6]}",
+            "full_name": "Other Client",
+            "unit_type": "student",
+            "registered_location_id": sample_location["id"],
+            "scan_location_ids": [sample_location["id"]],
+        },
+        headers=_auth(admin_token),
+    )
+    assert other.status_code == 201, other.text
+    mismatch = await client.post(
+        "/api/tuition-invoices/manual",
+        json={
+            "date": "2026-06-21",
+            "location_id": sample_location["id"],
+            "unit_id": other.json()["id"],
+            "source_invoice_id": source["id"],
+            "lines": [{"month": "2026-06", "course": "Audit", "fee": -50, "qty": 1}],
+        },
+        headers=_auth(admin_token),
+    )
+    assert mismatch.status_code == 422

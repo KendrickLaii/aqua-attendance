@@ -189,6 +189,11 @@ export function invoicePeriodLabel(invoice: TuitionInvoice): string {
   return `${invoice.period_start} – ${invoice.period_end}`
 }
 
+/** Printed invoice date: issue_date, otherwise the billing period start. */
+export function invoiceListDate(invoice: TuitionInvoice): string {
+  return invoice.issue_date || invoice.period_start
+}
+
 const MONTH_PREFIXES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /** "Oct-26" / "Sept-26" / "2026-10" -> "2026-10"; '' when unreadable. Mirrors the API rule. */
@@ -256,15 +261,29 @@ export function locationTitle(location: Pick<LocationItem, 'name_zh' | 'name_en'
   return location.name_zh || location.name_en
 }
 
+export interface InvoiceListFilter {
+  status: 'all' | TuitionInvoiceStatus
+  query: string
+  unitId?: string | null
+  collectibleOnly?: boolean
+}
+
 export function filterTuitionInvoices(
   invoices: TuitionInvoice[],
-  opts: { status: 'all' | TuitionInvoiceStatus; query: string },
+  opts: InvoiceListFilter,
 ): TuitionInvoice[] {
   const query = opts.query.trim().toLowerCase()
 
   return invoices.filter(invoice => {
-    if (opts.status !== 'all' && invoice.status !== opts.status)
+    if (opts.unitId && invoice.unit_id !== opts.unitId)
       return false
+    if (opts.collectibleOnly) {
+      if (invoice.status !== 'draft' && invoice.status !== 'issued')
+        return false
+    }
+    else if (opts.status !== 'all' && invoice.status !== opts.status) {
+      return false
+    }
     if (!query)
       return true
 
@@ -276,6 +295,7 @@ export function filterTuitionInvoices(
       invoice.receipt_no,
       invoice.staff_name,
       invoice.notes,
+      invoice.source_invoice_no,
       ...invoice.lines.flatMap(line => [line.sku_code, line.name_zh, line.staff_name]),
     ].join(' ').toLowerCase()
 
@@ -285,14 +305,98 @@ export function filterTuitionInvoices(
 
 export function filterChargeInvoices(
   invoices: TuitionInvoice[],
-  opts: { status: 'all' | TuitionInvoiceStatus; query: string },
+  opts: InvoiceListFilter,
 ): TuitionInvoice[] {
   return filterTuitionInvoices(invoices.filter(isChargeInvoice), opts)
 }
 
 export function filterCreditNoteInvoices(
   invoices: TuitionInvoice[],
-  opts: { status: 'all' | TuitionInvoiceStatus; query: string },
+  opts: InvoiceListFilter,
 ): TuitionInvoice[] {
   return filterTuitionInvoices(invoices.filter(isCreditInvoice), opts)
+}
+
+export interface InvoiceStatusBucket {
+  count: number
+  amount: Record<string, number>
+}
+
+export function invoiceStatusTotals(invoices: TuitionInvoice[]): Record<string, InvoiceStatusBucket> {
+  const totals: Record<string, InvoiceStatusBucket> = {
+    draft: { count: 0, amount: {} },
+    issued: { count: 0, amount: {} },
+    paid: { count: 0, amount: {} },
+    void: { count: 0, amount: {} },
+  }
+
+  for (const invoice of invoices) {
+    const bucket = totals[invoice.status]
+    if (!bucket)
+      continue
+    bucket.count += 1
+    bucket.amount[invoice.currency] = (bucket.amount[invoice.currency] ?? 0) + Number(invoice.total)
+  }
+
+  return totals
+}
+
+export function mergeCurrencyTotals(...parts: Record<string, number>[]): Record<string, number> {
+  const merged: Record<string, number> = {}
+  for (const part of parts) {
+    for (const [currency, amount] of Object.entries(part))
+      merged[currency] = (merged[currency] ?? 0) + amount
+  }
+
+  return merged
+}
+
+function csvCell(value: string | number): string {
+  const text = String(value)
+
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+export function buildInvoiceListCsv(
+  invoices: TuitionInvoice[],
+  opts: {
+    credit?: boolean
+    locationName: (id: string) => string
+  },
+): string {
+  const header = [
+    'Date',
+    'Client code',
+    'Client',
+    'Invoice no.',
+    'Team',
+    'Status',
+    'Currency',
+    'Amount',
+    'Staff',
+  ]
+
+  if (opts.credit)
+    header.push('Original invoice')
+
+  const lines = invoices.map(invoice => {
+    const row = [
+      invoiceListDate(invoice),
+      invoice.unit_code ?? '',
+      invoiceStudentLabel(invoice),
+      invoice.invoice_no ?? '',
+      opts.locationName(invoice.location_id),
+      invoiceStatusLabel[invoice.status] ?? invoice.status,
+      invoice.currency,
+      Number(invoice.total).toFixed(2),
+      invoiceOpenedBy(invoice),
+    ]
+
+    if (opts.credit)
+      row.push(invoice.source_invoice_no ?? '')
+
+    return row.map(csvCell).join(',')
+  })
+
+  return `\uFEFF${[header.join(','), ...lines].join('\r\n')}\r\n`
 }

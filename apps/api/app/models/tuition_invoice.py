@@ -61,6 +61,10 @@ class TuitionInvoice(Base):
     tutor_unit_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("units.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Charge invoice this credit note was copied from. Amounts stay separate.
+    source_invoice_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tuition_invoices.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     payable_to_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     payee_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     total: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
@@ -78,6 +82,7 @@ class TuitionInvoice(Base):
 
     unit = relationship("Unit", foreign_keys=[unit_id], back_populates="tuition_invoices")
     tutor_unit = relationship("Unit", foreign_keys=[tutor_unit_id])
+    source_invoice = relationship("TuitionInvoice", remote_side=[id], foreign_keys=[source_invoice_id])
     location = relationship("Location")
     lines = relationship(
         "TuitionInvoiceLine",

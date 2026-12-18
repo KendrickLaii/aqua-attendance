@@ -90,6 +90,7 @@ function creditCopyHtml(
       <div class="idrow">
         <div class="right"><span class="label">${escapeHtml(copy.refLabel)}:</span><span class="fill">${escapeHtml(data.invoiceNo)}</span></div>
       </div>
+      ${data.originalInvoiceNo ? `<div class="idrow"><div class="right"><span class="label">原發票:</span><span class="fill">${escapeHtml(data.originalInvoiceNo)}</span></div></div>` : ''}
       <div class="student">
         <div class="right" style="float:right"><span class="label">日期:</span><span class="fill">${escapeHtml(formatCreditDate(data.issueDate))}</span></div>
         <span class="label">學生姓名:</span><span class="fill wide">${escapeHtml(data.studentName)}</span>

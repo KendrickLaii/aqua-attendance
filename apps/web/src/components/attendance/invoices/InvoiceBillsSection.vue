@@ -31,6 +31,7 @@ const props = defineProps<{
   loading: boolean
   allMonths: boolean
   allLocations: boolean
+  dateRange?: boolean
   billsCaption: string
   expandedId: string | null
   statusUpdatingId: string | null
@@ -108,8 +109,12 @@ function invoiceListWhen(invoice: TuitionInvoice) {
       </template>
       <VCardSubtitle>
         {{ variant === 'credit'
-          ? (allMonths ? 'All credit notes. Open a row for line items.' : 'Credit notes for this calendar month. Open a row for line items.')
-          : (allMonths ? 'All bills. Open a row for line items.' : t('Bills for this calendar month. A student gets one draft; classes added after a bill is issued go on a supplementary draft. Open a row for line items.')) }}
+          ? (dateRange
+            ? (allMonths ? 'All credit notes. Open a row for line items.' : 'Credit notes in this date range. Open a row for line items.')
+            : (allMonths ? 'All credit notes. Open a row for line items.' : 'Credit notes for this calendar month. Open a row for line items.'))
+          : (dateRange
+            ? (allMonths ? 'All bills. Open a row for line items.' : 'Bills in this date range. Open a row for line items.')
+            : (allMonths ? 'All bills. Open a row for line items.' : t('Bills for this calendar month. A student gets one draft; classes added after a bill is issued go on a supplementary draft. Open a row for line items.'))) }}
       </VCardSubtitle>
     </VCardItem>
     <VCardText>
@@ -308,6 +313,12 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                   >
                     {{ invoice.receipt_no }}
                   </div>
+                  <div
+                    v-if="invoice.source_invoice_no"
+                    class="text-caption text-medium-emphasis"
+                  >
+                    Original {{ invoice.source_invoice_no }}
+                  </div>
                 </td>
                 <td class="col-staff">
                   <div
@@ -459,6 +470,13 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                           : 'Prices were copied when this bill was made. Changing the class later does not change issued or paid bills.' }}
                       </span>
                       <span>Period: {{ invoicePeriodLabel(invoice) }}</span>
+                      <span v-if="invoice.source_invoice_no">
+                        Original invoice: {{ invoice.source_invoice_no }}
+                      </span>
+                      <span v-if="invoice.linked_credit_notes?.length">
+                        Credit notes:
+                        {{ invoice.linked_credit_notes.map(note => note.invoice_no || '—').join(', ') }}
+                      </span>
                       <span v-if="invoiceOpenedBy(invoice)">
                         {{ t('Tutor') }} <strong>{{ invoiceOpenedBy(invoice) }}</strong>
                       </span>
@@ -541,8 +559,12 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                   <template v-if="invoices.length === 0">
                     <div class="text-body-1 font-weight-medium">
                       {{ variant === 'credit'
-                        ? (allMonths ? 'No credit notes yet' : 'No credit notes this month')
-                        : (allMonths ? 'No bills yet' : 'No bills this month') }}
+                        ? (dateRange
+                          ? (allMonths ? 'No credit notes yet' : 'No credit notes in this date range')
+                          : (allMonths ? 'No credit notes yet' : 'No credit notes this month'))
+                        : (dateRange
+                          ? (allMonths ? 'No bills yet' : 'No bills in this date range')
+                          : (allMonths ? 'No bills yet' : 'No bills this month')) }}
                     </div>
                     <div class="text-medium-emphasis mt-1">
                       <template v-if="variant === 'credit'">

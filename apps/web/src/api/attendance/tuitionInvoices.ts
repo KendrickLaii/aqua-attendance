@@ -51,6 +51,9 @@ export interface TuitionInvoice {
   notes: string | null
   invoice_no: string | null
   receipt_no?: string | null
+  source_invoice_id?: string | null
+  source_invoice_no?: string | null
+  linked_credit_notes?: { id: string; invoice_no: string | null }[]
   issued_at: string | null
   lines: TuitionInvoiceLine[]
   created_at: string
@@ -110,6 +113,8 @@ export interface TuitionInvoiceGenerateResult {
 export async function listTuitionInvoicesWithTotal(params?: {
   year?: number
   month?: number
+  date_from?: string
+  date_to?: string
   status?: string
   location_id?: string
   page?: number
@@ -121,6 +126,8 @@ export async function listTuitionInvoicesWithTotal(params?: {
 export async function listAllTuitionInvoices(params: {
   year?: number
   month?: number
+  date_from?: string
+  date_to?: string
   status?: string
   location_id?: string
 } = {}): Promise<AttendanceListResult<TuitionInvoice>> {
@@ -197,6 +204,7 @@ export interface ManualInvoicePayload {
   top_notes?: string | null
   notes?: string | null
   annual_return_deadline?: string | null
+  source_invoice_id?: string | null
   lines: ManualInvoiceLine[]
 }
 

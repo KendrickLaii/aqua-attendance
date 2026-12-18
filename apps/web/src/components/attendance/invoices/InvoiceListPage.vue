@@ -14,6 +14,7 @@ import { type Unit, getUnit, listAllUnits } from '@/api/attendance/units'
 import InvoiceBillsSection, { type InvoiceSortKey } from '@/components/attendance/invoices/InvoiceBillsSection.vue'
 import InvoiceManualDialog from '@/components/attendance/invoices/InvoiceManualDialog.vue'
 import InvoicePrintVersionDialog from '@/components/attendance/invoices/InvoicePrintVersionDialog.vue'
+import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import StatCards from '@/components/attendance/StatCards.vue'
 import { resolvePrintLogoUrl } from '@/api/attendance/uploads'
 import { formatApiError } from '@/utils/formatApiDetail'
@@ -25,6 +26,7 @@ import {
   REMOVE_CANCELLED_INVOICE,
 } from '@/utils/billingStaffCopy'
 import {
+  buildInvoiceListCsv,
   classPreview,
   filterChargeInvoices,
   filterCreditNoteInvoices,
@@ -35,11 +37,14 @@ import {
   invoiceStatusColor,
   invoiceStatusFilters,
   invoiceStatusLabel,
+  invoiceStatusTotals,
   invoiceStudentLabel,
   isChargeInvoice,
   isCreditInvoice,
   locationTitle,
+  mergeCurrencyTotals,
 } from '@/utils/invoiceDisplay'
+import { toIsoDate } from '@/utils/shiftDisplay'
 import {
   type TuitionInvoicePrintChoice,
   invoiceMonthLabel,
@@ -59,6 +64,7 @@ const props = withDefaults(defineProps<{
 const { brand, t } = useBranding()
 
 const isCreditPage = computed(() => props.variant === 'credit')
+const isCpa = computed(() => brand.value.key === 'cpa')
 
 const router = useRouter()
 const { ensureAccess } = useAttendanceAdminGate()
@@ -114,6 +120,14 @@ const locationId = ref<string | null>(localStorage.getItem(LOCATION_FILTER_KEY))
 
 const searchQuery = ref('')
 const statusFilter = ref<'all' | TuitionInvoiceStatus>('all')
+const clientId = ref<string | null>(null)
+const clientSearch = ref('')
+const clientUnits = ref<Unit[]>([])
+const collectibleOnly = ref(false)
+const dateFrom = ref('')
+const dateTo = ref('')
+const allDates = ref(false)
+const billMonth = ref('')
 const showBillingHelp = ref(false)
 const invoiceSort = reactive<CancellableTableSort<InvoiceSortKey>>({ key: null, dir: 1 })
 
@@ -132,34 +146,33 @@ const scopedInvoices = computed(() =>
     : invoices.value.filter(isChargeInvoice),
 )
 
-const statusTotals = computed(() => {
-  const totals: Record<string, { count: number; amount: Record<string, number> }> = {
-    draft: { count: 0, amount: {} },
-    issued: { count: 0, amount: {} },
-    paid: { count: 0, amount: {} },
-    void: { count: 0, amount: {} },
+const listFilterBase = computed(() => ({
+  status: 'all' as const,
+  query: searchQuery.value,
+  unitId: clientId.value,
+}))
+
+const searchScopedInvoices = computed(() =>
+  isCreditPage.value
+    ? filterCreditNoteInvoices(invoices.value, listFilterBase.value)
+    : filterChargeInvoices(invoices.value, listFilterBase.value),
+)
+
+const filteredInvoices = computed(() => {
+  const opts = {
+    status: statusFilter.value,
+    query: searchQuery.value,
+    unitId: clientId.value,
+    collectibleOnly: collectibleOnly.value,
   }
 
-  for (const invoice of scopedInvoices.value) {
-    const bucket = totals[invoice.status]
-    if (!bucket)
-      continue
-    bucket.count += 1
-    bucket.amount[invoice.currency] = (bucket.amount[invoice.currency] ?? 0) + Number(invoice.total)
-  }
-
-  return totals
+  return isCreditPage.value
+    ? filterCreditNoteInvoices(invoices.value, opts)
+    : filterChargeInvoices(invoices.value, opts)
 })
 
-function mergeCurrencyTotals(...parts: Record<string, number>[]): Record<string, number> {
-  const merged: Record<string, number> = {}
-  for (const part of parts) {
-    for (const [currency, amount] of Object.entries(part))
-      merged[currency] = (merged[currency] ?? 0) + amount
-  }
-
-  return merged
-}
+const chipTotals = computed(() => invoiceStatusTotals(searchScopedInvoices.value))
+const statusTotals = computed(() => invoiceStatusTotals(filteredInvoices.value))
 
 const collectibleTotal = computed(
   () => mergeCurrencyTotals(statusTotals.value.draft.amount, statusTotals.value.issued.amount),
@@ -184,23 +197,12 @@ const refundTotal = computed(
 )
 
 const statusCounts = computed<Record<string, number>>(() => ({
-  all: scopedInvoices.value.length,
-  draft: statusTotals.value.draft.count,
-  issued: statusTotals.value.issued.count,
-  paid: statusTotals.value.paid.count,
-  void: statusTotals.value.void.count,
+  all: searchScopedInvoices.value.length,
+  draft: chipTotals.value.draft.count,
+  issued: chipTotals.value.issued.count,
+  paid: chipTotals.value.paid.count,
+  void: chipTotals.value.void.count,
 }))
-
-const filteredInvoices = computed(() => {
-  const opts = {
-    status: statusFilter.value,
-    query: searchQuery.value,
-  }
-
-  return isCreditPage.value
-    ? filterCreditNoteInvoices(invoices.value, opts)
-    : filterChargeInvoices(invoices.value, opts)
-})
 
 function invoiceSortValue(invoice: TuitionInvoice, key: InvoiceSortKey): SortValue {
   if (key === 'student')
@@ -270,8 +272,21 @@ const billsCaption = computed(() =>
   pagedListCaption(pagedInvoices.value.length, isCreditPage.value ? 'credit note' : 'bill'),
 )
 
-const allMonths = computed(() => !parsedYearMonth.value)
+const parsedBillMonth = computed(() => {
+  const ym = isCpa.value ? billMonth.value : yearMonth.value
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym))
+    return null
+  const [year, month] = ym.split('-').map(Number)
+  if (month < 1 || month > 12)
+    return null
+
+  return { year, month }
+})
+
+const allMonths = computed(() => isCpa.value ? allDates.value : !parsedYearMonth.value)
 const allLocations = computed(() => !locationId.value)
+const generateMonthReady = computed(() => Boolean(parsedBillMonth.value))
+const cpaDateReady = computed(() => allDates.value || Boolean(dateFrom.value && dateTo.value))
 
 const locationOptions = computed(() =>
   locations.value
@@ -301,22 +316,36 @@ const locationLabel = computed(() => {
   return locationOptions.value.find(item => item.value === locationId.value)?.title ?? t('All locations')
 })
 
-const scopeLabel = computed(() => {
-  const month = parsedYearMonth.value ? monthLabel.value : 'All months'
+const dateScopeLabel = computed(() => {
+  if (!isCpa.value)
+    return parsedYearMonth.value ? monthLabel.value : 'All months'
+  if (allDates.value)
+    return 'All dates'
+  if (dateFrom.value && dateTo.value)
+    return `${dateFrom.value} – ${dateTo.value}`
 
-  return `${month} · ${locationLabel.value}`
+  return 'Pick a date range'
 })
 
-/** Stat cards keep the month. The team name stays in the page subtitle and the team filter. */
-const cardScope = computed(() => parsedYearMonth.value ? monthLabel.value : 'All months')
+const scopeLabel = computed(() => `${dateScopeLabel.value} · ${locationLabel.value}`)
+
+/** Stat cards keep the month or date range. The team name stays in the page subtitle and the team filter. */
+const cardScope = computed(() => dateScopeLabel.value)
 
 const defaultManualMonthLabel = computed(() => {
-  const parsed = parsedYearMonth.value
+  const parsed = parsedBillMonth.value
   if (!parsed)
     return ''
 
   return invoiceMonthLabel(`${parsed.year}-${String(parsed.month).padStart(2, '0')}-01`)
 })
+
+const clientOptions = computed(() =>
+  clientUnits.value.map(unit => ({
+    value: unit.id,
+    title: `${unit.code} · ${unit.full_name}`,
+  })),
+)
 
 const statCards = computed(() => isCreditPage.value
   ? [
@@ -343,7 +372,7 @@ const statCards = computed(() => isCreditPage.value
       },
       {
         label: 'Credit notes',
-        value: String(scopedInvoices.value.length),
+        value: String(filteredInvoices.value.length),
         hint: statusTotals.value.void.count
           ? `${statusTotals.value.void.count} cancelled`
           : cardScope.value,
@@ -355,7 +384,7 @@ const statCards = computed(() => isCreditPage.value
     ? [
         {
           label: 'Bills',
-          value: String(scopedInvoices.value.length),
+          value: String(filteredInvoices.value.length),
           hint: statusTotals.value.void.count
             ? `${statusTotals.value.void.count} cancelled`
             : cardScope.value,
@@ -374,9 +403,7 @@ const statCards = computed(() => isCreditPage.value
         {
           label: 'Paid',
           value: formatMoneyByCurrency(statusTotals.value.paid.amount),
-          hint: parsedYearMonth.value
-            ? `${statusTotals.value.paid.count} paid this month`
-            : `${statusTotals.value.paid.count} paid`,
+          hint: `${statusTotals.value.paid.count} paid`,
           icon: 'ri-checkbox-circle-line',
           color: 'success',
         },
@@ -386,6 +413,8 @@ const statCards = computed(() => isCreditPage.value
           hint: `${statusTotals.value.draft.count} draft · ${statusTotals.value.issued.count} issued`,
           icon: 'ri-wallet-3-line',
           color: 'primary',
+          clickable: true,
+          selected: collectibleOnly.value,
         },
       ]
     : [
@@ -395,13 +424,13 @@ const statCards = computed(() => isCreditPage.value
           hint: `${statusTotals.value.draft.count} draft · ${statusTotals.value.issued.count} issued`,
           icon: 'ri-wallet-3-line',
           color: 'primary',
+          clickable: true,
+          selected: collectibleOnly.value,
         },
         {
           label: 'Paid',
           value: formatMoneyByCurrency(statusTotals.value.paid.amount),
-          hint: parsedYearMonth.value
-            ? `${statusTotals.value.paid.count} paid this month`
-            : `${statusTotals.value.paid.count} paid`,
+          hint: `${statusTotals.value.paid.count} paid`,
           icon: 'ri-checkbox-circle-line',
           color: 'success',
         },
@@ -414,7 +443,7 @@ const statCards = computed(() => isCreditPage.value
         },
         {
           label: 'Bills',
-          value: String(scopedInvoices.value.length),
+          value: String(filteredInvoices.value.length),
           hint: statusTotals.value.void.count
             ? `${statusTotals.value.void.count} cancelled — not in to collect`
             : cardScope.value,
@@ -423,16 +452,45 @@ const statCards = computed(() => isCreditPage.value
         },
       ])
 
+async function loadClients() {
+  try {
+    clientUnits.value = await listAllUnits({
+      unit_type: 'student',
+      registered_location_id: locationId.value ?? undefined,
+    })
+    if (clientId.value && !clientUnits.value.some(unit => unit.id === clientId.value)) {
+      clientId.value = null
+      clientSearch.value = ''
+    }
+  }
+  catch (e) {
+    clientUnits.value = []
+    loadError.value = formatApiError(e, 'Could not load clients.')
+  }
+}
+
 async function loadInvoices() {
+  if (isCpa.value && !cpaDateReady.value) {
+    invoices.value = []
+    loading.value = false
+
+    return
+  }
+
   loading.value = true
   loadError.value = ''
   try {
-    const period = parsedYearMonth.value
+    const period = !isCpa.value && parsedYearMonth.value
       ? { year: parsedYearMonth.value.year, month: parsedYearMonth.value.month }
+      : {}
+
+    const dates = isCpa.value && !allDates.value
+      ? { date_from: dateFrom.value, date_to: dateTo.value }
       : {}
 
     const result = await listAllTuitionInvoices({
       ...period,
+      ...dates,
       location_id: locationId.value ?? undefined,
     })
 
@@ -447,7 +505,7 @@ async function loadInvoices() {
 }
 
 function askGenerate() {
-  if (!parsedYearMonth.value)
+  if (!parsedBillMonth.value)
     return
   pendingGenerate.value = true
 }
@@ -483,7 +541,7 @@ function leftoverSummary(result: TuitionInvoiceGenerateResult): string {
 }
 
 async function generate() {
-  if (!parsedYearMonth.value)
+  if (!parsedBillMonth.value)
     return
 
   generating.value = true
@@ -492,8 +550,8 @@ async function generate() {
   generateResult.value = null
   try {
     const result = await generateTuitionInvoices(
-      parsedYearMonth.value.year,
-      parsedYearMonth.value.month,
+      parsedBillMonth.value.year,
+      parsedBillMonth.value.month,
       locationId.value,
     )
 
@@ -724,6 +782,7 @@ watch(locationId, id => {
     localStorage.removeItem(LOCATION_FILTER_KEY)
   resetPage()
   expandedId.value = null
+  loadClients()
   loadInvoices()
 })
 
@@ -900,12 +959,64 @@ function onInvoiceRowKeydown(event: KeyboardEvent, invoiceId: string) {
 }
 
 const hasActiveFilters = computed(
-  () => Boolean(searchQuery.value.trim()) || statusFilter.value !== 'all',
+  () => Boolean(searchQuery.value.trim()) || statusFilter.value !== 'all' || Boolean(clientId.value) || collectibleOnly.value,
 )
 
 function clearFilters() {
   searchQuery.value = ''
   statusFilter.value = 'all'
+  clientId.value = null
+  clientSearch.value = ''
+  collectibleOnly.value = false
+}
+
+function onStatusFilter(value: 'all' | TuitionInvoiceStatus | null) {
+  if (value)
+    statusFilter.value = value
+  collectibleOnly.value = false
+}
+
+function toggleToCollect() {
+  collectibleOnly.value = !collectibleOnly.value
+  if (collectibleOnly.value)
+    statusFilter.value = 'all'
+}
+
+function thisMonthRange(): [string, string] {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), 1)
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+
+  return [toIsoDate(start), toIsoDate(end)]
+}
+
+function applyAllDates() {
+  allDates.value = true
+  dateFrom.value = ''
+  dateTo.value = ''
+}
+
+function exportInvoices() {
+  if (!filteredInvoices.value.length)
+    return
+
+  const csv = buildInvoiceListCsv(sortedInvoices.value, {
+    credit: isCreditPage.value,
+    locationName,
+  })
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+
+  const stamp = isCpa.value
+    ? (allDates.value ? 'all-dates' : `${dateFrom.value}_${dateTo.value}`)
+    : (yearMonth.value || 'all-months')
+
+  link.href = url
+  link.download = `${isCreditPage.value ? 'credit-notes' : 'invoices'}_${stamp}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 watch(filteredInvoices, list => {
@@ -914,7 +1025,7 @@ watch(filteredInvoices, list => {
     page.value = totalPages.value
 }, { immediate: true })
 
-watch([searchQuery, statusFilter], () => {
+watch([searchQuery, statusFilter, clientId, collectibleOnly], () => {
   resetPage()
   expandedId.value = null
 })
@@ -932,6 +1043,22 @@ onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
   loadLocations()
+  loadClients()
+  if (isCpa.value) {
+    const [start, end] = thisMonthRange()
+
+    dateFrom.value = start
+    dateTo.value = end
+    allDates.value = false
+    if (!billMonth.value) {
+      const [year, month] = start.split('-')
+
+      billMonth.value = `${year}-${month}`
+    }
+    await loadInvoices()
+
+    return
+  }
   if (!yearMonth.value)
     toCurrentMonth()
   else
@@ -939,6 +1066,30 @@ onMounted(async () => {
 })
 
 watch(yearMonth, () => {
+  if (isCpa.value)
+    return
+  generateSuccess.value = ''
+  generateResult.value = null
+  expandedId.value = null
+  resetPage()
+  loadInvoices()
+})
+
+watch([dateFrom, dateTo], () => {
+  if (!isCpa.value)
+    return
+  if (dateFrom.value || dateTo.value)
+    allDates.value = false
+  generateSuccess.value = ''
+  generateResult.value = null
+  expandedId.value = null
+  resetPage()
+  loadInvoices()
+})
+
+watch(allDates, value => {
+  if (!isCpa.value || !value)
+    return
   generateSuccess.value = ''
   generateResult.value = null
   expandedId.value = null
@@ -959,9 +1110,9 @@ watch(yearMonth, () => {
         </div>
         <div class="text-body-2 text-medium-emphasis">
           {{ scopeLabel }}
-          <span v-if="scopedInvoices.length">
-            · {{ scopedInvoices.length }}
-            {{ isCreditPage ? `credit note${scopedInvoices.length === 1 ? '' : 's'}` : `bill${scopedInvoices.length === 1 ? '' : 's'}` }}
+          <span v-if="filteredInvoices.length">
+            · {{ filteredInvoices.length }}
+            {{ isCreditPage ? `credit note${filteredInvoices.length === 1 ? '' : 's'}` : `bill${filteredInvoices.length === 1 ? '' : 's'}` }}
             · {{ isCreditPage ? formatMoneyByCurrency(refundTotal) : `${formatMoneyByCurrency(collectibleTotal)} to collect` }}
           </span>
         </div>
@@ -971,49 +1122,89 @@ watch(yearMonth, () => {
         md="auto"
         class="d-flex flex-wrap align-center gap-2 justify-md-end"
       >
-        <VBtn
-          icon
-          variant="tonal"
-          size="small"
-          aria-label="Previous month"
-          :disabled="allMonths"
-          @click="changeMonth(-1)"
-        >
-          <VIcon aria-hidden="true">
-            ri-arrow-left-s-line
-          </VIcon>
-        </VBtn>
-        <VTextField
-          v-model="yearMonth"
-          label="Month"
-          type="month"
-          density="compact"
-          hide-details
-          autocomplete="off"
-          style="max-width: 180px;"
-        />
-        <VBtn
-          icon
-          variant="tonal"
-          size="small"
-          aria-label="Next month"
-          :disabled="allMonths"
-          @click="changeMonth(1)"
-        >
-          <VIcon aria-hidden="true">
-            ri-arrow-right-s-line
-          </VIcon>
-        </VBtn>
-        <VBtn
-          :variant="allMonths ? 'flat' : 'tonal'"
-          :color="allMonths ? 'primary' : undefined"
-          :prepend-icon="allMonths ? 'ri-check-line' : 'ri-calendar-line'"
-          @click="showAllMonths"
-        >
-          All months
-        </VBtn>
+        <template v-if="isCpa">
+          <VTextField
+            v-model="dateFrom"
+            label="From"
+            type="date"
+            density="compact"
+            hide-details
+            autocomplete="off"
+            style="max-width: 170px;"
+          />
+          <VTextField
+            v-model="dateTo"
+            label="To"
+            type="date"
+            density="compact"
+            hide-details
+            autocomplete="off"
+            style="max-width: 170px;"
+          />
+        </template>
+        <template v-else>
+          <VBtn
+            icon
+            variant="tonal"
+            size="small"
+            aria-label="Previous month"
+            :disabled="allMonths"
+            @click="changeMonth(-1)"
+          >
+            <VIcon aria-hidden="true">
+              ri-arrow-left-s-line
+            </VIcon>
+          </VBtn>
+          <VTextField
+            v-model="yearMonth"
+            label="Month"
+            type="month"
+            density="compact"
+            hide-details
+            autocomplete="off"
+            style="max-width: 180px;"
+          />
+          <VBtn
+            icon
+            variant="tonal"
+            size="small"
+            aria-label="Next month"
+            :disabled="allMonths"
+            @click="changeMonth(1)"
+          >
+            <VIcon aria-hidden="true">
+              ri-arrow-right-s-line
+            </VIcon>
+          </VBtn>
+          <VBtn
+            :variant="allMonths ? 'flat' : 'tonal'"
+            :color="allMonths ? 'primary' : undefined"
+            :prepend-icon="allMonths ? 'ri-check-line' : 'ri-calendar-line'"
+            @click="showAllMonths"
+          >
+            All months
+          </VBtn>
+        </template>
       </VCol>
     </VRow>
+
+    <div
+      v-if="isCpa"
+      class="d-flex flex-wrap align-center gap-2 mb-4"
+    >
+      <DateRangePresets
+        v-model:from="dateFrom"
+        v-model:to="dateTo"
+      />
+      <VChip
+        size="small"
+        :color="allDates ? 'primary' : undefined"
+        :variant="allDates ? 'flat' : 'tonal'"
+        @click="applyAllDates"
+      >
+        All dates
+      </VChip>
+    </div>
 
     <VCard class="mb-4">
       <VCardText class="pa-4">
@@ -1023,12 +1214,22 @@ watch(yearMonth, () => {
             color="primary"
             prepend-icon="ri-magic-line"
             :loading="generating"
-            :disabled="allMonths"
-            :title="allMonths ? 'Pick a month to generate bills' : undefined"
+            :disabled="!generateMonthReady"
+            :title="generateMonthReady ? undefined : 'Pick a month to generate bills'"
             @click="askGenerate"
           >
             Generate
           </VBtn>
+          <VTextField
+            v-if="!isCreditPage && isCpa"
+            v-model="billMonth"
+            label="Bill month"
+            type="month"
+            density="compact"
+            hide-details
+            autocomplete="off"
+            style="max-width: 180px;"
+          />
           <VBtn
             variant="tonal"
             prepend-icon="ri-file-add-line"
@@ -1037,6 +1238,14 @@ watch(yearMonth, () => {
             {{ isCreditPage ? 'New credit note' : 'Manual invoice' }}
           </VBtn>
           <VSpacer />
+          <VBtn
+            variant="tonal"
+            prepend-icon="ri-download-line"
+            :disabled="!filteredInvoices.length"
+            @click="exportInvoices"
+          >
+            Export
+          </VBtn>
           <VBtn
             variant="tonal"
             color="primary"
@@ -1061,6 +1270,22 @@ watch(yearMonth, () => {
             autocomplete="off"
             class="invoice-filter-location"
           />
+          <VAutocomplete
+            v-model="clientId"
+            v-model:search="clientSearch"
+            :items="clientOptions"
+            item-title="title"
+            item-value="value"
+            :label="t('Student')"
+            placeholder="Code or name"
+            prepend-inner-icon="ri-user-line"
+            density="compact"
+            hide-details
+            clearable
+            autocomplete="off"
+            class="invoice-filter-client"
+            @click:clear="clientSearch = ''"
+          />
           <VTextField
             v-model="searchQuery"
             label="Search"
@@ -1079,9 +1304,10 @@ watch(yearMonth, () => {
           <div class="filter-chip-block">
             <span class="text-caption text-medium-emphasis">Status</span>
             <VChipGroup
-              v-model="statusFilter"
-              mandatory
+              :model-value="collectibleOnly ? undefined : statusFilter"
+              :mandatory="!collectibleOnly"
               selected-class="text-primary"
+              @update:model-value="onStatusFilter"
             >
               <VChip
                 v-for="chip in invoiceStatusFilters"
@@ -1232,6 +1458,7 @@ watch(yearMonth, () => {
     <StatCards
       v-if="!loading"
       :cards="statCards"
+      @select="label => { if (label === 'To collect') toggleToCollect() }"
     />
 
     <InvoiceBillsSection
@@ -1242,6 +1469,7 @@ watch(yearMonth, () => {
       :loading="loading"
       :all-months="allMonths"
       :all-locations="allLocations"
+      :date-range="isCpa"
       :bills-caption="billsCaption"
       :expanded-id="expandedId"
       :status-updating-id="statusUpdatingId"
@@ -1363,7 +1591,7 @@ watch(yearMonth, () => {
       @confirm="confirmGenerate"
       @cancel="pendingGenerate = false"
     >
-      Replaces drafts for {{ locationId ? (locationName(locationId) || 'this campus') : 'all campuses' }}. {{ GENERATE_CONFIRM }} Issued and paid bills are left as they are; new classes get a supplementary draft.
+      Replaces drafts for {{ parsedBillMonth ? `${parsedBillMonth.year}-${String(parsedBillMonth.month).padStart(2, '0')}` : 'this month' }}{{ locationId ? ` · ${locationName(locationId) || 'this campus'}` : '' }}. {{ GENERATE_CONFIRM }} Issued and paid bills are left as they are; new classes get a supplementary draft.
     </AttendanceConfirmDialog>
 
     <AttendanceConfirmDialog
@@ -1457,6 +1685,11 @@ watch(yearMonth, () => {
 
 .invoice-filter-location {
   width: 220px;
+  max-width: 100%;
+}
+
+.invoice-filter-client {
+  width: 240px;
   max-width: 100%;
 }
 

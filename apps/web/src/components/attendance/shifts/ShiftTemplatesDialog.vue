@@ -9,7 +9,7 @@ import {
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
 import { useBranding } from '@/composables/useBranding'
 import { formatApiError } from '@/utils/formatApiDetail'
-import { SHIFT_COLORS, hhmm, timeToMinutes } from '@/utils/shiftDisplay'
+import { SHIFT_COLORS, hhmm, normalizeHhmm, timeToMinutes } from '@/utils/shiftDisplay'
 import { SHIFT_TEMPLATES_DIALOG_HINT } from '@/utils/shiftStaffCopy'
 
 const props = defineProps<{
@@ -34,12 +34,20 @@ const deleteError = ref('')
 const emptyForm = () => ({ name: '', start_time: '09:00', end_time: '13:00', color: SHIFT_COLORS[0] as string })
 const form = reactive(emptyForm())
 
+const startHhmm = computed(() => normalizeHhmm(form.start_time))
+const endHhmm = computed(() => normalizeHhmm(form.end_time))
+
 const canSave = computed(() =>
   form.name.trim().length > 0
-  && /^\d{2}:\d{2}$/.test(form.start_time)
-  && /^\d{2}:\d{2}$/.test(form.end_time)
-  && timeToMinutes(form.end_time) > timeToMinutes(form.start_time),
+  && Boolean(startHhmm.value && endHhmm.value)
+  && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!),
 )
+
+function padTemplateTime(field: 'start_time' | 'end_time') {
+  const next = normalizeHhmm(form[field])
+  if (next)
+    form[field] = next
+}
 
 watch(() => props.modelValue, open => {
   if (open)
@@ -64,7 +72,13 @@ async function save() {
   saving.value = true
   error.value = ''
 
-  const payload: ShiftTemplatePayload = { ...form, name: form.name.trim() }
+  const payload: ShiftTemplatePayload = {
+    ...form,
+    name: form.name.trim(),
+    start_time: startHhmm.value ?? form.start_time,
+    end_time: endHhmm.value ?? form.end_time,
+  }
+
   try {
     if (editingId.value)
       await updateShiftTemplate(editingId.value, payload)
@@ -188,17 +202,25 @@ async function confirmDelete() {
           <VCol cols="6">
             <VTextField
               v-model="form.start_time"
-              type="time"
               label="Start"
+              placeholder="HH:mm"
+              hint="HH:mm, e.g. 18:00"
+              persistent-hint
               density="comfortable"
+              autocomplete="off"
+              @blur="padTemplateTime('start_time')"
             />
           </VCol>
           <VCol cols="6">
             <VTextField
               v-model="form.end_time"
-              type="time"
               label="End"
+              placeholder="HH:mm"
+              hint="HH:mm, e.g. 18:00"
+              persistent-hint
               density="comfortable"
+              autocomplete="off"
+              @blur="padTemplateTime('end_time')"
             />
           </VCol>
           <VCol cols="12">

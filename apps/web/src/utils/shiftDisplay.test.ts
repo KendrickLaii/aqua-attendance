@@ -16,6 +16,7 @@ import {
   monthDates,
   monthOfWeek,
   monthOptions,
+  normalizeHhmm,
   overlappingShiftIds,
   readableTextColor,
   staffInitials,
@@ -179,5 +180,15 @@ describe('buildShiftCsv', () => {
 
     assert.ok(csv.startsWith('\uFEFFDate,Weekday,'))
     assert.ok(csv.includes('2026-09-28,Mon,陳大文,STF-1,Branch A,09:00,13:30,4.5,Morning,"cover ""Amy"", front desk"'))
+  })
+})
+
+describe('normalizeHhmm', () => {
+  it('pads a 24-hour time and rejects invalid values', () => {
+    assert.equal(normalizeHhmm('9:00'), '09:00')
+    assert.equal(normalizeHhmm('18:00'), '18:00')
+    assert.equal(normalizeHhmm('24:00'), null)
+    assert.equal(normalizeHhmm('9:60'), null)
+    assert.equal(normalizeHhmm('6:00 PM'), null)
   })
 })
