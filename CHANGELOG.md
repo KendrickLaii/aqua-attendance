@@ -20,6 +20,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-5a82fd8`。Invoice 的 Staff、Client 按 Scan locations 篩選，統計卡可點選，Shift 時間鎖定 `HH:mm`，Policy Guide 第 1 節跟 Excel。更新前備份 `attendance_20261221_063311.sql.gz`、`attendance_20261221_063356.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-a88d149`。新 Credit note 保留 Price，Qty 乘 -1。舊單仍是負數 Price。更新前備份 `attendance_20261218_184843.sql.gz`、`attendance_20261218_184929.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-168360e`，Alembic 069 → 070。Invoices 列表篩選、Credit note 連回原發票、Shift 改 24 小時制。更新前備份 `attendance_20261218_172239.sql.gz`、`attendance_20261218_172337.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-acfb5ce`。ABC 與 DRJ 明細對齊，CPA Client 顯示 School & guardian，Emergency contact 改稱 Contact person。更新前備份 `attendance_20261214_123543.sql.gz`、`attendance_20261214_123629.sql.gz`。
@@ -37,6 +38,7 @@
 
 ### 變更
 
+- **畫面檔案對照**：手冊 §1.2 列出側欄畫面、員工更表和登入頁對應的頁面、元件、API 和測試。改這些檔時先讀這一列。
 - **CPA Client 表單**：Job Management 開啟時，School & guardian 與 Entity Category、HKEX Stock Code 一起顯示。ABC debit note 的 Attn 仍印 Contact person name。
 - **DRJ debit note**：頁面高度略短於 A4，頁尾感謝句留在第一頁。明細多到一頁放不下時仍會換頁。有說明但金額是 0 的行，Amount、Version 2 的 Price 和 Qty 留空，不印 `-`。
 - **ABC debit note**：已開的 CPA Invoice 可以改 Date，列印跟這個日期。簽名線留在第一頁，闊度跟簽署公司名稱，名稱和線之間留空位簽名。Bill to、Attn 人名和地址同一欄對齊。金額為 0 的明細不印 `-`，Version 2 的 Price 和 Qty 同樣留空。說明換行使用較密行高，簽名線留在第一頁。ABC 和 DRJ 的 Remark 1 在空行之前，然後先空一行才印明細，明細最後再空一行，並補到 8 行。說明換行用較密行高。ABC 列印改回 Times New Roman，正文 11pt，行距比 DRJ 疏；Amount 欄 34mm，總額與明細同一字級。明細上下空行是半行。Total 行上方有橫線，左邊寫 TOTAL，金額欄印幣種符號加數字。Remark 2 用 8.5pt，行高跟到期句一樣。到期句用 9pt。ABC 付款改印該 Team 的 `bank_invoice`，沒有時仍讀舊的 `invoice_payment`。`**文字**` 印成粗體，跟 DRJ 相同。DEBIT NOTE 標題 16pt。信頭下面有一條灰色漸層橫線。簽名公司名用 Times New Roman、12px，簽名線距公司名 28mm。Remark 1 可從下拉插入 Professional fee。信頭欄位不變。不再印 `invoice_beneficiary` 等分行匯款欄。DESCRIPTION(S) 靠左。到期句上面多空半行。到期句和匯款說明之間多空一行。ABC 的 `bank_invoice` 行高是 1.8，不用在文字裡加空行。不再用 Annual return deadline 印提醒；`annual_return_deadline` 仍留在資料庫，舊單不搬去 Remark 2。Remark 2 預設空白，可從下拉選 Annual return reminder 插入固定英文，日期由用戶改 ________。Attn 改印 Client 的 Contact person name（`emergency_contact_name`），不再用監護人。CPA Client 表單的 Emergency contact 改稱 Contact person。補習社仍叫 Emergency contact。
