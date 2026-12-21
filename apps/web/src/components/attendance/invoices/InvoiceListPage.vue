@@ -133,6 +133,7 @@ const invoiceSort = reactive<CancellableTableSort<InvoiceSortKey>>({ key: null, 
 
 const issueStaffUnits = ref<Unit[]>([])
 const issueStaffLoaded = ref(false)
+const issueStaffLocationId = ref<string | null>(null)
 
 useAutoClearAlerts(loadError)
 useAutoClearAlerts(generateError)
@@ -355,6 +356,7 @@ const statCards = computed(() => isCreditPage.value
         hint: `${statusTotals.value.issued.count} issued · ${statusTotals.value.paid.count} paid`,
         icon: 'ri-refund-2-line',
         color: 'secondary',
+        clickable: true,
       },
       {
         label: 'Issued',
@@ -378,6 +380,7 @@ const statCards = computed(() => isCreditPage.value
           : cardScope.value,
         icon: 'ri-file-list-3-line',
         color: 'info',
+        clickable: true,
       },
     ]
   : isDebitNote.value
@@ -390,6 +393,7 @@ const statCards = computed(() => isCreditPage.value
             : cardScope.value,
           icon: 'ri-file-list-3-line',
           color: 'info',
+          clickable: true,
         },
         {
           label: 'Invoice amount',
@@ -399,6 +403,7 @@ const statCards = computed(() => isCreditPage.value
             : cardScope.value,
           icon: 'ri-money-dollar-circle-line',
           color: 'secondary',
+          clickable: true,
         },
         {
           label: 'Paid',
@@ -406,6 +411,8 @@ const statCards = computed(() => isCreditPage.value
           hint: `${statusTotals.value.paid.count} paid`,
           icon: 'ri-checkbox-circle-line',
           color: 'success',
+          clickable: true,
+          selected: !collectibleOnly.value && statusFilter.value === 'paid',
         },
         {
           label: 'To collect',
@@ -433,6 +440,8 @@ const statCards = computed(() => isCreditPage.value
           hint: `${statusTotals.value.paid.count} paid`,
           icon: 'ri-checkbox-circle-line',
           color: 'success',
+          clickable: true,
+          selected: !collectibleOnly.value && statusFilter.value === 'paid',
         },
         {
           label: 'Drafts',
@@ -449,6 +458,7 @@ const statCards = computed(() => isCreditPage.value
             : cardScope.value,
           icon: 'ri-file-list-3-line',
           color: 'info',
+          clickable: true,
         },
       ])
 
@@ -456,7 +466,7 @@ async function loadClients() {
   try {
     clientUnits.value = await listAllUnits({
       unit_type: 'student',
-      registered_location_id: locationId.value ?? undefined,
+      scan_location_id: locationId.value ?? undefined,
     })
     if (clientId.value && !clientUnits.value.some(unit => unit.id === clientId.value)) {
       clientId.value = null
@@ -612,10 +622,15 @@ async function setStatus(
 }
 
 async function loadIssueStaff() {
-  if (issueStaffLoaded.value)
+  const locId = pendingStatus.value?.invoice.location_id ?? locationId.value
+  if (issueStaffLoaded.value && issueStaffLocationId.value === locId)
     return
   try {
-    issueStaffUnits.value = await listAllUnits({ unit_type: 'staff' })
+    issueStaffUnits.value = await listAllUnits({
+      unit_type: 'staff',
+      scan_location_id: locId ?? undefined,
+    })
+    issueStaffLocationId.value = locId
     issueStaffLoaded.value = true
   }
   catch (e) {
@@ -980,6 +995,25 @@ function toggleToCollect() {
   collectibleOnly.value = !collectibleOnly.value
   if (collectibleOnly.value)
     statusFilter.value = 'all'
+}
+
+function togglePaid() {
+  collectibleOnly.value = false
+  statusFilter.value = statusFilter.value === 'paid' ? 'all' : 'paid'
+}
+
+function showAllBills() {
+  collectibleOnly.value = false
+  statusFilter.value = 'all'
+}
+
+function onStatSelect(label: string) {
+  if (label === 'To collect')
+    toggleToCollect()
+  else if (label === 'Paid')
+    togglePaid()
+  else if (label === 'Bills' || label === 'Invoice amount' || label === 'Credit notes' || label === 'Credits')
+    showAllBills()
 }
 
 function thisMonthRange(): [string, string] {
@@ -1458,7 +1492,7 @@ watch(allDates, value => {
     <StatCards
       v-if="!loading"
       :cards="statCards"
-      @select="label => { if (label === 'To collect') toggleToCollect() }"
+      @select="onStatSelect"
     />
 
     <InvoiceBillsSection

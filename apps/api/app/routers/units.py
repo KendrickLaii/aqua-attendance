@@ -13,7 +13,7 @@ from app.models.job import Job
 from app.models.timesheet_entry import TimesheetEntry
 from app.models.payroll_record import PayrollRecord
 from app.models.tuition_invoice import TuitionInvoice
-from app.models.unit import Unit
+from app.models.unit import Unit, unit_scan_locations
 from app.models.staff_profile import StaffProfile
 from app.models.student_profile import StudentProfile
 from app.config import settings
@@ -68,6 +68,7 @@ def _unit_filters(
     attendance_status: str | None,
     employment_type: str | None,
     registered_location_id: uuid.UUID | None,
+    scan_location_id: uuid.UUID | None,
 ) -> list:
     clauses = []
     if unit_type:
@@ -86,6 +87,14 @@ def _unit_filters(
         clauses.append(Unit.attendance_status == attendance_status)
     if registered_location_id is not None:
         clauses.append(Unit.registered_location_id == registered_location_id)
+    if scan_location_id is not None:
+        clauses.append(
+            Unit.id.in_(
+                select(unit_scan_locations.c.unit_id).where(
+                    unit_scan_locations.c.location_id == scan_location_id
+                )
+            )
+        )
     if employment_type:
         clauses.append(StaffProfile.employment_type == employment_type)
     return clauses
@@ -102,6 +111,7 @@ async def list_units(
     attendance_status: str | None = None,
     employment_type: str | None = None,
     registered_location_id: uuid.UUID | None = None,
+    scan_location_id: uuid.UUID | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
 ) -> list[UnitOut]:
@@ -123,10 +133,14 @@ async def list_units(
         attendance_status=attendance_status,
         employment_type=employment_type,
         registered_location_id=registered_location_id,
+        scan_location_id=scan_location_id,
     )
-    limited = team_filter(Unit.registered_location_id, await assigned_team_ids(db, _admin))
-    if limited is not None:
-        clauses.append(limited)
+    if scan_location_id is not None:
+        await require_team(db, _admin, scan_location_id)
+    else:
+        limited = team_filter(Unit.registered_location_id, await assigned_team_ids(db, _admin))
+        if limited is not None:
+            clauses.append(limited)
 
     count_q = select(func.count()).select_from(Unit)
     q = select(Unit).options(*_UNIT_LOAD_OPTIONS)

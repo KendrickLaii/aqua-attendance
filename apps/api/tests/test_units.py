@@ -281,3 +281,57 @@ async def test_list_units_registered_location_filter(
     ids = {row["id"] for row in resp.json()}
     assert here.json()["id"] in ids
     assert other.json()["id"] not in ids
+
+
+@pytest.mark.asyncio
+async def test_list_units_scan_location_filter(
+    client: AsyncClient,
+    admin_token: str,
+    sample_location: dict,
+    sample_location_b: dict,
+) -> None:
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    home = await client.post(
+        "/api/units",
+        json={
+            "code": f"SCN-{uuid.uuid4().hex[:6]}",
+            "full_name": "Registered at A, scans at B",
+            "unit_type": "student",
+            "registered_location_id": sample_location["id"],
+            "scan_location_ids": [sample_location["id"], sample_location_b["id"]],
+        },
+        headers=headers,
+    )
+    assert home.status_code == 201, home.text
+    only_b = await client.post(
+        "/api/units",
+        json={
+            "code": f"SCN-{uuid.uuid4().hex[:6]}",
+            "full_name": "Only branch B",
+            "unit_type": "student",
+            "registered_location_id": sample_location_b["id"],
+            "scan_location_ids": [sample_location_b["id"]],
+        },
+        headers=headers,
+    )
+    assert only_b.status_code == 201, only_b.text
+
+    scan_b = await client.get(
+        "/api/units",
+        params={"scan_location_id": sample_location_b["id"], "page_size": 50},
+        headers=headers,
+    )
+    assert scan_b.status_code == 200, scan_b.text
+    scan_ids = {row["id"] for row in scan_b.json()}
+    assert home.json()["id"] in scan_ids
+    assert only_b.json()["id"] in scan_ids
+
+    registered_b = await client.get(
+        "/api/units",
+        params={"registered_location_id": sample_location_b["id"], "page_size": 50},
+        headers=headers,
+    )
+    assert registered_b.status_code == 200, registered_b.text
+    registered_ids = {row["id"] for row in registered_b.json()}
+    assert home.json()["id"] not in registered_ids
+    assert only_b.json()["id"] in registered_ids

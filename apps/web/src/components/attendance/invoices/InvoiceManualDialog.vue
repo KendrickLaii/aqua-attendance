@@ -144,7 +144,6 @@ let manualStudentRequestId = 0
 const manualSkus = ref<CourseSku[]>([])
 const manualSkusLoaded = ref(false)
 const manualStaffUnits = ref<Unit[]>([])
-const manualStaffLoaded = ref(false)
 const manualUnbilledPackages = ref<UnbilledPackage[]>([])
 const manualRemovedPackages = ref<UnbilledPackage[]>([])
 const lockedUnitId = ref<string | null>(null)
@@ -423,6 +422,7 @@ async function loadManualStudents(search?: string) {
       unit_type: 'student',
       is_active: true,
       search: search || undefined,
+      scan_location_id: manualLocationId.value ?? props.defaultLocationId ?? undefined,
       page_size: 20,
     })
 
@@ -470,12 +470,11 @@ watch(manualStudent, picked => {
 })
 
 async function loadManualStaff() {
-  if (manualStaffLoaded.value)
-    return
   try {
-    manualStaffUnits.value = await listAllUnits({ unit_type: 'staff' })
-    manualStaffLoaded.value = true
-
+    manualStaffUnits.value = await listAllUnits({
+      unit_type: 'staff',
+      scan_location_id: manualLocationId.value ?? props.defaultLocationId ?? undefined,
+    })
     // Editing: pre-select the Tutor by its stored staff-unit link (the
     // staff_name snapshot may be stale after a rename).
     if (manualTutorUnitId.value) {
@@ -628,8 +627,11 @@ async function suggestManualInvoiceNo() {
 watch(manualLocationId, () => {
   if (open.value && !isEdit.value)
     suggestManualInvoiceNo()
-  if (open.value)
+  if (open.value) {
     loadJobs()
+    loadManualStudents(manualStudentSearch.value.trim() || undefined)
+    loadManualStaff()
+  }
 })
 
 function rowsFromInvoice(invoice: TuitionInvoice, negateFee: boolean): ManualInvoiceRow[] {
