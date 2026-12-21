@@ -7,7 +7,7 @@
 ## 目錄
 
 1. [專案概述](#1-專案概述)
-   - [1.2 畫面檔案對照](#12-畫面檔案對照)
+   - [1.2 全專案檔案對照](#12-全專案檔案對照)
    - [1.9 課程資料模型](#19-課程資料模型)
    - [1.10 學費發票](#110-學費發票)
    - [1.11 學費收條](#111-學費收條)
@@ -85,11 +85,13 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 | `deploy/` | 生產：Caddy + web + api + db |
 | `docs/` | 本手冊（`PROJECT-HANDBOOK.md`）＋ `archive/`（舊工作記錄） |
 
-#### 1.2 畫面檔案對照
+#### 1.2 全專案檔案對照
 
-改下面任一畫面時，先讀這一列，直接開列出的檔。不要先全庫搜路徑。新增、搬移或改名時，同一份文件改動要更新這一列。
+改產品檔時，先讀這一節對應的表，直接開列出的檔。不要先全庫搜路徑。新增、搬移或改名時，同一份文件改動要更新這一列。
 
-路徑前綴：頁面 `apps/web/src/pages/attendance/`（員工更表除外）、元件 `apps/web/src/components/attendance/`、Web API `apps/web/src/api/attendance/`、router `apps/api/app/routers/`、API 測試 `apps/api/tests/`。Web 測試在 `apps/web/src/utils/`。表內只寫檔名。
+不列入：Vuexy 模板頁（`apps/web/src/pages/{apps,front-pages,pages,dashboards}`）、`plugins/fake-api`、`node_modules`、產生檔（`*.d.ts`）、快取。那些不是產品畫面。
+
+路徑前綴：頁面 `apps/web/src/pages/attendance/`（員工更表除外）、元件 `apps/web/src/components/attendance/`、Web API `apps/web/src/api/attendance/`、router `apps/api/app/routers/`、API 測試 `apps/api/tests/`。Web 測試在 `apps/web/src/utils/`。畫面表內只寫檔名。
 
 | 畫面 | 網址 | 頁面 | 主要元件 | Web API | Router／測試 |
 | ------ | ------ | ------ | ------ | ------ | ------ |
@@ -120,6 +122,76 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 | Location Management | `/attendance/locations` | `locations.vue` | `locations/LocationCard.vue`、`LocationBasicTab.vue`、`LocationHoursEditor.vue`、`LocationPhotosTab.vue`、`LocationContactTab.vue`、`LocationExtraTab.vue`、`LocationAttachmentsTab.vue` | `locations.ts`、`locationAttachments.ts` | `locations.py`、`location_attachments.py`；`test_locations.py`、`test_location_attachments.py`；Web `locationHours.test.ts` |
 | User Management | `/attendance/users` | `users.vue` | `ChangePasswordDialog.vue` | `users.ts`、`auth.ts` | `users.py`、`auth.py`；`test_auth.py` |
 | Login | `/attendance/login` | `login.vue` | 頁面本身 | `stores/useAttendanceAuthStore.ts` | `auth.py`；`test_auth.py`、`test_login_rate_limit.py` |
+
+##### API
+
+前綴 `apps/api/`。Schema 與同名 model／router 放在 `app/schemas/`。
+
+| 用途 | 檔案 |
+| ------ | ------ |
+| 應用入口、掛 router、`/api/features` | `app/main.py` |
+| 設定與環境變數 | `app/config.py`、`.env.example` |
+| 資料庫連線 | `app/database.py` |
+| 登入與權限依賴 | `app/deps.py`、`app/auth_cookies.py`、`app/services/auth.py`、`app/services/team_access.py` |
+| 限流 | `app/limiter.py` |
+| 香港時間 | `app/attendance_tz.py` |
+| Migration | `alembic.ini`、`alembic/versions/`。目前 head **070** |
+| 種子 | `seed.py`；Job 示範 `seed_job_demo.py`；Inventory `seed_inventory.py`；發票／收條 `seed_invoices.py`、`seed_receipts.py` |
+| 測試設定 | `pytest.ini`、`tests/conftest.py` |
+| 出勤寫入與掃描 | `app/routers/attendance.py`、`app/services/attendance.py`、`app/services/attendance_scan.py`、`app/models/attendance.py` |
+| 自動簽退 | `app/routers/auto_checkout.py`、`app/services/auto_checkout.py` |
+| 彙總 | `app/routers/attendance_summaries.py`、`app/services/summary_generator.py`、`app/services/overtime.py` |
+| 薪資 | `app/routers/payroll_records.py`、`app/services/payroll_generator.py`、`app/services/payroll_status.py` |
+| Unit／Client／Staff | `app/routers/units.py`、`app/services/unit.py`、`app/services/client_import.py`、`app/models/unit.py`、`app/models/student_profile.py`、`app/models/staff_profile.py` |
+| Location | `app/routers/locations.py`、`app/routers/location_attachments.py`、`app/services/attachments.py`、`app/services/media_storage.py` |
+| 課程 | `app/routers/course_spus.py`、`course_skus.py`、`course_enrollments.py`、`app/services/course_enrollment_expiry.py` |
+| 學費發票／收條 | `app/routers/tuition_invoices.py`、`tuition_receipts.py`、`invoice_jobs.py`、`app/services/tuition_invoice_generator.py` |
+| 更表 | `app/routers/shifts.py`、`staff_shifts.py`、`app/services/staff_shifts.py` |
+| Job Management | `app/routers/jobs.py`、`job_lists.py`、`timesheets.py`、`app/services/job_lists.py`、`app/services/timesheets.py` |
+| Inventory | `app/routers/inventory.py`、`inventory_purchasing.py`、`inventory_sales.py`、`inventory_invoicing.py`、`inventory_reports.py`、`app/services/inventory.py`、`app/services/inventory_alerts.py` |
+| QR | `app/routers/qr.py`、`app/services/qr.py` |
+| 帳號／稽核／通知／上傳 | `app/routers/users.py`、`auth.py`、`audit_logs.py`、`notifications.py`、`uploads.py`、`app/services/audit_log.py` |
+
+##### Web 共用
+
+前綴 `apps/web/src/`。各畫面自己的頁面和 API client 見上面畫面表。
+
+| 用途 | 檔案 |
+| ------ | ------ |
+| 側欄 | `navigation/vertical/custom-pages.ts`、`navigation/vertical/index.ts` |
+| 路由與登入守衛 | `plugins/1.router/index.ts`、`plugins/1.router/guards.ts` |
+| 登入狀態 | `stores/useAttendanceAuthStore.ts` |
+| HTTP | `utils/api.ts`、`utils/attendanceApi.ts`、`utils/authApi.ts`、`api/attendance/auth.ts` |
+| 品牌與功能開關 | `config/brands.ts`、`composables/useBranding.ts`、`composables/useFeatureFlags.ts` |
+| 頁面權限 | `composables/useAttendanceAdminGate.ts`、`utils/attendanceCasl.ts`、`plugins/casl/ability.ts` |
+| 錯誤訊息 | `utils/formatApiDetail.ts` |
+| 產品文案 | 跟畫面走，例如 `utils/shiftStaffCopy.ts`、`utils/billingStaffCopy.ts`。沒有獨立 i18n 目錄 |
+
+##### Mobile
+
+前綴 `apps/mobile/`。
+
+| 用途 | 檔案 |
+| ------ | ------ |
+| 入口與導航 | `App.tsx`、`app/index.tsx`、`src/navigation/AppNavigator.tsx` |
+| 登入 | `src/screens/LoginScreen.tsx`、`src/services/auth.ts`、`src/services/storage.ts` |
+| 掃碼 | `src/screens/ScannerScreen.tsx`、`src/services/attendance.ts`、`src/utils/qrToken.ts`、`src/utils/scanErrors.ts` |
+| QR 顯示 | `src/screens/QRDisplayScreen.tsx` |
+| 歷史 | `src/screens/HistoryScreen.tsx`、`src/utils/historyListView.ts` |
+| 地點 | `src/services/locations.ts`、`src/utils/locationName.ts` |
+| HTTP | `src/services/api.ts` |
+| 文案 | `src/i18n/` |
+
+##### 部署與文件
+
+| 用途 | 檔案 |
+| ------ | ------ |
+| 本機資料庫 | `docker-compose.yml` |
+| 正式機 | `deploy/docker-compose.prod.yml`、`deploy/.env.example`、`deploy/Caddyfile`、`deploy/update.sh`、`deploy/backup.sh`、`deploy/restore.sh`、`deploy/first-boot.sh`、`deploy/reset-db.sh` |
+| Image | `apps/api/Dockerfile`、`apps/web/prod.Dockerfile` |
+| CI | `.github/workflows/ci.yml`、`.github/workflows/docker-publish.yml` |
+| 部署步驟 | `.cursor/skills/deploy-attendance/SKILL.md` |
+| 規則與手冊 | `AGENTS.md`、`docs/PROJECT-HANDBOOK.md`、`CHANGELOG.md`、`USER-UPDATES.md` |
 
 ### 1.3 QR Token 流程
 

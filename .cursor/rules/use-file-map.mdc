@@ -1,12 +1,13 @@
 ---
-description: Read the handbook screen-to-file map before searching for pages to edit
+description: Read the handbook file map before searching for product files to edit
 alwaysApply: true
 ---
 
 # Use the file map
 
-When a task changes a sidebar screen, the staff shift page, or the login page, read handbook §1.2 畫面檔案對照 first (`docs/PROJECT-HANDBOOK.md`).
+When a task changes product files, read handbook §1.2 全專案檔案對照 first (`docs/PROJECT-HANDBOOK.md`).
 
-1. Open the page, component, Web API, router, and test files named on that row.
-2. Do not search the repo for those paths.
+1. Screens: use the screen table. API, shared Web, Mobile, deploy, and docs: use that section's table.
+2. Open the files named on that row. Do not search the repo for those paths.
 3. If the row is missing or the path is wrong, update §1.2 in the same docs change.
+4. Skip Vuexy template pages, fake-api, generated `*.d.ts`, and caches.

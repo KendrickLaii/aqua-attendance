@@ -39,6 +39,7 @@
 
 ### 變更
 
+- **全專案檔案對照**：手冊 §1.2 補上 API、Web 共用、Mobile、部署的檔案位置。改這些檔時先讀對應那張表。
 - **畫面檔案對照**：手冊 §1.2 列出側欄畫面、員工更表和登入頁對應的頁面、元件、API 和測試。改這些檔時先讀這一列。
 - **CPA Client 表單**：Job Management 開啟時，School & guardian 與 Entity Category、HKEX Stock Code 一起顯示。ABC debit note 的 Attn 仍印 Contact person name。
 - **DRJ debit note**：頁面高度略短於 A4，頁尾感謝句留在第一頁。明細多到一頁放不下時仍會換頁。有說明但金額是 0 的行，Amount、Version 2 的 Price 和 Qty 留空，不印 `-`。
