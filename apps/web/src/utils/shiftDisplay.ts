@@ -79,17 +79,53 @@ export function hhmm(time: string): string {
   return time.slice(0, 5)
 }
 
-/** Accept `9:00` or `09:00`. Hours 00–23. Returns `HH:mm`, or null when invalid. */
-export function normalizeHhmm(value: string): string | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim())
-  if (!match)
-    return null
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
+/** Keep digits and one colon, max `HH:mm`. Letters and extra characters are dropped. */
+export function lockHhmmInput(value: string): string {
+  let out = ''
+  let colonUsed = false
+  for (const ch of value) {
+    if (ch >= '0' && ch <= '9') {
+      if (out.length >= 5)
+        break
+      out += ch
+    }
+    else if (ch === ':' && !colonUsed && out.length > 0 && out.length <= 2) {
+      colonUsed = true
+      out += ':'
+    }
+  }
+
+  return out
+}
+
+/** Vuetify keeps rejected characters when the locked value does not change. */
+export function paintHhmmInput(target: EventTarget | null, value: string) {
+  if (target instanceof HTMLInputElement && target.value !== value)
+    target.value = value
+}
+
+function hhmmFromParts(hours: number, minutes: number): string | null {
   if (hours > 23 || minutes > 59)
     return null
 
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+}
+
+/** Accept `9:00`, `09:00`, `900` or `1600`. Hours 00–23. Returns `HH:mm`, or null when invalid. */
+export function normalizeHhmm(value: string): string | null {
+  const trimmed = value.trim()
+  const colon = /^(\d{1,2}):(\d{2})$/.exec(trimmed)
+  if (colon)
+    return hhmmFromParts(Number(colon[1]), Number(colon[2]))
+
+  const compact = /^(\d{3,4})$/.exec(trimmed)
+  if (!compact)
+    return null
+  const digits = compact[1]
+  const hours = Number(digits.length === 3 ? digits.slice(0, 1) : digits.slice(0, 2))
+  const minutes = Number(digits.slice(-2))
+
+  return hhmmFromParts(hours, minutes)
 }
 
 export function timeToMinutes(time: string): number {

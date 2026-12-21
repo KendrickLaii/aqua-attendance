@@ -33,9 +33,11 @@ import {
   groupShiftsByCell,
   hhmm,
   isWeekend,
+  lockHhmmInput,
   mondayOf,
   normalizeHhmm,
   overlappingShiftIds,
+  paintHhmmInput,
   readableTextColor,
   toIsoDate,
   weekDates,
@@ -262,6 +264,32 @@ function applyTemplate(template: ShiftTemplate) {
   requestForm.end_time = hhmm(template.end_time)
   requestForm.title = template.name
   requestForm.color = template.color
+}
+
+function writeRequestTime(field: 'start_time' | 'end_time', value: string, target: EventTarget | null) {
+  requestForm[field] = value
+  paintHhmmInput(target, value)
+}
+
+function onRequestTimeInput(field: 'start_time' | 'end_time', value: string | null) {
+  const locked = lockHhmmInput(value ?? '')
+  const target = document.activeElement
+
+  writeRequestTime(field, locked, target)
+  nextTick(() => writeRequestTime(field, locked, target))
+}
+
+function padRequestTime(field: 'start_time' | 'end_time', event: FocusEvent) {
+  const target = event.target
+  const raw = target instanceof HTMLInputElement ? target.value : requestForm[field]
+  const next = normalizeHhmm(lockHhmmInput(raw)) ?? lockHhmmInput(raw)
+  const write = () => writeRequestTime(field, next, target)
+
+  write()
+  nextTick(() => {
+    write()
+    setTimeout(write, 0)
+  })
 }
 
 async function submitRequest() {
@@ -668,22 +696,28 @@ async function cancelRequest(id: string) {
           />
           <div class="d-flex gap-3 mt-2">
             <VTextField
-              v-model="requestForm.start_time"
+              :model-value="requestForm.start_time"
               label="Start"
               placeholder="HH:mm"
               hint="HH:mm, e.g. 18:00"
               persistent-hint
               autocomplete="off"
-              @blur="requestForm.start_time = normalizeHhmm(requestForm.start_time) ?? requestForm.start_time"
+              maxlength="5"
+              inputmode="numeric"
+              @update:model-value="onRequestTimeInput('start_time', $event)"
+              @blur="padRequestTime('start_time', $event)"
             />
             <VTextField
-              v-model="requestForm.end_time"
+              :model-value="requestForm.end_time"
               label="End"
               placeholder="HH:mm"
               hint="HH:mm, e.g. 18:00"
               persistent-hint
               autocomplete="off"
-              @blur="requestForm.end_time = normalizeHhmm(requestForm.end_time) ?? requestForm.end_time"
+              maxlength="5"
+              inputmode="numeric"
+              @update:model-value="onRequestTimeInput('end_time', $event)"
+              @blur="padRequestTime('end_time', $event)"
             />
           </div>
           <VTextarea

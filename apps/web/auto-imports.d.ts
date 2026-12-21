@@ -295,6 +295,7 @@ declare global {
   const loadFeatureFlags: typeof import('./src/composables/useFeatureFlags')['loadFeatureFlags']
   const loadHoursSchedule: typeof import('./src/utils/locationHours')['loadHoursSchedule']
   const locationTitle: typeof import('./src/utils/invoiceDisplay')['locationTitle']
+  const lockHhmmInput: typeof import('./src/utils/shiftDisplay')['lockHhmmInput']
   const logicAnd: typeof import('@vueuse/math')['logicAnd']
   const logicNot: typeof import('@vueuse/math')['logicNot']
   const logicOr: typeof import('@vueuse/math')['logicOr']
@@ -351,6 +352,7 @@ declare global {
   const openUnitQrPrintPlaceholder: typeof import('./src/utils/printUnitQrs')['openUnitQrPrintPlaceholder']
   const overlappingShiftIds: typeof import('./src/utils/shiftDisplay')['overlappingShiftIds']
   const paginationMeta: typeof import('./src/utils/paginationMeta')['paginationMeta']
+  const paintHhmmInput: typeof import('./src/utils/shiftDisplay')['paintHhmmInput']
   const parseIsoDate: typeof import('./src/utils/shiftDisplay')['parseIsoDate']
   const parsePayrollCurrencyInput: typeof import('./src/utils/payrollDisplay')['parsePayrollCurrencyInput']
   const passwordValidator: typeof import('./src/@core/utils/validators')['passwordValidator']
@@ -998,6 +1000,7 @@ declare module 'vue' {
     readonly loadFeatureFlags: UnwrapRef<typeof import('./src/composables/useFeatureFlags')['loadFeatureFlags']>
     readonly loadHoursSchedule: UnwrapRef<typeof import('./src/utils/locationHours')['loadHoursSchedule']>
     readonly locationTitle: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['locationTitle']>
+    readonly lockHhmmInput: UnwrapRef<typeof import('./src/utils/shiftDisplay')['lockHhmmInput']>
     readonly logicAnd: UnwrapRef<typeof import('@vueuse/math')['logicAnd']>
     readonly logicNot: UnwrapRef<typeof import('@vueuse/math')['logicNot']>
     readonly logicOr: UnwrapRef<typeof import('@vueuse/math')['logicOr']>
@@ -1054,6 +1057,7 @@ declare module 'vue' {
     readonly openUnitQrPrintPlaceholder: UnwrapRef<typeof import('./src/utils/printUnitQrs')['openUnitQrPrintPlaceholder']>
     readonly overlappingShiftIds: UnwrapRef<typeof import('./src/utils/shiftDisplay')['overlappingShiftIds']>
     readonly paginationMeta: UnwrapRef<typeof import('./src/utils/paginationMeta')['paginationMeta']>
+    readonly paintHhmmInput: UnwrapRef<typeof import('./src/utils/shiftDisplay')['paintHhmmInput']>
     readonly parseIsoDate: UnwrapRef<typeof import('./src/utils/shiftDisplay')['parseIsoDate']>
     readonly parsePayrollCurrencyInput: UnwrapRef<typeof import('./src/utils/payrollDisplay')['parsePayrollCurrencyInput']>
     readonly passwordValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['passwordValidator']>

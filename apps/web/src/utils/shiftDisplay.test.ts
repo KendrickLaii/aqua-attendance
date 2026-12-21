@@ -12,6 +12,7 @@ import {
   formatWeekRange,
   groupShiftsByCell,
   isWeekend,
+  lockHhmmInput,
   mondayOf,
   monthDates,
   monthOfWeek,
@@ -187,8 +188,20 @@ describe('normalizeHhmm', () => {
   it('pads a 24-hour time and rejects invalid values', () => {
     assert.equal(normalizeHhmm('9:00'), '09:00')
     assert.equal(normalizeHhmm('18:00'), '18:00')
+    assert.equal(normalizeHhmm('1600'), '16:00')
+    assert.equal(normalizeHhmm('900'), '09:00')
     assert.equal(normalizeHhmm('24:00'), null)
     assert.equal(normalizeHhmm('9:60'), null)
     assert.equal(normalizeHhmm('6:00 PM'), null)
+    assert.equal(normalizeHhmm('1600sadasdasd'), null)
+  })
+})
+
+describe('lockHhmmInput', () => {
+  it('keeps digits and one colon, and drops letters', () => {
+    assert.equal(lockHhmmInput('1600sadasdasd'), '1600')
+    assert.equal(lockHhmmInput('16:00'), '16:00')
+    assert.equal(lockHhmmInput('9:00 extra'), '9:00')
+    assert.equal(lockHhmmInput('ab12:3456'), '12:34')
   })
 })

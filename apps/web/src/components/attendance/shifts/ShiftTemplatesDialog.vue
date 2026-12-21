@@ -9,7 +9,7 @@ import {
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
 import { useBranding } from '@/composables/useBranding'
 import { formatApiError } from '@/utils/formatApiDetail'
-import { SHIFT_COLORS, hhmm, normalizeHhmm, timeToMinutes } from '@/utils/shiftDisplay'
+import { SHIFT_COLORS, hhmm, lockHhmmInput, normalizeHhmm, paintHhmmInput, timeToMinutes } from '@/utils/shiftDisplay'
 import { SHIFT_TEMPLATES_DIALOG_HINT } from '@/utils/shiftStaffCopy'
 
 const props = defineProps<{
@@ -43,10 +43,30 @@ const canSave = computed(() =>
   && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!),
 )
 
-function padTemplateTime(field: 'start_time' | 'end_time') {
-  const next = normalizeHhmm(form[field])
-  if (next)
-    form[field] = next
+function writeTemplateTime(field: 'start_time' | 'end_time', value: string, target: EventTarget | null) {
+  form[field] = value
+  paintHhmmInput(target, value)
+}
+
+function onTemplateTimeInput(field: 'start_time' | 'end_time', value: string | null) {
+  const locked = lockHhmmInput(value ?? '')
+  const target = document.activeElement
+
+  writeTemplateTime(field, locked, target)
+  nextTick(() => writeTemplateTime(field, locked, target))
+}
+
+function padTemplateTime(field: 'start_time' | 'end_time', event: FocusEvent) {
+  const target = event.target
+  const raw = target instanceof HTMLInputElement ? target.value : form[field]
+  const next = normalizeHhmm(lockHhmmInput(raw)) ?? lockHhmmInput(raw)
+  const write = () => writeTemplateTime(field, next, target)
+
+  write()
+  nextTick(() => {
+    write()
+    setTimeout(write, 0)
+  })
 }
 
 watch(() => props.modelValue, open => {
@@ -60,10 +80,10 @@ function resetForm() {
   Object.assign(form, emptyForm())
 }
 
-function edit(t: ShiftTemplate) {
-  editingId.value = t.id
+function edit(template: ShiftTemplate) {
+  editingId.value = template.id
   error.value = ''
-  Object.assign(form, { name: t.name, start_time: hhmm(t.start_time), end_time: hhmm(t.end_time), color: t.color })
+  Object.assign(form, { name: template.name, start_time: hhmm(template.start_time), end_time: hhmm(template.end_time), color: template.color })
 }
 
 async function save() {
@@ -201,26 +221,32 @@ async function confirmDelete() {
           </VCol>
           <VCol cols="6">
             <VTextField
-              v-model="form.start_time"
+              :model-value="form.start_time"
               label="Start"
               placeholder="HH:mm"
               hint="HH:mm, e.g. 18:00"
               persistent-hint
               density="comfortable"
               autocomplete="off"
-              @blur="padTemplateTime('start_time')"
+              maxlength="5"
+              inputmode="numeric"
+              @update:model-value="onTemplateTimeInput('start_time', $event)"
+              @blur="padTemplateTime('start_time', $event)"
             />
           </VCol>
           <VCol cols="6">
             <VTextField
-              v-model="form.end_time"
+              :model-value="form.end_time"
               label="End"
               placeholder="HH:mm"
               hint="HH:mm, e.g. 18:00"
               persistent-hint
               density="comfortable"
               autocomplete="off"
-              @blur="padTemplateTime('end_time')"
+              maxlength="5"
+              inputmode="numeric"
+              @update:model-value="onTemplateTimeInput('end_time', $event)"
+              @blur="padTemplateTime('end_time', $event)"
             />
           </VCol>
           <VCol cols="12">
