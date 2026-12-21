@@ -1,0 +1,15 @@
+---
+description: Show a tested render whenever the user asks to see a result
+alwaysApply: true
+---
+
+# Show the tested result
+
+When the user asks to see a result, show the output that was actually rendered and checked. A description of the code is not the result.
+
+1. Build the changed screen or print HTML with the same data the user pointed at.
+2. Open it in a browser or a headless capture. Confirm the behavior, not only the layout: the value, the blank cell, the font size, or the page count.
+3. Open that page in the user's own browser. A screenshot read by the agent does not appear in the chat.
+4. Leave the local URL in the reply, and keep the preview server running until the user says they have seen it.
+5. Say what was checked and where it still differs from the live site if it has not been deployed.
+6. Do not commit temporary preview files.

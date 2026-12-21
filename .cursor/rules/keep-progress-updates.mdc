@@ -1,0 +1,13 @@
+---
+description: Keep the user updated during tests, typecheck, lint, and deploy waits
+alwaysApply: true
+---
+
+# Keep progress updates
+
+When a step takes time, tell the user what is happening before and during the wait. Do not stay silent until the whole job finishes.
+
+1. Before starting, say what you are about to run, such as print tests, typecheck, eslint, backup, or a server update.
+2. During the wait, update the current step. For tests, say which check is running. For deploy, say which server is being backed up, updated, or health-checked.
+3. When a step finishes, say the result before starting the next long step.
+4. Use the same progress updates for local verification and for deploy.
