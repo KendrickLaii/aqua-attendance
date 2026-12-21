@@ -16,7 +16,7 @@
 - **Invoices 列表查詢**：統計卡跟目前篩選。加 Client 篩選，可打編號或名稱。點 To collect 只留 Draft 和 Issued。Export 下載目前列出的單。CPA 列表改用 Date 由至和快捷，Generate 仍選 Bill month。補習社列表仍用月份。
 - **Credit note 連回原發票**（Migration **070**）：`tuition_invoices.source_invoice_id`。從發票開 Credit note 會帶入資料並記下原單。New credit note 可選原發票。原發票金額、狀態、To collect、收條不變。
 - **Credit note 改 Qty 為負數**：新開的 Credit note 保留原 Price，Qty 乘 -1。舊單仍是負數 Price、正數 Qty。
-- **Shift 輸入改 24 小時制**：新增／修改更、模板、員工申請的 Start / End 改為 `HH:mm`。
+- **Shift 時間選擇**：新增／修改更、模板、員工申請的 Start / End 右側加時鐘。打開後用 24 小時的 Hour / Minute 下拉，沒有 AM／PM。仍可打 `9:00` 或 `1600`，離開欄位補成 `09:00` 或 `16:00`。
 
 ### 部署
 

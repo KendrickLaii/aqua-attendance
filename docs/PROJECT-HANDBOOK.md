@@ -7,6 +7,7 @@
 ## 目錄
 
 1. [專案概述](#1-專案概述)
+   - [1.2 畫面檔案對照](#12-畫面檔案對照)
    - [1.9 課程資料模型](#19-課程資料模型)
    - [1.10 學費發票](#110-學費發票)
    - [1.11 學費收條](#111-學費收條)
@@ -83,6 +84,42 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 | `docker-compose.yml` | 開發：PostgreSQL + Redis + API |
 | `deploy/` | 生產：Caddy + web + api + db |
 | `docs/` | 本手冊（`PROJECT-HANDBOOK.md`）＋ `archive/`（舊工作記錄） |
+
+#### 1.2 畫面檔案對照
+
+改下面任一畫面時，先讀這一列，直接開列出的檔。不要先全庫搜路徑。新增、搬移或改名時，同一份文件改動要更新這一列。
+
+路徑前綴：頁面 `apps/web/src/pages/attendance/`（員工更表除外）、元件 `apps/web/src/components/attendance/`、Web API `apps/web/src/api/attendance/`、router `apps/api/app/routers/`、API 測試 `apps/api/tests/`。Web 測試在 `apps/web/src/utils/`。表內只寫檔名。
+
+| 畫面 | 網址 | 頁面 | 主要元件 | Web API | Router／測試 |
+| ------ | ------ | ------ | ------ | ------ | ------ |
+| Dashboard | `/attendance/dashboard` | `dashboard.vue` | 頁面本身 | `events.ts`、`units.ts`、`locations.ts`、`autoCheckout.ts` | `attendance.py`、`auto_checkout.py`；`test_scan.py`、`test_auto_checkout.py` |
+| Unit Management | `/attendance/units` | `units.vue` | `units/UnitListPage.vue`、`UnitFormDialog.vue`、`UnitQrDialogs.vue` | `units.ts` | `units.py`；`test_units.py`；Web `unitFormPayload.test.ts` |
+| Student Management | `/attendance/clients` | `clients.vue` | 同上，`fixed-type="student"`；另有 `units/ClientImportDialog.vue` | `units.ts`、`clientImport.ts` | `units.py`；`test_units.py`、`test_client_import.py` |
+| Staff Management | `/attendance/staff` | `staff.vue` | 同上，`fixed-type="staff"` | `units.ts` | `units.py`、`staff_profiles.py`；`test_units.py` |
+| Policy Guide | `/attendance/job-management/guide` | `job-management/guide.vue` | `jobManagement/GuideShot.vue` | 無 | 無 |
+| Reference Lists | `/attendance/job-management/lists` | `job-management/lists.vue` | 頁面本身 | `jobLists.ts` | `job_lists.py`；`test_job_lists.py` |
+| Engagement Master | `/attendance/job-management/jobs` | `job-management/jobs.vue` | `jobManagement/JobFormDialog.vue` | `jobs.ts`、`units.ts` | `jobs.py`；`test_jobs.py`、`test_staff_job_links.py` |
+| Daily Timesheet | `/attendance/job-management/my-timesheet` | `job-management/my-timesheet.vue` | `jobManagement/TimesheetEntryDialog.vue` | `timesheets.ts`、`jobs.ts`、`jobLists.ts` | `timesheets.py`；`test_timesheets.py` |
+| Approvals | `/attendance/job-management/review` | `job-management/review.vue` | `jobManagement/TimesheetReviewBoard.vue` | 在元件內，`timesheets.ts` | `timesheets.py`；`test_timesheet_review.py` |
+| All Timesheets | `/attendance/job-management/all-lines` | `job-management/all-lines.vue` | `jobManagement/DateRangePresets.vue` | `timesheets.ts` | `timesheets.py`；`test_timesheet_review.py` |
+| Summary Dashboard | `/attendance/job-management/dashboard` | `job-management/dashboard.vue` | `jobManagement/DateRangePresets.vue` | `timesheets.ts`、`jobs.ts` | `timesheets.py`；`test_timesheet_dashboard.py` |
+| QR Codes | `/attendance/qr-codes` | `qr-codes.vue` | `UnitQrDialogs.vue` | `units.ts` | `qr.py`；`test_scan.py` |
+| Attendance Log | `/attendance/log` | `log.vue` | 頁面本身 | `events.ts`、`units.ts` | `attendance.py`；`test_scan.py` |
+| Summaries | `/attendance/summaries` | `summaries.vue` | `summaries/SummariesOverviewTab.vue`、`SummariesDetailView.vue` | `summaries.ts` | `attendance_summaries.py`；`test_summary_day_refresh.py` |
+| Shifts | `/attendance/shifts` | `shifts.vue` | `shifts/ShiftDialog.vue`、`ShiftTemplatesDialog.vue`、`ShiftTimeField.vue`、`ShiftWeekGrid.vue`、`ShiftPrintDialog.vue` | `shifts.ts` | `shifts.py`；`test_shifts.py`；Web `shiftDisplay.test.ts`、`printShiftWeek.test.ts` |
+| Staff shift login | `/staff/shifts` | `apps/web/src/pages/staff/shifts.vue` | `shifts/ShiftWeekGrid.vue`、`ShiftTimeField.vue` | `staffShifts.ts` | `staff_shifts.py`；`test_staff_shifts.py` |
+| Payroll | `/attendance/payroll` | `payroll.vue` | `payroll/PayrollGenerateTab.vue`、`PayrollReviewTab.vue`、`PayrollHistoryTab.vue`、`PayrollDetailCard.vue`、`PayrollPayDialog.vue` | `payroll.ts`、`summaries.ts` | `payroll_records.py`；`test_payroll_status.py`、`test_payroll_payment.py`、`test_payroll_stats.py`；Web `payrollDisplay.test.ts` |
+| Courses | `/attendance/courses` | `courses.vue` | `courses/CourseCatalogPanels.vue`、`CourseRosterSection.vue`、`CourseSkuDialog.vue`、`CourseSpuDialog.vue` | `courses.ts` | `course_spus.py`、`course_skus.py`、`course_enrollments.py`；`test_courses.py` |
+| Inventory | `/attendance/inventory/*` | `inventory/*.vue`，側欄一項對一個檔。Start Here 是 `workflow.vue`，Stock Overview 是 `index.vue` | `inventory/` | `inventory.ts`、`inventoryPurchasing.ts`、`inventorySales.ts`、`inventoryInvoicing.ts`、`inventoryReports.ts` | `inventory.py`、`inventory_purchasing.py`、`inventory_sales.py`、`inventory_invoicing.py`、`inventory_reports.py`；`test_inventory*.py` |
+| Invoices | `/attendance/invoices` | `invoices.vue` | `invoices/InvoiceListPage.vue`（`variant="invoice"`）、`InvoiceManualDialog.vue`、`InvoiceBillsSection.vue`、`InvoicePrintVersionDialog.vue`、`StatCards.vue`。列印在 `utils/printTuitionInvoice.ts`、`printTuitionDebitNote.ts` | `tuitionInvoices.ts`、`units.ts` | `tuition_invoices.py`、`invoice_jobs.py`；`test_tuition_invoices.py`、`test_invoice_jobs.py`；Web `invoiceDisplay.test.ts`、`printTuitionDebitNote.test.ts` |
+| Credit Notes | `/attendance/credit-notes` | `credit-notes.vue` | 同上，`variant="credit"`。列印在 `utils/printTuitionCreditNote.ts` | 同上 | 同上；Web `printTuitionCreditNote.test.ts` |
+| Receipts | `/attendance/receipts` | `receipts/index.vue`、`receipts/new.vue` | `StatCards.vue` | `tuitionReceipts.ts`、`tuitionInvoices.ts` | `tuition_receipts.py`；`test_tuition_receipts.py` |
+| Notifications | `/attendance/notifications` | `notifications.vue` | 頁面本身 | `notifications.ts` | `notifications.py` |
+| Audit Logs | `/attendance/audit-logs` | `audit-logs.vue` | 頁面本身 | `auditLogs.ts` | `audit_logs.py`；`test_audit_coverage.py` |
+| Location Management | `/attendance/locations` | `locations.vue` | `locations/LocationCard.vue`、`LocationBasicTab.vue`、`LocationHoursEditor.vue`、`LocationPhotosTab.vue`、`LocationContactTab.vue`、`LocationExtraTab.vue`、`LocationAttachmentsTab.vue` | `locations.ts`、`locationAttachments.ts` | `locations.py`、`location_attachments.py`；`test_locations.py`、`test_location_attachments.py`；Web `locationHours.test.ts` |
+| User Management | `/attendance/users` | `users.vue` | `ChangePasswordDialog.vue` | `users.ts`、`auth.ts` | `users.py`、`auth.py`；`test_auth.py` |
+| Login | `/attendance/login` | `login.vue` | 頁面本身 | `stores/useAttendanceAuthStore.ts` | `auth.py`；`test_auth.py`、`test_login_rate_limit.py` |
 
 ### 1.3 QR Token 流程
 
@@ -338,7 +375,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 #### 規則
 
-- 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。新增／修改更、模板、員工申請的 Start / End 用文字輸入 `HH:mm`。欄位只接受數字和一個冒號，字母會被拿掉。可打 `9:00` 或 `1600`，離開欄位補成 `09:00` 或 `16:00`。不再用瀏覽器原生時間框。Location 營業時間仍用原生時間框，見 §5 #L21。
+- 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。新增／修改更、模板、員工申請的 Start / End 用文字輸入 `HH:mm`。欄位只接受數字和一個冒號，字母會被拿掉。可打 `9:00` 或 `1600`，離開欄位補成 `09:00` 或 `16:00`。欄位右側時鐘打開 24 小時的 Hour / Minute 下拉，選完寫回 `HH:mm`，沒有 AM／PM。不再用瀏覽器原生時間框。Location 營業時間仍用原生時間框，見 §5 #L21。
 - Admin 直接開更：同人同日可以有多更；時間重疊只喺 UI 提示，後端唔擋。新增／修改視窗 Notes 下面、Cancel 同一行可以選客戶，規則同員工申請一樣：必須是這個 Team 已有的客戶，空白可以儲存。
 - 員工申請：可以係過去日期（忘記交可以補）。地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。客戶可選：`GET /api/staff-shifts/clients?location_id=&q=` 只列該 Team 已啟用客戶，可打編號或名稱。`client_unit_id` 不是這個 Team 的客戶、已停用、或根本不存在，回 **422**。空白可以提交。
 - 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
