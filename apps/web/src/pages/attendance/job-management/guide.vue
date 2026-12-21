@@ -201,76 +201,76 @@ const checks: Bi[] = [
 
 const regulations: Regulation[] = [
   {
-    standard: 'HKSQM 1 & HKSA 220 (Revised)',
+    standard: 'HKSQM 1 & HKSA 220 (Revised)\nResource & Time Sufficiency',
     focus: {
-      en: 'Whether teams and partners have enough time to perform quality audits without over-boarding.',
-      zh: '團隊及合夥人是否有足夠時間做好審計，而沒有同時承接過多工作。',
+      en: 'Whether engagement teams and Partners have sufficient time and competence to perform quality audits without over-boarding.',
+      zh: '專案團隊及合夥人是否有足夠時間及能力做好審計，而沒有同時承接過多工作。',
     },
     control: {
-      en: 'Every actual hour is kept, normal and overtime, by firm grade, engagement role and PIE or Non-PIE. There is no hidden 8-hour cap, so overruns stay visible.',
-      zh: '所有實際工時都記錄，包括正常及加班，並按職級、專案角色及 PIE 或 Non-PIE 分開。不再把工時藏在 8 小時上限裡，超出預算仍看得到。',
+      en: 'Tracks ALL actual hours (Normal + Overtime) by Staff Grade, Engagement Role, and PIE vs. Non-PIE status. Removes the legacy 8-hour cap so actual workload and budget overruns are transparently monitored.',
+      zh: '記錄所有實際工時（正常＋加班），並按 Staff Grade、Engagement Role 及 PIE vs. Non-PIE 分開。取消舊有 8 小時上限，實際工作量及超出預算會清楚監察。',
     },
-    who: { en: 'All audit staff, seniors, managers and partners', zh: '全體審計員工、高級、經理及合夥人' },
+    who: { en: 'All Audit Staff, Seniors, Managers & Partners', zh: '全體審計員工、高級、經理及合夥人' },
   },
   {
-    standard: 'AFRC inspection findings',
+    standard: 'AFRC Inspection Findings\nAccurate & Contemporaneous Charging',
     focus: {
-      en: 'Block-booking, under-reporting hours to fit the fee, and late or backdated entries.',
-      zh: '整段預填、為配合收費少報工時，以及遲交或補填舊日期。',
+      en: 'AFRC flags block-booking, under-reporting hours to fit fee budgets (\'ghost hours\'), and late/backdated timesheet entries.',
+      zh: 'AFRC 會標出整段預填、為配合收費預算少報工時（ghost hours），以及遲交或補填舊日期的工時。',
     },
     control: {
-      en: 'Submit every Monday by 10:00 AM. A row submitted more than 10 days after the work date is flagged. Overtime is not suppressed.',
-      zh: '每星期一上午 10 時前提交。工作日之後超過 10 日才提交會被標出。不可少報加班。',
+      en: 'Weekly submission every Monday by 10:00 AM with explicit Monday Submission Date & Approval Date. Flags submissions >10 days after Work Date. Prohibits suppressing overtime hours.',
+      zh: '每星期一上午 10 時前提交，並寫明 Monday Submission Date 及 Approval Date。工作日之後超過 10 日才提交會被標出。不可少報加班工時。',
     },
-    who: { en: 'All audit personnel', zh: '全體審計人員' },
+    who: { en: 'All Audit Personnel', zh: '全體審計人員' },
   },
   {
-    standard: 'HKSQM 2',
+    standard: 'HKSQM 2\nEngagement Quality Review (EQR)',
     focus: {
-      en: 'The EQR challenged the engagement across planning, fieldwork and completion, before the audit report date.',
-      zh: '質量覆核在規劃、外勤及完成階段都有提出質疑，而且在報告日之前完成。',
+      en: 'Proving the EQR performed an objective, timely challenge across planning, fieldwork & completion PRIOR to the Audit Report Date.',
+      zh: '證明質量覆核在規劃、外勤及完成階段，於報告日之前作出客觀及及時的質疑。',
     },
     control: {
-      en: 'Use the Engagement Quality Reviewer role and phase 5. EQR hours after the audit report date are flagged.',
-      zh: '角色選質量覆核，階段選第 5 階段。報告日之後的質量覆核工時會被標出。',
+      en: 'Dedicated \'Engagement Quality Reviewer (EQR)\' role and \'5 - EQR Review (HKSQM 2)\' phase. Automated Compliance Check flags any EQR hours logged after the Audit Report Date.',
+      zh: '專用角色 Engagement Quality Reviewer (EQR)，階段選 5 - EQR Review (HKSQM 2)。合規檢查會標出報告日之後記錄的質量覆核工時。',
     },
-    who: { en: 'EQCR partners and technical reviewers', zh: '質量覆核合夥人及技術覆核人員' },
+    who: { en: 'EQCR Partners & Technical Reviewers', zh: '質量覆核合夥人及技術覆核人員' },
   },
   {
-    standard: 'HKSA 230',
+    standard: 'HKSA 230\nAudit Documentation & 60-Day Assembly',
     focus: {
-      en: 'Audit procedures or backdated papers after report sign-off, or after the 60-day archiving freeze.',
-      zh: '報告簽署後，或 60 日歸檔凍結後，仍做審計程序或補填工作底稿。',
+      en: 'Detecting improper post-report-date audit procedures or backdated working papers after report sign-off or 60-day archiving freeze.',
+      zh: '查出報告簽署後，或 60 日歸檔凍結後，仍做報告日之後的審計程序或補填工作底稿。',
     },
     control: {
-      en: 'Each work date is checked against the engagement\'s audit report date and archiving deadline. After the report date, only phase 6 (file assembly) is allowed.',
-      zh: '每個工作日期都會對上該專案的報告日及歸檔截止日。報告日之後只可記第 6 階段（歸檔）。',
+      en: 'Cross-checks every entry\'s Work Date against the engagement\'s Audit Report Date and 60-Day Archiving Deadline in 5_Engagement_Master. Only Phase 6 (administrative assembly) is permitted post-report date.',
+      zh: '每個工作日期都會對上 5_Engagement_Master 裡該專案的報告日及 60 日歸檔截止日。報告日之後只可記第 6 階段（行政歸檔）。',
     },
-    who: { en: 'The engagement team, the EP and the manager', zh: '專案團隊、負責合夥人及經理' },
+    who: { en: 'All Engagement Team Members, EP & Manager', zh: '全體專案團隊成員、負責合夥人及經理' },
   },
   {
-    standard: 'AFRC Annex D',
+    standard: 'AFRC Annex D & Practice Review\nPhase & Working Paper Traceability',
     focus: {
-      en: 'Hours by audit phase can be matched to the working papers.',
-      zh: '各審計階段的工時可以對上工作底稿。',
+      en: 'Reconciling hours charged per Audit Phase (Planning, Execution, Completion, EQR) against actual audit working papers.',
+      zh: '核對各審計階段（規劃、執行、完成、質量覆核）所記工時，是否對得上實際工作底稿。',
     },
     control: {
-      en: 'Chargeable rows require an audit phase and a work description with the working paper reference, for example "Revenue cut-off WP D01-D04".',
-      zh: '收費行必須選審計階段，並寫工作內容及工作底稿編號，例如「Revenue cut-off WP D01-D04」。',
+      en: 'Requires selecting the 6-stage AFRC Audit Phase and recording specific Audit Area & Working Paper Ref (e.g., \'Revenue cut-off WP D01-D04\', \'Impairment DCF review WP G02\') instead of generic \'Annual Audit\'.',
+      zh: '必須選 6 個 AFRC 審計階段，並寫明審計範圍及工作底稿編號（例如 Revenue cut-off WP D01-D04、Impairment DCF review WP G02），不可只寫 Annual Audit。',
     },
-    who: { en: 'All chargeable audit personnel', zh: '全體收費審計人員' },
+    who: { en: 'All Chargeable Audit Personnel', zh: '全體收費審計人員' },
   },
   {
-    standard: 'HKSQM 1 Human Resources',
+    standard: 'HKSQM 1 Human Resources\nCPD & OTL Reconciliation',
     focus: {
-      en: 'CPD hours are tracked, and overtime is reconciled with compensation leave taken.',
-      zh: '追蹤持續專業進修時數，並核對加班與補假。',
+      en: 'Verifying continuous professional training (CPD) hours and reconciling overtime worked against compensation leave (OTL) taken.',
+      zh: '核對持續專業進修（CPD）時數，並把加班與已放的補假（OTL）對數。',
     },
     control: {
-      en: 'Non-chargeable codes are fixed, including NC-CPD, NC-SOQM, LV-OTL, LV-AL, LV-STUDY and LV-EXAM. Summary Dashboard shows CPD and the OTL balance.',
-      zh: '非收費代號是固定的，包括 NC-CPD、NC-SOQM、LV-OTL、LV-AL、LV-STUDY 及 LV-EXAM。Summary Dashboard 顯示進修時數及補假結餘。',
+      en: 'Standardized non-chargeable codes (NC-CPD, NC-SOQM, LV-OTL, LV-AL, LV-STUDY, LV-EXAM) with automated OTL Earned vs. Taken and CPD tracking on 4_AFRC_Summary_Dashboard.',
+      zh: '非收費代號固定為 NC-CPD、NC-SOQM、LV-OTL、LV-AL、LV-STUDY、LV-EXAM。4_AFRC_Summary_Dashboard 自動核對補假賺取與已放，並追蹤 CPD。',
     },
-    who: { en: 'All audit personnel and HR', zh: '全體審計人員及人事' },
+    who: { en: 'All Audit Personnel & HR Dept', zh: '全體審計人員及人事部' },
   },
 ]
 </script>
@@ -404,7 +404,7 @@ const regulations: Regulation[] = [
             id="purpose-heading"
             class="section-label"
           >
-            1. Regulatory purpose <span class="section-zh">監管目的</span>
+            1. Regulatory purpose & AFRC inspection requirements <span class="section-zh">監管目的及 AFRC 檢查要求</span>
           </h2>
           <div class="table-scroll">
             <VTable
@@ -413,10 +413,10 @@ const regulations: Regulation[] = [
             >
               <thead>
                 <tr>
-                  <th>Regulatory standard</th>
-                  <th>AFRC inspection focus</th>
-                  <th>What this system does</th>
-                  <th>Who must comply</th>
+                  <th>Regulatory Standard / Area</th>
+                  <th>AFRC Inspection Focus</th>
+                  <th>Mandatory Firm Timesheet Control Implemented in This Workbook</th>
+                  <th>Who Must Comply</th>
                 </tr>
               </thead>
               <tbody>
@@ -424,7 +424,7 @@ const regulations: Regulation[] = [
                   v-for="reg in regulations"
                   :key="reg.standard"
                 >
-                  <td class="font-weight-medium wrap">
+                  <td class="font-weight-medium wrap standard-name">
                     {{ reg.standard }}
                   </td>
                   <td class="wrap">
@@ -664,6 +664,10 @@ const regulations: Regulation[] = [
 
 .reg-name {
   width: 220px;
+}
+
+.jm-data td.standard-name {
+  white-space: pre-line;
 }
 
 .level-grid {
