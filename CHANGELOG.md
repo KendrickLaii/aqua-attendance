@@ -20,6 +20,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-187d395`。Shift 的 Start / End 加 24 小時時鐘。更新前備份 `attendance_20261221_072140.sql.gz`、`attendance_20261221_072228.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-5a82fd8`。Invoice 的 Staff、Client 按 Scan locations 篩選，統計卡可點選，Shift 時間鎖定 `HH:mm`，Policy Guide 第 1 節跟 Excel。更新前備份 `attendance_20261221_063311.sql.gz`、`attendance_20261221_063356.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-a88d149`。新 Credit note 保留 Price，Qty 乘 -1。舊單仍是負數 Price。更新前備份 `attendance_20261218_184843.sql.gz`、`attendance_20261218_184929.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-168360e`，Alembic 069 → 070。Invoices 列表篩選、Credit note 連回原發票、Shift 改 24 小時制。更新前備份 `attendance_20261218_172239.sql.gz`、`attendance_20261218_172337.sql.gz`。
