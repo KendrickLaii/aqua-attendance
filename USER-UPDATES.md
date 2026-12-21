@@ -9,6 +9,47 @@
 
 ---
 
+## 21/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+**補習社** http://57.180.114.85/attendance/invoices
+
+- Staff 只列出 Scan locations 包含這張單 Team 的人。已填在舊單上的名字仍然保留。
+- Client 改按 Scan locations 搜尋。登記在別的 Team、但可在目前 Team 掃描的客戶可以搜到。
+- 按 Paid，列表只留已付款的單。按 Bills 或 Invoice amount，回到全部。按 To collect，仍然只留未收款的 Draft 和 Issued。
+- 已儲存的發票資料還在。
+
+### Credit Notes
+
+**CPA** http://35.73.36.116/attendance/credit-notes
+
+**補習社** http://57.180.114.85/attendance/credit-notes
+
+- Client 和 Staff 同樣按這張單 Team 的 Scan locations 列出。
+- 按 Credit notes，列表回到全部。
+
+### Shifts
+
+**CPA** http://35.73.36.116/attendance/shifts
+
+**補習社** http://57.180.114.85/attendance/shifts
+
+- Start 和 End 只能輸入時間。字母不能留在欄位裡。離開欄位後會補成 24 小時制，例如 16:00。
+- 已儲存的更表時間不變。
+
+### Policy Guide
+
+**CPA** http://35.73.36.116/attendance/job-management/guide
+
+- Regulatory purpose 改跟 Excel 第 1 節的原文，補回之前漏掉的字。
+
+---
+
 ## 19/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。

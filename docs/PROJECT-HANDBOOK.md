@@ -95,7 +95,7 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 
 **輪替**：`POST /api/qr/token/{unit_id}/refresh` 會增加 `qr_token_version`，使舊 QR 失效。
 
-QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/units?registered_location_id=` 只返回該 `registered_location_id` 的單位；不傳則全部。
+QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/units?registered_location_id=` 只返回該 `registered_location_id` 的單位；不傳則全部。`scan_location_id` 返回 Scan locations 包含該 Team 的單位，呼叫者必須有這個 Team，否則 **403**。有 `scan_location_id` 時不再用登記 Team 限制名單，所以登記在別的 Team、但可在這個 Team 掃描的 Client 或 Staff 也會出現。
 
 ### 1.4 簽到/簽退切換邏輯
 
@@ -286,7 +286,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 - 兩人同時 Generate 撞唯一約束回 **409**（不是 500）。
 - **堂費** = `enrollment_purchases` 中 `billed_invoice_line_id` 為空（或所連行屬 void/本期重產）且 `purchased_at <=` 月末的購買，每條一行、行與 purchase 連結防止重複收費；月費每 enrollment 一行，數量 1。年費同樣一行數量 1，只在開始月份（冇開始日就 1 月）出。CPA 手動發票行的第一欄係 JOB，可以留空。空白不會彈出建議；開始打字才列出這個 Team 已有的名稱。打新字只留在這一行，不會加入清單。清單仍然可以刪除，舊單保留已寫低的字（`invoice_job_options` 每個 Team 一份），Aqua 仍然係月份。手動發票可以只 Save（淺紫色），不必列印。補習社同 CPA 都有。列印版本只在 CPA 問；補習社 Save & print 直接列印。CPA 手動發票 Esc 關閉並放棄未儲存內容。Remark 1、明細、Remark 2 貼住，明細變多時 Remark 2 先向下。價錢欄夠放負號加 6 位數字。Add Item 的堂費顯示 One-off。發票列表第二行顯示開單日期（`issue_date`，沒有就用 `period_start`），補單標籤在狀態下面一行。Aqua 列表仍顯示計費期間。服務和更表模板同樣每個 Team 一份。CPA 收條列印用 debit note 同一版面，標題係 OFFICIAL RECEIPT。
 - 發票編號：Issue 或 Manual 建立時按 `location_id` 從 `invoice_counters` 取下一號。`invoice_no` 係字串，但純數字會當整數推進該中心 counter，自動派號跳過已佔用號碼。上限按 `APP_BRAND`：`aqua` 維持 **1–999999**；`cpa` 放到 PostgreSQL INTEGER 上限 **2147483647**，所以可以手打 `202611001` 呢類 YYYYMM####（`2026110001` 都入到）。唔用 9999999999，因為 `invoice_counters.next_no` 係 INTEGER，超過 2147483647 要改欄位。帶字母或斜線嘅編號（例如 `KYS003/0404/26`）唔當數字，唔會推進 counter。手打一個大數字之後，下一張自動編號會跟住嗰個數，唔會自己變返下一個月份。
-- Web：`/attendance/invoices` 只顯示收費單（`total >= 0`）；`/attendance/credit-notes` 只顯示退款單（`total < 0`）。兩邊共用 `InvoiceListPage`。補習社列表仍選月份或 All months。CPA 列表改用 Date 由至（`issue_date`，沒有就用 `period_start`），打開預設 This month，快捷與 Job Management 相同並多 All dates。Generate 仍要選 Bill month。兩邊都可按 Client 篩選；統計卡跟目前列表；點 To collect 只留 Draft 和 Issued；Export 下載目前篩選列。收費單：Generate → Issue / Mark paid / Edit / Void。退款單：Manual credit note、列印退款單（REFUND REQUEST + REFUND ACKNOWLEDGEMENT）。從已付發票開 Credit note 會帶入客戶和明細，並記下原發票。新開的 Credit note 保留原 Price，Qty 乘 -1。舊單仍是負數 Price、正數 Qty。New credit note 可選原發票，可不選。原發票金額、狀態、To collect、收條不變。Issue 後自動開列印；手動發票可選學生並一鍵加入其未出單堂費 package。Courses 名冊掣名 **Join class / Leave class / Back in class / Remove record**；hint 同確認框用粵語。
+- Web：`/attendance/invoices` 只顯示收費單（`total >= 0`）；`/attendance/credit-notes` 只顯示退款單（`total < 0`）。兩邊共用 `InvoiceListPage`。補習社列表仍選月份或 All months。CPA 列表改用 Date 由至（`issue_date`，沒有就用 `period_start`），打開預設 This month，快捷與 Job Management 相同並多 All dates。Generate 仍要選 Bill month。兩邊都可按 Client 篩選，名單用該 Team 的 Scan locations，不用 Registered location。Staff 名單同樣來自 Staff Management，只留 Scan locations 包含這張單 Team 的人。統計卡跟目前列表；點 To collect 只留 Draft 和 Issued；點 Paid 只留 Paid；點 Bills、Invoice amount 或 Credit notes 回到全部。Export 下載目前篩選列。收費單：Generate → Issue / Mark paid / Edit / Void。退款單：Manual credit note、列印退款單（REFUND REQUEST + REFUND ACKNOWLEDGEMENT）。從已付發票開 Credit note 會帶入客戶和明細，並記下原發票。新開的 Credit note 保留原 Price，Qty 乘 -1。舊單仍是負數 Price、正數 Qty。New credit note 可選原發票，可不選。原發票金額、狀態、To collect、收條不變。Issue 後自動開列印；手動發票可選學生並一鍵加入其未出單堂費 package。Courses 名冊掣名 **Join class / Leave class / Back in class / Remove record**；hint 同確認框用粵語。
 
 #### 手動發票
 
@@ -338,7 +338,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 #### 規則
 
-- 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。新增／修改更、模板、員工申請的 Start / End 用文字輸入 `HH:mm`（可打 `9:00`，離開欄位補成 `09:00`），不再用瀏覽器原生時間框。Location 營業時間仍用原生時間框，見 §5 #L21。
+- 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。新增／修改更、模板、員工申請的 Start / End 用文字輸入 `HH:mm`。欄位只接受數字和一個冒號，字母會被拿掉。可打 `9:00` 或 `1600`，離開欄位補成 `09:00` 或 `16:00`。不再用瀏覽器原生時間框。Location 營業時間仍用原生時間框，見 §5 #L21。
 - Admin 直接開更：同人同日可以有多更；時間重疊只喺 UI 提示，後端唔擋。新增／修改視窗 Notes 下面、Cancel 同一行可以選客戶，規則同員工申請一樣：必須是這個 Team 已有的客戶，空白可以儲存。
 - 員工申請：可以係過去日期（忘記交可以補）。地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。客戶可選：`GET /api/staff-shifts/clients?location_id=&q=` 只列該 Team 已啟用客戶，可打編號或名稱。`client_unit_id` 不是這個 Team 的客戶、已停用、或根本不存在，回 **422**。空白可以提交。
 - 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
@@ -538,7 +538,7 @@ CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_D
 
 **已做**
 
-- Guide（`/attendance/job-management/guide`）：靜態說明頁，所有登入角色可開，分成三個分頁。What to do 保留六步操作及 WY258-AA25 例子。Regulatory purpose 是 Excel 第 1 節。How to record 是按職級記錄，加上 Excel 第 3 節六步使用說明（每步附畫面示意）。中英並列，英文為主。
+- Guide（`/attendance/job-management/guide`）：靜態說明頁，所有登入角色可開，分成三個分頁。What to do 保留六步操作及 WY258-AA25 例子。Regulatory purpose 跟 Excel `1_AFRC_Policy_Guide` 第 1 節原文，包括欄名、標準名稱及英文句子。How to record 是按職級記錄，加上 Excel 第 3 節六步使用說明（每步附畫面示意）。中英並列，英文為主。
 - Lists（`/attendance/job-management/lists`，Admin；側欄用 CASL subject `JobAdmin`，`user` 角色看不到）：7 個分頁，全公司共用，存在 `job_list_items`（§10.4）。API 第一次讀而表是空時寫入 Excel 第 6 張及第 5 張非收費代號的預設值（`app/services/job_lists.py`），所以新 DB、測試、正式機都一樣。內置項目（有 `system_key`）：角色 7 個、類別 6 個（兩個收費）、階段 7 個、人事狀態 3 個、活動 13 個（NC-CPD、NC-SOQM、NC-ADMIN、NC-BD、LV-AL、LV-OTL、LV-SL、LV-STUDY、LV-EXAM、LV-BL、LV-NPL、LV-PH、LV-TYPHOON）；只可改名、改次序、改活動代號，不可刪、停用、改收費或搬類別。職級及工作地點沒有內置項，可自由增刪。職級有「Manages team」開關（068 `can_supervise`；預設 Partner、EQCR、Audit Director、Senior Audit Manager、Audit Manager 開）：該職級的員工登入後可看及代填自己登記 Team 員工的工時、All Timesheets 及 Summary Dashboard，但不會因此有 Admin 權限，亦不能 Approve 不是交給自己的行。活動必須有代號（自動轉大寫）及所屬類別。刪除只建議用在未被使用的項目；有員工用的職級刪除回 409（改為停用）；之後工時頁引用後其他清單亦會擋刪除。
 - 員工連結（064）：`users.staff_unit_id` 一個登入帳號對一位 Staff（唯一），在 Users 頁「Staff record」選；只可連自己 Team 的 Staff，已被其他帳號連上回 409。Staff 表單加 Audit grade（Lists 的 Grades）及 Default approver（另一位 Staff，不可是自己），存在 `staff_profiles.audit_grade_id`／`default_approver_id`。以上欄位只在 CPA 而且 `jobManagement` 開時顯示；現有 Position 不變。
 - Jobs（`/attendance/job-management/jobs`，065）：畫面照 Client Management（標題、Refresh／Add Engagement、搜尋＋Team＋Status 篩選、表格、分頁、900px 表單）。欄位：Team、Client（`unit_type = student`）、Engagement / Activity ID（同 Team 內不分大小寫唯一，409）、Engagement Type & Period、Entity Category（PIE／Non-PIE）、HKEX Stock Code、FYE（文字，如 31-Dec）、Engagement Partner／EQR／Engagement Manager（Staff，可空）、Budgeted Hours、Audit Report Date、Status（Active／Closed）、Notes。選 Client 時，Entity Category 及 HKEX Stock Code 從該 Client 抄下（067，存在 `student_profiles.entity_category`／`stock_code`），這個專案仍可改，例如附屬公司。Client 表單在 Job Management 開啟時同時顯示這兩欄和 School & guardian。Archive by = 報告日 + 60 日，API 計算不儲存；已過期而 Job 仍 Active 時紅字。辦公室帳號可看自己 Team 的 Job，新增／修改／刪除限 Admin。有 Job 的 Client 及 Team 不可刪除（409）。工時表單及 Staff 的 Firm Grade 可搜尋 Reference Lists，Admin 可在表單裡直接新增項目，不必先去 Lists。

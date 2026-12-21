@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### 修正
+
+- **Invoice Staff 與 Client**：名單來自 Staff Management 和 Client Management，按所選 Team 的 Scan locations 篩選。登記在別的 Team、但可在這個 Team 掃描的人會出現。`GET /api/units` 加 `scan_location_id`。
+- **Invoices 統計卡**：點 Paid 只留已付款的單。點 Bills、Invoice amount 或 Credit notes 回到全部。To collect 仍只留未收款的 Draft 和 Issued。
+- **Shift 時間格式**：Start / End 只接受數字和一個冒號。`1600` 離開欄位後補成 `16:00`。字母不能留在欄位裡。
+- **Policy Guide**：Regulatory purpose 改跟 Excel `1_AFRC_Policy_Guide` 第 1 節原文。
+
 ### 新增
 
 - **Invoices 列表查詢**：統計卡跟目前篩選。加 Client 篩選，可打編號或名稱。點 To collect 只留 Draft 和 Issued。Export 下載目前列出的單。CPA 列表改用 Date 由至和快捷，Generate 仍選 Bill month。補習社列表仍用月份。
