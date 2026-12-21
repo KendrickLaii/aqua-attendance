@@ -7,9 +7,10 @@ import {
   updateShiftTemplate,
 } from '@/api/attendance/shifts'
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
+import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import { useBranding } from '@/composables/useBranding'
 import { formatApiError } from '@/utils/formatApiDetail'
-import { SHIFT_COLORS, hhmm, lockHhmmInput, normalizeHhmm, paintHhmmInput, timeToMinutes } from '@/utils/shiftDisplay'
+import { SHIFT_COLORS, hhmm, normalizeHhmm, timeToMinutes } from '@/utils/shiftDisplay'
 import { SHIFT_TEMPLATES_DIALOG_HINT } from '@/utils/shiftStaffCopy'
 
 const props = defineProps<{
@@ -42,32 +43,6 @@ const canSave = computed(() =>
   && Boolean(startHhmm.value && endHhmm.value)
   && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!),
 )
-
-function writeTemplateTime(field: 'start_time' | 'end_time', value: string, target: EventTarget | null) {
-  form[field] = value
-  paintHhmmInput(target, value)
-}
-
-function onTemplateTimeInput(field: 'start_time' | 'end_time', value: string | null) {
-  const locked = lockHhmmInput(value ?? '')
-  const target = document.activeElement
-
-  writeTemplateTime(field, locked, target)
-  nextTick(() => writeTemplateTime(field, locked, target))
-}
-
-function padTemplateTime(field: 'start_time' | 'end_time', event: FocusEvent) {
-  const target = event.target
-  const raw = target instanceof HTMLInputElement ? target.value : form[field]
-  const next = normalizeHhmm(lockHhmmInput(raw)) ?? lockHhmmInput(raw)
-  const write = () => writeTemplateTime(field, next, target)
-
-  write()
-  nextTick(() => {
-    write()
-    setTimeout(write, 0)
-  })
-}
 
 watch(() => props.modelValue, open => {
   if (open)
@@ -220,33 +195,15 @@ async function confirmDelete() {
             />
           </VCol>
           <VCol cols="6">
-            <VTextField
-              :model-value="form.start_time"
+            <ShiftTimeField
+              v-model="form.start_time"
               label="Start"
-              placeholder="HH:mm"
-              hint="HH:mm, e.g. 18:00"
-              persistent-hint
-              density="comfortable"
-              autocomplete="off"
-              maxlength="5"
-              inputmode="numeric"
-              @update:model-value="onTemplateTimeInput('start_time', $event)"
-              @blur="padTemplateTime('start_time', $event)"
             />
           </VCol>
           <VCol cols="6">
-            <VTextField
-              :model-value="form.end_time"
+            <ShiftTimeField
+              v-model="form.end_time"
               label="End"
-              placeholder="HH:mm"
-              hint="HH:mm, e.g. 18:00"
-              persistent-hint
-              density="comfortable"
-              autocomplete="off"
-              maxlength="5"
-              inputmode="numeric"
-              @update:model-value="onTemplateTimeInput('end_time', $event)"
-              @blur="padTemplateTime('end_time', $event)"
             />
           </VCol>
           <VCol cols="12">

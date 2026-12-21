@@ -11,6 +11,7 @@ import type { LocationItem } from '@/api/attendance/locations'
 import { listUnits } from '@/api/attendance/units'
 import type { Unit } from '@/api/attendance/units'
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
+import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { openCloseForLocationDate } from '@/utils/locationHours'
 import {
@@ -19,9 +20,7 @@ import {
   formatDayHeader,
   formatShiftHours,
   hhmm,
-  lockHhmmInput,
   normalizeHhmm,
-  paintHhmmInput,
   readableTextColor,
   shiftMinutes,
   timeToMinutes,
@@ -87,33 +86,6 @@ const timesValid = computed(() =>
   Boolean(startHhmm.value && endHhmm.value)
   && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!),
 )
-
-function writeShiftTime(field: 'start_time' | 'end_time', value: string, target: EventTarget | null) {
-  form[field] = value
-  paintHhmmInput(target, value)
-}
-
-function onShiftTimeInput(field: 'start_time' | 'end_time', value: string | null) {
-  const locked = lockHhmmInput(value ?? '')
-  const target = document.activeElement
-
-  writeShiftTime(field, locked, target)
-  nextTick(() => writeShiftTime(field, locked, target))
-}
-
-function padShiftTime(field: 'start_time' | 'end_time', event: FocusEvent) {
-  const target = event.target
-  const raw = target instanceof HTMLInputElement ? target.value : form[field]
-  const next = normalizeHhmm(lockHhmmInput(raw)) ?? lockHhmmInput(raw)
-  const write = () => writeShiftTime(field, next, target)
-
-  // Vuetify writes the raw field value again on blur, after this handler.
-  write()
-  nextTick(() => {
-    write()
-    setTimeout(write, 0)
-  })
-}
 
 const canSave = computed(() => !!form.unit_id && !!form.shift_date && !!form.location_id && timesValid.value)
 
@@ -480,34 +452,17 @@ async function confirmDelete() {
             />
           </VCol>
           <VCol cols="6">
-            <VTextField
-              :model-value="form.start_time"
+            <ShiftTimeField
+              v-model="form.start_time"
               label="Start"
-              placeholder="HH:mm"
-              hint="HH:mm, e.g. 18:00"
-              persistent-hint
-              density="comfortable"
-              autocomplete="off"
-              maxlength="5"
-              inputmode="numeric"
-              @update:model-value="onShiftTimeInput('start_time', $event)"
-              @blur="padShiftTime('start_time', $event)"
             />
           </VCol>
           <VCol cols="6">
-            <VTextField
-              :model-value="form.end_time"
+            <ShiftTimeField
+              v-model="form.end_time"
               label="End"
-              placeholder="HH:mm"
-              density="comfortable"
-              autocomplete="off"
-              maxlength="5"
-              inputmode="numeric"
-              :error-messages="form.start_time && form.end_time && !timesValid ? 'Use HH:mm. End must be after start (same day).' : ''"
               :hint="durationLabel || 'HH:mm, e.g. 18:00'"
-              persistent-hint
-              @update:model-value="onShiftTimeInput('end_time', $event)"
-              @blur="padShiftTime('end_time', $event)"
+              :error-messages="form.start_time && form.end_time && !timesValid ? 'Use HH:mm. End must be after start (same day).' : ''"
             />
           </VCol>
           <VCol cols="12">

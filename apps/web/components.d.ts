@@ -436,6 +436,7 @@ declare module 'vue' {
     ShiftDialog: typeof import('./src/components/attendance/shifts/ShiftDialog.vue')['default']
     ShiftPrintDialog: typeof import('./src/components/attendance/shifts/ShiftPrintDialog.vue')['default']
     ShiftTemplatesDialog: typeof import('./src/components/attendance/shifts/ShiftTemplatesDialog.vue')['default']
+    ShiftTimeField: typeof import('./src/components/attendance/shifts/ShiftTimeField.vue')['default']
     ShiftWeekGrid: typeof import('./src/components/attendance/shifts/ShiftWeekGrid.vue')['default']
     Shortcuts: typeof import('./src/@core/components/Shortcuts.vue')['default']
     StatCards: typeof import('./src/components/attendance/StatCards.vue')['default']

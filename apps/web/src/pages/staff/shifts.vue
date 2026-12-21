@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
+import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import ShiftWeekGrid from '@/components/attendance/shifts/ShiftWeekGrid.vue'
 import {
   type StaffClient,
@@ -33,11 +34,9 @@ import {
   groupShiftsByCell,
   hhmm,
   isWeekend,
-  lockHhmmInput,
   mondayOf,
   normalizeHhmm,
   overlappingShiftIds,
-  paintHhmmInput,
   readableTextColor,
   toIsoDate,
   weekDates,
@@ -264,32 +263,6 @@ function applyTemplate(template: ShiftTemplate) {
   requestForm.end_time = hhmm(template.end_time)
   requestForm.title = template.name
   requestForm.color = template.color
-}
-
-function writeRequestTime(field: 'start_time' | 'end_time', value: string, target: EventTarget | null) {
-  requestForm[field] = value
-  paintHhmmInput(target, value)
-}
-
-function onRequestTimeInput(field: 'start_time' | 'end_time', value: string | null) {
-  const locked = lockHhmmInput(value ?? '')
-  const target = document.activeElement
-
-  writeRequestTime(field, locked, target)
-  nextTick(() => writeRequestTime(field, locked, target))
-}
-
-function padRequestTime(field: 'start_time' | 'end_time', event: FocusEvent) {
-  const target = event.target
-  const raw = target instanceof HTMLInputElement ? target.value : requestForm[field]
-  const next = normalizeHhmm(lockHhmmInput(raw)) ?? lockHhmmInput(raw)
-  const write = () => writeRequestTime(field, next, target)
-
-  write()
-  nextTick(() => {
-    write()
-    setTimeout(write, 0)
-  })
 }
 
 async function submitRequest() {
@@ -695,29 +668,15 @@ async function cancelRequest(id: string) {
             @update:model-value="onLocationChange"
           />
           <div class="d-flex gap-3 mt-2">
-            <VTextField
-              :model-value="requestForm.start_time"
+            <ShiftTimeField
+              v-model="requestForm.start_time"
               label="Start"
-              placeholder="HH:mm"
-              hint="HH:mm, e.g. 18:00"
-              persistent-hint
-              autocomplete="off"
-              maxlength="5"
-              inputmode="numeric"
-              @update:model-value="onRequestTimeInput('start_time', $event)"
-              @blur="padRequestTime('start_time', $event)"
+              density="default"
             />
-            <VTextField
-              :model-value="requestForm.end_time"
+            <ShiftTimeField
+              v-model="requestForm.end_time"
               label="End"
-              placeholder="HH:mm"
-              hint="HH:mm, e.g. 18:00"
-              persistent-hint
-              autocomplete="off"
-              maxlength="5"
-              inputmode="numeric"
-              @update:model-value="onRequestTimeInput('end_time', $event)"
-              @blur="padRequestTime('end_time', $event)"
+              density="default"
             />
           </div>
           <VTextarea
