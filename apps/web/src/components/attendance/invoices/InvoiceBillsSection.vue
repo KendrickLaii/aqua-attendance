@@ -22,7 +22,7 @@ import {
 import { useBranding } from '@/composables/useBranding'
 import { type CancellableTableSort, sortHeaderTitle, sortIconFor } from '@/utils/tableSort'
 
-export type InvoiceSortKey = 'student' | 'no' | 'staff' | 'classes' | 'status' | 'total'
+export type InvoiceSortKey = 'student' | 'no' | 'staff' | 'classes' | 'total'
 
 const props = defineProps<{
   invoices: TuitionInvoice[]
@@ -75,6 +75,8 @@ const emit = defineEmits<{
 
 const { t, brand } = useBranding()
 const isCpa = computed(() => brand.value.key === 'cpa')
+const showStaff = computed(() => !isCpa.value)
+const detailColspan = computed(() => (showStaff.value ? 6 : 5))
 
 function invoiceListWhen(invoice: TuitionInvoice) {
   return invoice.issue_date || invoice.period_start
@@ -160,6 +162,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
       >
         <VTable
           class="invoices-table"
+          :class="{ 'invoices-table--staff': showStaff }"
           density="compact"
           hover
         >
@@ -194,6 +197,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                 />
               </th>
               <th
+                v-if="showStaff"
                 class="sortable col-staff"
                 :aria-sort="ariaSort(sort, 'staff')"
                 :title="sortHeaderTitle(sort, 'staff', t('Tutor'))"
@@ -222,27 +226,13 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                 />
               </th>
               <th
-                class="sortable col-status"
-                :aria-sort="ariaSort(sort, 'status')"
-                :title="sortHeaderTitle(sort, 'status', 'Status')"
-                @click="emit('sort', 'status')"
-              >
-                Status
-                <VIcon
-                  :icon="sortIconFor(sort, 'status')"
-                  size="14"
-                  class="ms-1 sort-icon"
-                  :class="{ 'sort-icon--active': sort.key === 'status' }"
-                />
-              </th>
-              <th
-                class="sortable col-total text-end"
+                class="sortable col-status-total text-end"
                 :aria-sort="ariaSort(sort, 'total')"
                 :title="sortHeaderTitle(sort, 'total', 'Total')"
                 @click="emit('sort', 'total')"
               >
                 <span class="sort-label">
-                  Total
+                  Status / Total
                   <VIcon
                     :icon="sortIconFor(sort, 'total')"
                     size="14"
@@ -279,17 +269,8 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                     :title="invoiceStudentLabel(invoice)"
                   >
                     <span class="student-name__text">{{ invoiceStudentLabel(invoice) }}</span>
-                    <VChip
-                      v-if="invoice.kind === 'manual'"
-                      size="x-small"
-                      color="info"
-                      label
-                      class="student-name__chip"
-                    >
-                      Manual
-                    </VChip>
                   </div>
-                  <div class="text-caption text-medium-emphasis d-flex align-center flex-wrap gap-1">
+                  <div class="student-meta text-caption text-medium-emphasis">
                     <span v-if="invoice.unit_code">{{ invoice.unit_code }}</span>
                     <VChip
                       v-if="isCreditInvoice(invoice)"
@@ -301,12 +282,22 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                     </VChip>
                     <span
                       v-if="allLocations && locationName(invoice.location_id)"
-                      class="text-no-wrap"
+                      class="student-meta__location"
+                      :title="locationName(invoice.location_id)"
                     >{{ locationName(invoice.location_id) }}</span>
                   </div>
                 </td>
                 <td class="col-no invoice-no">
                   <div>{{ invoice.invoice_no ?? '—' }}</div>
+                  <VChip
+                    v-if="invoice.kind === 'manual'"
+                    size="x-small"
+                    color="info"
+                    label
+                    class="invoice-no__chip"
+                  >
+                    Manual
+                  </VChip>
                   <div
                     v-if="invoice.receipt_no"
                     class="text-caption text-medium-emphasis"
@@ -320,7 +311,10 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                     Original {{ invoice.source_invoice_no }}
                   </div>
                 </td>
-                <td class="col-staff">
+                <td
+                  v-if="showStaff"
+                  class="col-staff"
+                >
                   <div
                     v-if="invoiceOpenedBy(invoice)"
                     class="staff-name"
@@ -352,116 +346,117 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                     </VIcon>
                   </div>
                 </td>
-                <td class="col-status">
-                  <div :class="isCpa ? 'd-flex flex-column align-start gap-1' : undefined">
-                  <VChip
-                    size="x-small"
-                    label
-                    :color="invoiceStatusColor[invoice.status] ?? 'grey'"
-                  >
-                    {{ invoiceStatusLabel[invoice.status] ?? invoice.status }}
-                  </VChip>
-                  <VChip
-                    v-if="supplementOf?.has(invoice.id)"
-                    size="x-small"
-                    label
-                    color="info"
-                    variant="tonal"
-                    :class="isCpa ? undefined : 'ms-1'"
-                  >
-                    <VTooltip
-                      activator="parent"
-                      location="top"
-                      :text="supplementTooltip(invoice.id)"
-                    />
-                    補單 · Supplement
-                  </VChip>
+                <td class="col-status-total text-end">
+                  <div class="status-total">
+                    <VChip
+                      size="x-small"
+                      label
+                      :color="invoiceStatusColor[invoice.status] ?? 'grey'"
+                    >
+                      {{ invoiceStatusLabel[invoice.status] ?? invoice.status }}
+                    </VChip>
+                    <VChip
+                      v-if="supplementOf?.has(invoice.id)"
+                      size="x-small"
+                      label
+                      color="info"
+                      variant="tonal"
+                    >
+                      <VTooltip
+                        activator="parent"
+                        location="top"
+                        :text="supplementTooltip(invoice.id)"
+                      />
+                      補單 · Supplement
+                    </VChip>
+                    <div class="status-total__amount font-weight-medium tabular-nums">
+                      {{ formatInvoiceMoney(Number(invoice.total), invoice.currency) }}
+                    </div>
                   </div>
-                </td>
-                <td class="col-total text-end font-weight-medium tabular-nums">
-                  {{ formatInvoiceMoney(Number(invoice.total), invoice.currency) }}
                 </td>
                 <td
                   class="col-actions text-end"
                   @click.stop
                 >
-                  <VBtn
-                    v-if="invoice.status !== 'void'"
-                    icon="ri-printer-line"
-                    size="x-small"
-                    variant="text"
-                    aria-label="Print invoice"
-                    title="Print / reprint"
-                    @click="emit('print', invoice)"
-                  />
-                  <VBtn
-                    v-if="invoiceLinesEditable(invoice.status)"
-                    icon="ri-pencil-line"
-                    size="x-small"
-                    variant="text"
-                    aria-label="Edit bill"
-                    title="Edit this bill"
-                    @click="emit('edit', invoice)"
-                  />
-                  <VBtn
-                    v-if="variant !== 'credit' && invoice.status === 'paid'"
-                    icon="ri-refund-2-line"
-                    size="x-small"
-                    variant="text"
-                    aria-label="Credit note"
-                    title="Credit note"
-                    @click="emit('credit', invoice)"
-                  />
-                  <VBtn
-                    v-if="invoice.status === 'draft'"
-                    icon="ri-file-check-line"
-                    size="x-small"
-                    variant="text"
-                    color="primary"
-                    aria-label="Issue bill"
-                    title="Issue bill"
-                    :loading="statusUpdatingId === invoice.id"
-                    @click="emit('issue', invoice)"
-                  />
-                  <VBtn
-                    v-if="invoice.status === 'issued'"
-                    icon="ri-money-dollar-circle-line"
-                    size="x-small"
-                    variant="text"
-                    color="success"
-                    aria-label="Mark paid"
-                    title="Mark paid — open a receipt"
-                    @click="emit('pay', invoice)"
-                  />
-                  <VBtn
-                    v-if="invoice.status === 'draft' || invoice.status === 'issued'"
-                    icon="ri-close-circle-line"
-                    size="x-small"
-                    variant="text"
-                    color="error"
-                    aria-label="Cancel this bill"
-                    title="Cancel this bill"
-                    :loading="statusUpdatingId === invoice.id"
-                    @click="emit('void', invoice)"
-                  />
-                  <VBtn
-                    v-if="invoice.status === 'void'"
-                    icon="ri-delete-bin-line"
-                    size="x-small"
-                    variant="text"
-                    color="error"
-                    aria-label="Remove cancelled bill"
-                    title="Remove cancelled bill"
-                    :loading="statusUpdatingId === invoice.id"
-                    @click="emit('remove', invoice)"
-                  />
+                  <div class="invoice-actions">
+                    <VBtn
+                      v-if="invoice.status !== 'void'"
+                      icon="ri-printer-line"
+                      size="x-small"
+                      variant="text"
+                      aria-label="Print invoice"
+                      title="Print / reprint"
+                      @click="emit('print', invoice)"
+                    />
+                    <VBtn
+                      v-if="invoiceLinesEditable(invoice.status)"
+                      icon="ri-pencil-line"
+                      size="x-small"
+                      variant="text"
+                      aria-label="Edit bill"
+                      title="Edit this bill"
+                      @click="emit('edit', invoice)"
+                    />
+                    <VBtn
+                      v-if="variant !== 'credit' && invoice.status === 'paid'"
+                      icon="ri-refund-2-line"
+                      size="x-small"
+                      variant="text"
+                      aria-label="Credit note"
+                      title="Credit note"
+                      @click="emit('credit', invoice)"
+                    />
+                    <VBtn
+                      v-if="invoice.status === 'draft'"
+                      icon="ri-file-check-line"
+                      size="x-small"
+                      variant="text"
+                      color="primary"
+                      aria-label="Issue bill"
+                      title="Issue bill"
+                      :loading="statusUpdatingId === invoice.id"
+                      @click="emit('issue', invoice)"
+                    />
+                    <VBtn
+                      v-if="invoice.status === 'issued'"
+                      icon="ri-money-dollar-circle-line"
+                      size="x-small"
+                      variant="text"
+                      color="success"
+                      aria-label="Mark paid"
+                      title="Mark paid — open a receipt"
+                      @click="emit('pay', invoice)"
+                    />
+                    <VBtn
+                      v-if="invoice.status === 'draft' || invoice.status === 'issued'"
+                      icon="ri-close-circle-line"
+                      size="x-small"
+                      variant="text"
+                      color="error"
+                      aria-label="Cancel this bill"
+                      title="Cancel this bill"
+                      :loading="statusUpdatingId === invoice.id"
+                      @click="emit('void', invoice)"
+                    />
+                    <VBtn
+                      v-if="invoice.status === 'void'"
+                      icon="ri-delete-bin-line"
+                      size="x-small"
+                      variant="text"
+                      color="error"
+                      aria-label="Remove cancelled bill"
+                      title="Remove cancelled bill"
+                      :loading="statusUpdatingId === invoice.id"
+                      @click="emit('remove', invoice)"
+                    />
+                  </div>
                 </td>
               </tr>
               <tr
                 v-if="expandedId === invoice.id"
                 class="invoice-detail-row"
               >
-                <td colspan="7">
+                <td :colspan="detailColspan">
                   <div class="invoice-slip">
                     <div class="invoice-slip__meta">
                       <span>
@@ -545,7 +540,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
             </template>
             <tr v-if="!loading && filteredInvoices.length === 0">
               <td
-                colspan="7"
+                :colspan="detailColspan"
                 class="text-center py-10"
               >
                 <div class="invoice-empty">
@@ -608,7 +603,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
   overflow-x: hidden;
 }
 
-.invoices-table {
+.invoices-table :deep(table) {
   width: 100%;
   table-layout: fixed;
 }
@@ -623,33 +618,45 @@ function invoiceListWhen(invoice: TuitionInvoice) {
 }
 
 .invoices-table :deep(.col-student) {
-  width: 22%;
+  width: 24%;
   padding-left: 12px;
+  overflow: hidden;
 }
 
 .invoices-table :deep(.col-no) {
-  width: 8%;
+  width: 16%;
 }
 
 .invoices-table :deep(.col-staff) {
-  width: 8%;
+  width: 10%;
 }
 
 .invoices-table :deep(.col-classes) {
   width: 32%;
 }
 
-.invoices-table :deep(.col-status) {
-  width: 9%;
-}
-
-.invoices-table :deep(.col-total) {
-  width: 9%;
+.invoices-table :deep(.col-status-total) {
+  width: 16%;
 }
 
 .invoices-table :deep(.col-actions) {
   width: 12%;
-  white-space: nowrap;
+}
+
+.invoices-table--staff :deep(.col-student) {
+  width: 20%;
+}
+
+.invoices-table--staff :deep(.col-no) {
+  width: 15%;
+}
+
+.invoices-table--staff :deep(.col-classes) {
+  width: 29%;
+}
+
+.invoices-table--staff :deep(.col-status-total) {
+  width: 14%;
 }
 
 .invoices-table :deep(.student-name),
@@ -677,14 +684,40 @@ function invoiceListWhen(invoice: TuitionInvoice) {
   min-width: 0;
 }
 
-.invoices-table :deep(.student-name__chip) {
-  flex-shrink: 0;
+.invoices-table :deep(.student-meta) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.invoices-table :deep(.student-meta__location) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.invoices-table :deep(.invoice-no__chip) {
+  margin-top: 4px;
 }
 
 .invoices-table :deep(.col-no),
-.invoices-table :deep(.col-status),
-.invoices-table :deep(.col-total) {
+.invoices-table :deep(.status-total__amount) {
   white-space: nowrap;
+}
+
+.status-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.invoice-actions {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: end;
+  justify-items: center;
 }
 
 .invoice-no,
