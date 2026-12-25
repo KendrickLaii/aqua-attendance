@@ -9,6 +9,46 @@
 
 ---
 
+## 26/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+- Print version 按這張單的 Team 顯示。E.CPA 的單只出 E.CPA，ABC 只出 ABC，DRJ 只出 DRJ。
+- 沒有 Team，或 Team 不是這三間，仍然用 DRJ。
+- E.CPA 的列印以 ABC 為底。信頭和簽名用 Eternity CPA Limited。信頭下面沒有灰色橫線。DEBIT NOTE 放在地址下面。
+- E.CPA 的 Information for Remittance 讀該 Team 的 Extra Details。未填時不會印匯款資料。
+- ABC 和 DRJ 的列印不變。已儲存的發票資料還在。
+
+## 25/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+**補習社** http://57.180.114.85/attendance/invoices
+
+- 列表不再把發票編號和金額折成兩行。
+- Status 和金額同一欄：上面是狀態，下面是金額。
+- Manual 標在發票編號下面。長 Team 名稱留在 Client 欄，不會蓋住 Manual。
+- 右側操作改為一列兩個按鈕。
+- CPA 列表不再顯示 Staff 欄。補習社仍顯示 Tutor 欄。
+- 已儲存的發票資料還在。
+
+### Credit Notes
+
+**CPA** http://35.73.36.116/attendance/credit-notes
+
+**補習社** http://57.180.114.85/attendance/credit-notes
+
+- 列表欄位與 Invoices 同一套：編號下面可有 Manual，長 Team 名稱留在 Client 欄，狀態和金額同一欄，操作一列兩個按鈕。
+- CPA 列表不再顯示 Staff 欄。補習社仍顯示 Tutor 欄。
+
 ## 21/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
@@ -248,7 +288,7 @@
 
 **CPA** http://35.73.36.116/attendance/invoices
 
-- 列印先選四個其中一個：DRJ 或 ABC，再加 Version 1（Full）或 Version 2（有價錢和數量）
+- 列印按這張單的 Team 只顯示該公司的 Version 1（Full）或 Version 2（有價錢和數量）。沒有對應 Team 時用 DRJ。
 - 按 DRJ 就用 DRJ 的信頭。按 ABC 就用 ABC 的信頭
 - 匯款資料跟這張單所屬 Team。Client、Attn、地址和明細仍然是這張單的資料
 - 選 ABC 時，單號直接印發票編號，日期寫成 November 2, 2026

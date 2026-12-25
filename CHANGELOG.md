@@ -4,8 +4,13 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **E.CPA debit note**：Invoices 列印按單據 Team 只顯示該公司的 Version 1 和 Version 2。E.CPA 以 ABC 版面為底，信頭用 Eternity logo，信頭下不印灰色橫線，DEBIT NOTE 放在地址下面，匯款讀 Extra Details。對不到 Team 時用 DRJ。
+
 ### 修正
 
+- **Invoices 列表欄寬**：CPA 不顯示 Staff 欄。Manual 標在發票編號下面。Status 和 Total 同一欄，上為狀態、下為金額。Actions 一列兩個按鈕。編號和金額不再折行。長 Team 名稱留在 Client 欄，不蓋住 Manual。Credit Notes 同一套。補習社仍顯示 Tutor 欄。
 - **Invoice Staff 與 Client**：名單來自 Staff Management 和 Client Management，按所選 Team 的 Scan locations 篩選。登記在別的 Team、但可在這個 Team 掃描的人會出現。`GET /api/units` 加 `scan_location_id`。
 - **Invoices 統計卡**：點 Paid 只留已付款的單。點 Bills、Invoice amount 或 Credit notes 回到全部。To collect 仍只留未收款的 Draft 和 Issued。
 - **Shift 時間格式**：Start / End 只接受數字和一個冒號。`1600` 離開欄位後補成 `16:00`。字母不能留在欄位裡。
