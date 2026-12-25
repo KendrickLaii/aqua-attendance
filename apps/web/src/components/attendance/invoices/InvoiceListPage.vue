@@ -47,12 +47,13 @@ import {
 import { toIsoDate } from '@/utils/shiftDisplay'
 import {
   type TuitionInvoicePrintChoice,
+  type TuitionInvoicePrintLayout,
   invoiceMonthLabel,
   openTuitionInvoicePrintPlaceholder,
   printTuitionInvoice,
   tuitionInvoicePrintData,
 } from '@/utils/printTuitionInvoice'
-import { debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNotePrintLayout, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import { type CancellableTableSort, type SortValue, compareSortValues, cycleSort } from '@/utils/tableSort'
 
 const props = withDefaults(defineProps<{
@@ -214,8 +215,6 @@ function invoiceSortValue(invoice: TuitionInvoice, key: InvoiceSortKey): SortVal
     return invoiceOpenedBy(invoice) || null
   if (key === 'classes')
     return classPreview(invoice)
-  if (key === 'status')
-    return invoiceStatusLabel[invoice.status] ?? invoice.status
 
   return Number(invoice.total)
 }
@@ -774,7 +773,7 @@ async function printOptionsFor(
     }
   }
 
-  const logoLocation = layout === 'abc' ? stationery : location
+  const logoLocation = layout === 'abc' || layout === 'ecpa' ? stationery : location
 
   return {
     logoUrl: await resolvePrintLogoUrl(logoLocation?.icon_url || logoLocation?.main_photo_url || ''),
@@ -828,6 +827,7 @@ async function printWithNames(
 
 const versionInvoice = ref<TuitionInvoice | null>(null)
 const versionDialogOpen = ref(false)
+const versionLayout = ref<TuitionInvoicePrintLayout>('drj')
 
 // Runs inside the version button's click, so the print window may open here.
 function printWithVersion(choice: TuitionInvoicePrintChoice) {
@@ -852,7 +852,10 @@ function printInvoice(invoice: TuitionInvoice) {
   }
 
   if (brand.value.invoicePrintTemplate === 'debit-note') {
+    const location = locations.value.find(item => item.id === invoice.location_id)
+
     versionInvoice.value = invoice
+    versionLayout.value = debitNotePrintLayout(locations.value, location)
     versionDialogOpen.value = true
 
     return
@@ -1691,6 +1694,7 @@ watch(allDates, value => {
 
     <InvoicePrintVersionDialog
       v-model="versionDialogOpen"
+      :layout="versionLayout"
       @select="printWithVersion"
     />
   </VContainer>

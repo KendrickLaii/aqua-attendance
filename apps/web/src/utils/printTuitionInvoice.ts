@@ -1,7 +1,7 @@
 import type { TuitionInvoice } from '@/api/attendance/tuitionInvoices'
 import type { InvoicePrintTemplate } from '@/config/brands'
 import { buildTuitionCreditNotePrintHtml, isCreditNotePrint } from '@/utils/printTuitionCreditNote'
-import { DRJ_DEBIT_NOTE_LETTERHEAD, DRJ_DEBIT_NOTE_LOGO, buildDebitNotePrintHtml } from '@/utils/printTuitionDebitNote'
+import { DRJ_DEBIT_NOTE_LETTERHEAD, DRJ_DEBIT_NOTE_LOGO, ECPA_DEBIT_NOTE_LOGO, buildDebitNotePrintHtml } from '@/utils/printTuitionDebitNote'
 import { formatSignedDecimal } from '@/utils/invoiceDisplay'
 import { inlineLogoForPrint, printFromWindow, waitForImages } from '@/utils/printWindow'
 
@@ -11,7 +11,7 @@ const INVOICE_LOGO_URL = ''
 
 export type TuitionInvoicePrintVersion = 'full' | 'detailed'
 
-export type TuitionInvoicePrintLayout = 'drj' | 'abc'
+export type TuitionInvoicePrintLayout = 'drj' | 'abc' | 'ecpa'
 
 /** Chosen in the print dialog. Layout and version are independent of the team JSON. */
 export interface TuitionInvoicePrintChoice {
@@ -49,7 +49,7 @@ export interface TuitionInvoicePrintData {
   letterheadUrl?: string
   footerImageUrl?: string
   paymentText?: string
-  debitNoteTemplate?: 'drj' | 'abc'
+  debitNoteTemplate?: 'drj' | 'abc' | 'ecpa'
   letterheadName?: string
   letterheadAddress?: string
   letterheadContact?: string
@@ -125,7 +125,7 @@ export function tuitionInvoicePrintData(
     letterheadUrl?: string
     footerImageUrl?: string
     paymentText?: string
-    debitNoteTemplate?: 'drj' | 'abc'
+    debitNoteTemplate?: 'drj' | 'abc' | 'ecpa'
     letterheadName?: string
     letterheadAddress?: string
     letterheadContact?: string
@@ -572,11 +572,17 @@ export function renderTuitionInvoicePrintWindow(printWindow: Window, data: Tuiti
 }
 
 export async function printTuitionInvoice(printWindow: Window, data: TuitionInvoicePrintData) {
-  const useDrjArt = data.template === 'debit-note' && data.debitNoteTemplate !== 'abc'
+  const useDrjArt = data.template === 'debit-note'
+    && data.debitNoteTemplate !== 'abc'
+    && data.debitNoteTemplate !== 'ecpa'
+
+  const useEcpaArt = data.template === 'debit-note' && data.debitNoteTemplate === 'ecpa'
 
   const logoUrl = useDrjArt
     ? DRJ_DEBIT_NOTE_LOGO
-    : (data.logoUrl || INVOICE_LOGO_URL)
+    : useEcpaArt
+      ? ECPA_DEBIT_NOTE_LOGO
+      : (data.logoUrl || INVOICE_LOGO_URL)
 
   const inlinedLogo = logoUrl ? await inlineLogoForPrint(logoUrl) : ''
 

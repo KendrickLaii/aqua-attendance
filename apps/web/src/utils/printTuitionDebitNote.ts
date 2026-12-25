@@ -6,6 +6,9 @@ export const DRJ_DEBIT_NOTE_LOGO = '/brands/drj-logo.png'
 
 export const DRJ_DEBIT_NOTE_LETTERHEAD = '/brands/drj-letterhead.png'
 
+/** Combined mark and company name from the E.CPA debit note. */
+export const ECPA_DEBIT_NOTE_LOGO = '/brands/ecpa-logo.png'
+
 export interface DebitNoteRemittanceLine {
   label: string
   value: string
@@ -45,13 +48,68 @@ function detailString(details: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-/** DRJ and ABC buttons use that firm's Team, not the invoice's Team. */
+export type DebitNoteFirmLayout = 'drj' | 'abc' | 'ecpa'
+
+function compactTeamCode(value: string): string {
+  return value.replace(/[^A-Z0-9]/g, '')
+}
+
+function teamLabels(location: {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+}): { code: string; compact: string; name: string } {
+  const code = (location.code ?? '').trim().toUpperCase()
+
+  return {
+    code,
+    compact: compactTeamCode(code),
+    name: `${location.name_en ?? ''} ${location.name_zh ?? ''}`.toUpperCase(),
+  }
+}
+
+function matchesEcpa(location: {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+}): boolean {
+  const labels = teamLabels(location)
+
+  return labels.compact === 'ECPA'
+    || /\bE\.?\s*CPA\b/.test(labels.name)
+    || labels.name.includes('ETERNITY')
+}
+
+function matchesAbc(location: {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+}): boolean {
+  const labels = teamLabels(location)
+
+  return labels.code === 'ABC' || /\bABC\b/.test(labels.name)
+}
+
+function matchesDrj(location: {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+}): boolean {
+  const labels = teamLabels(location)
+
+  return labels.code === 'DRJ' || /\bDRJ\b/.test(labels.name)
+}
+
+/** DRJ, ABC, and E.CPA buttons use that firm's Team, not the invoice's Team. */
 export function debitNoteFirmLocation<T extends {
   code?: string | null
   name_en?: string | null
   name_zh?: string | null
   details?: Record<string, unknown> | null
-}>(locations: T[], layout: 'drj' | 'abc'): T | undefined {
+}>(locations: T[], layout: DebitNoteFirmLayout): T | undefined {
+  if (layout === 'ecpa')
+    return locations.find(location => matchesEcpa(location))
+
   const token = layout === 'abc' ? 'ABC' : 'DRJ'
 
   const labeled = locations.map(location => ({
@@ -80,6 +138,42 @@ export function debitNoteFirmLocation<T extends {
   })
 
   return withLetterhead.length === 1 ? withLetterhead[0] : undefined
+}
+
+/** Print layout follows the invoice Team. Unknown or missing Teams use DRJ. */
+export function debitNoteLayoutForLocation(location?: {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+} | null): DebitNoteFirmLayout {
+  if (!location)
+    return 'drj'
+
+  if (matchesEcpa(location))
+    return 'ecpa'
+
+  if (matchesAbc(location))
+    return 'abc'
+
+  if (matchesDrj(location))
+    return 'drj'
+
+  return 'drj'
+}
+
+/** Use DRJ when the invoice Team's firm cannot be found. */
+export function debitNotePrintLayout<T extends {
+  code?: string | null
+  name_en?: string | null
+  name_zh?: string | null
+  details?: Record<string, unknown> | null
+}>(locations: T[], location?: T | null): DebitNoteFirmLayout {
+  const layout = debitNoteLayoutForLocation(location)
+
+  if (layout !== 'drj' && !debitNoteFirmLocation(locations, layout))
+    return 'drj'
+
+  return layout
 }
 
 export function debitNoteTeamCopy(location: {
@@ -289,6 +383,21 @@ function debitNoteNumber(data: TuitionInvoicePrintData): string {
 
 const EMPTY_PAYMENT_HINT = 'Add bank_invoice in this Team Extra Details.'
 
+const EMPTY_REMITTANCE_HINT = 'Add invoice_beneficiary in this Team Extra Details.'
+
+function remittanceBlock(lines: TuitionInvoicePrintData['remittance']): string {
+  const rows = (lines ?? []).filter(row => row.label.trim() && row.value.trim())
+
+  if (!rows.length)
+    return `<div class="pay hint">${EMPTY_REMITTANCE_HINT}</div>`
+
+  const body = rows.map(row => (
+    `<div><span class="rk">${escapeHtml(row.label.trim())}:</span> ${escapeHtml(row.value.trim())}</div>`
+  )).join('')
+
+  return `<div class="pay remittance"><div>Information for Remittance:</div>${body}</div>`
+}
+
 /** Both layouts pad to eight rows. More lines grow the table. */
 const MIN_BODY_ROWS = 8
 
@@ -303,7 +412,9 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const topRemark = data.topRemark?.trim() ?? ''
 
-  const abc = data.debitNoteTemplate === 'abc'
+  const ecpa = data.debitNoteTemplate === 'ecpa'
+
+  const abc = data.debitNoteTemplate === 'abc' || ecpa
 
   const detailed = data.printVersion === 'detailed'
 
@@ -369,7 +480,11 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     ? `<div class="remark bottom">${textBlock(data.remark.trim())}</div>`
     : ''
 
-  const logoSrc = abc ? (data.logoUrl || '') : (data.logoUrl || DRJ_DEBIT_NOTE_LOGO)
+  const logoSrc = ecpa
+    ? (data.logoUrl || ECPA_DEBIT_NOTE_LOGO)
+    : abc
+      ? (data.logoUrl || '')
+      : (data.logoUrl || DRJ_DEBIT_NOTE_LOGO)
 
   const letterheadSrc = data.letterheadUrl || DRJ_DEBIT_NOTE_LETTERHEAD
 
@@ -398,15 +513,15 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     : '<div class="pay hint">Add letterhead_name in this Team Extra Details.</div>'
 
   const letterheadAddressHtml = data.letterheadAddress?.trim()
-    ? `<div class="co-addr">${escapeHtml(data.letterheadAddress.trim())}</div>`
+    ? `<div class="co-addr">${ecpa ? textBlock(data.letterheadAddress.trim()) : escapeHtml(data.letterheadAddress.trim())}</div>`
     : ''
 
   const letterheadContactHtml = data.letterheadContact?.trim()
-    ? `<div class="co-tel">${escapeHtml(data.letterheadContact.trim())}</div>`
+    ? `<div class="co-tel">${ecpa ? textBlock(data.letterheadContact.trim()) : escapeHtml(data.letterheadContact.trim())}</div>`
     : ''
 
   const abcLogoHtml = logoSrc
-    ? `<img class="logo abc-logo" src="${escapeHtml(logoSrc)}" alt="" />`
+    ? `<img class="logo abc-logo" src="${escapeHtml(logoSrc)}" alt="${ecpa ? escapeHtml(data.letterheadName?.trim() || 'ETERNITY CPA LIMITED') : ''}" />`
     : ''
 
   const billHtml = abc
@@ -414,8 +529,16 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     : `<div class="label">BILL TO:</div>
         ${billToBlock(data)}`
 
-  const brandHeader = abc
+  const brandHeader = ecpa
     ? `<header class="brandbar">
+      ${abcLogoHtml}
+      <div class="letterhead-text">
+        ${letterheadAddressHtml}
+        ${letterheadContactHtml}
+      </div>
+    </header>`
+    : abc
+      ? `<header class="brandbar">
       ${abcLogoHtml}
       <div class="letterhead-text">
         ${letterheadNameHtml}
@@ -424,7 +547,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       </div>
     </header>
     <div class="letterhead-rule"></div>`
-    : `<header class="brandbar">
+      : `<header class="brandbar">
       <img class="logo" src="${escapeHtml(logoSrc)}" alt="" />
       <img class="wordmark" src="${escapeHtml(letterheadSrc)}" alt="DRJ INTERNATIONAL" />
     </header>`
@@ -450,13 +573,19 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
 
   const dueText = data.dueText?.trim() || ABC_DUE
 
-  const signatory = data.signatory?.trim() || data.letterheadName?.trim() || ''
+  const signatory = ecpa
+    ? (data.signatory?.trim() || '')
+    : (data.signatory?.trim() || data.letterheadName?.trim() || '')
 
   const signatoryHtml = signatory ? `<div>${escapeHtml(signatory)}</div>` : ''
 
-  const payHtml = payment
-    ? `<div class="pay">${payment}</div>`
-    : `<div class="pay hint">${EMPTY_PAYMENT_HINT}</div>`
+  const payHtml = ecpa
+    ? remittanceBlock(data.remittance)
+    : payment
+      ? `<div class="pay">${payment}</div>`
+      : `<div class="pay hint">${EMPTY_PAYMENT_HINT}</div>`
+
+  const signCaption = ecpa ? '<div class="sign-caption">Authorised signature</div>' : ''
 
   const closing = abc
     ? `${bottomRemark}
@@ -466,6 +595,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       <div>For and on behalf of</div>
       ${signatoryHtml}
       <div class="sign-line"></div>
+      ${signCaption}
     </div>`
     : `<div class="after">
       <div class="after-notes">
@@ -693,6 +823,18 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       height: auto;
       max-height: 28mm;
     }
+    .sheet.ecpa .brandbar {
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .sheet.ecpa .abc-logo {
+      width: 92mm;
+      max-height: 28mm;
+    }
+    .sheet.ecpa .letterhead-text {
+      text-align: right;
+      margin-left: auto;
+    }
     .sheet.abc .letterhead-rule {
       height: 2.8mm;
       margin-top: 1.5mm;
@@ -799,6 +941,11 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       margin-top: 28mm;
       border-bottom: 1px solid #111;
     }
+    .sheet.ecpa .sign-caption {
+      margin-top: 1mm;
+      font-style: italic;
+      font-weight: 400;
+    }
     @media print {
       html, body, .sheet { width: 210mm; margin: 0; }
       .sheet { min-height: 282mm; }
@@ -806,10 +953,10 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
   </style>
 </head>
 <body>
-  <div class="sheet${abc ? ' abc' : ''}">
+  <div class="sheet${abc ? ' abc' : ''}${ecpa ? ' ecpa' : ''}">
     ${brandHeader}
 
-    ${abc ? `${titleHtml}\n    ${meta}` : `${meta}\n    ${titleHtml}`}
+    ${abc && !ecpa ? `${titleHtml}\n    ${meta}` : `${meta}\n    ${titleHtml}`}
 
     <div class="${abc ? 'abc-body' : 'note-body'}">
     <table class="items">

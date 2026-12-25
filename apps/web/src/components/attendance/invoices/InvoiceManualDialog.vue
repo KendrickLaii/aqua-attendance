@@ -41,12 +41,13 @@ import {
 } from '@/utils/invoiceDisplay'
 import {
   type TuitionInvoicePrintChoice,
+  type TuitionInvoicePrintLayout,
   invoiceMonthLabel,
   openTuitionInvoicePrintPlaceholder,
   printTuitionInvoice,
   tuitionInvoicePrintData,
 } from '@/utils/printTuitionInvoice'
-import { ABC_ANNUAL_RETURN_REMARK, ABC_PROFESSIONAL_FEE_REMARK, debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
+import { ABC_ANNUAL_RETURN_REMARK, ABC_PROFESSIONAL_FEE_REMARK, debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNotePrintLayout, debitNoteTeamCopy } from '@/utils/printTuitionDebitNote'
 import {
   type InvoiceJobOption,
   deleteInvoiceJob,
@@ -859,7 +860,7 @@ async function printOptionsFor(
     }
   }
 
-  const logoLocation = layout === 'abc' ? stationery : location
+  const logoLocation = layout === 'abc' || layout === 'ecpa' ? stationery : location
 
   return {
     logoUrl: await resolvePrintLogoUrl(logoLocation?.icon_url || logoLocation?.main_photo_url || ''),
@@ -882,6 +883,14 @@ interface ManualInvoiceDraft {
 }
 
 const versionDialogOpen = ref(false)
+
+const versionLayout = computed<TuitionInvoicePrintLayout>(() => {
+  const locationId = manualLocationId.value ?? props.defaultLocationId
+  const location = props.locations.find(item => item.id === locationId)
+
+  return debitNotePrintLayout(props.locations, location)
+})
+
 const pendingDraft = ref<ManualInvoiceDraft | null>(null)
 
 function validateManualInvoice(): ManualInvoiceDraft | null {
@@ -1752,6 +1761,7 @@ function onPrintVersionChosen(choice: TuitionInvoicePrintChoice) {
 
   <InvoicePrintVersionDialog
     v-model="versionDialogOpen"
+    :layout="versionLayout"
     @select="onPrintVersionChosen"
   />
 

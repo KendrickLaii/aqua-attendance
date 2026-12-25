@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import type { TuitionInvoicePrintChoice } from '@/utils/printTuitionInvoice'
+import type { TuitionInvoicePrintChoice, TuitionInvoicePrintLayout } from '@/utils/printTuitionInvoice'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: boolean
-}>()
+  layout?: TuitionInvoicePrintLayout
+}>(), {
+  layout: 'drj',
+})
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
@@ -13,6 +16,15 @@ const emit = defineEmits<{
 const open = computed({
   get: () => props.modelValue,
   set: value => emit('update:modelValue', value),
+})
+
+const firmLabel = computed(() => {
+  if (props.layout === 'abc')
+    return 'ABC'
+  if (props.layout === 'ecpa')
+    return 'E.CPA'
+
+  return 'DRJ'
 })
 
 // Emit synchronously: the parent opens the print window inside this click.
@@ -38,36 +50,18 @@ function choose(choice: TuitionInvoicePrintChoice) {
           color="primary"
           block
           prepend-icon="ri-printer-line"
-          @click="choose({ layout: 'drj', version: 'full' })"
+          @click="choose({ layout, version: 'full' })"
         >
-          DRJ · Version 1 · Full
+          {{ firmLabel }} · Version 1 · Full
         </VBtn>
         <VBtn
           variant="outlined"
           color="primary"
           block
           prepend-icon="ri-printer-line"
-          @click="choose({ layout: 'drj', version: 'detailed' })"
+          @click="choose({ layout, version: 'detailed' })"
         >
-          DRJ · Version 2 · With price &amp; qty
-        </VBtn>
-        <VBtn
-          variant="flat"
-          color="primary"
-          block
-          prepend-icon="ri-printer-line"
-          @click="choose({ layout: 'abc', version: 'full' })"
-        >
-          ABC · Version 1 · Full
-        </VBtn>
-        <VBtn
-          variant="outlined"
-          color="primary"
-          block
-          prepend-icon="ri-printer-line"
-          @click="choose({ layout: 'abc', version: 'detailed' })"
-        >
-          ABC · Version 2 · With price &amp; qty
+          {{ firmLabel }} · Version 2 · With price &amp; qty
         </VBtn>
       </VCardText>
       <VDivider />

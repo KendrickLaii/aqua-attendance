@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildDebitNotePrintHtml, debitNoteAttn, debitNoteFirmLocation, debitNotePrintFields, debitNoteTeamCopy } from './printTuitionDebitNote'
+import { buildDebitNotePrintHtml, debitNoteAttn, debitNoteFirmLocation, debitNoteLayoutForLocation, debitNotePrintFields, debitNoteTeamCopy } from './printTuitionDebitNote'
 import type { TuitionInvoicePrintData } from './printTuitionInvoice'
 
 function debitNote(over: Partial<TuitionInvoicePrintData> = {}): TuitionInvoicePrintData {
@@ -393,5 +393,111 @@ describe('printTuitionDebitNote', () => {
       debitNoteTeamCopy({ details: { bank_invoice: 'New text', invoice_payment: 'Old text' } }).paymentText,
       'New text',
     )
+  })
+
+  it('prints the E.CPA debit note under the address with remittance from Extra Details', () => {
+    const copy = debitNoteTeamCopy({
+      details: {
+        letterhead_name: 'ETERNITY CPA LIMITED',
+        letterhead_address: 'Room 3203, 32nd Floor, W50,\n50 Wong Chuk Hang Road, Hong Kong.',
+        letterhead_contact: '電話 Tel: (852) 3705-3822\n傳真 Fax: (852) 3705-3823',
+        invoice_beneficiary: 'Eternity CPA Limited',
+        invoice_account_no: '746-051580-838',
+        invoice_fps_id: '127296762',
+        invoice_bank_name: 'HSBC Hong Kong',
+        invoice_branch_address: '1 Queen\'s Road Central, Hong Kong',
+        invoice_bank_code: '004 (for local payment)',
+        invoice_swift: 'HSBCHKHHHKH',
+        invoice_signatory: 'Eternity CPA Limited',
+        bank_invoice: 'Do not print this ABC payment text',
+      },
+    })
+
+    const html = buildDebitNotePrintHtml(debitNote({
+      debitNoteTemplate: 'ecpa',
+      logoUrl: '/brands/ecpa-logo.png',
+      studentName: 'China Merchants International Co., Limited',
+      billTo: 'Room 3707, 37/F., Hong Kong Plaza,\n188 Connaught Road West, Sai Ying Pun,\nHong Kong',
+      issueDate: new Date(2026, 11, 21),
+      invoiceNo: '202612006',
+      letterheadName: copy.letterheadName,
+      letterheadAddress: copy.letterheadAddress,
+      letterheadContact: copy.letterheadContact,
+      remittance: copy.remittance,
+      signatory: copy.signatory,
+      paymentText: copy.paymentText,
+      printVersion: 'detailed',
+    }))
+
+    assert.match(html, /class="sheet abc ecpa"/)
+    assert.match(html, /\/brands\/ecpa-logo\.png/)
+    assert.match(html, /ETERNITY CPA LIMITED/)
+    assert.match(html, /Room 3203, 32nd Floor, W50/)
+    assert.match(html, /電話 Tel: \(852\) 3705-3822/)
+    assert.match(html, /傳真 Fax: \(852\) 3705-3823/)
+    assert.doesNotMatch(html, /<div class="letterhead-rule"><\/div>/)
+    assert.match(html, /Bill to:/)
+    assert.match(html, /China Merchants International Co\., Limited/)
+    assert.match(html, /D\/N no\.:/)
+    assert.match(html, /202612006/)
+    assert.match(html, /December 21, 2026/)
+    assert.match(html, />DEBIT NOTE</)
+    assert.ok(html.indexOf('China Merchants') < html.indexOf('>DEBIT NOTE<'))
+    assert.ok(html.indexOf('Hong Kong Plaza') < html.indexOf('>DEBIT NOTE<'))
+    assert.match(html, /PRICE/)
+    assert.match(html, /QTY/)
+    assert.match(html, /Information for Remittance:/)
+    assert.match(html, /Beneficiary:/)
+    assert.match(html, /Eternity CPA Limited/)
+    assert.match(html, /746-051580-838/)
+    assert.match(html, /127296762/)
+    assert.match(html, /HSBC Hong Kong/)
+    assert.match(html, /1 Queen&#39;s Road Central, Hong Kong|1 Queen's Road Central, Hong Kong/)
+    assert.match(html, /004 \(for local payment\)/)
+    assert.match(html, /HSBCHKHHHKH/)
+    assert.match(html, /For and on behalf of/)
+    assert.match(html, /Authorised signature/)
+    assert.doesNotMatch(html, /Do not print this ABC payment text/)
+    assert.doesNotMatch(html, /ETERNITY CPA LIMITED<\/div>\s*<div class="sign-line"/)
+    assert.doesNotMatch(html, /<svg/)
+    assert.doesNotMatch(html, /THANK YOU FOR YOUR BUSINESS/)
+  })
+
+  it('keeps ABC debit note above Bill to and still hides remittance lines', () => {
+    const html = buildDebitNotePrintHtml(debitNote({
+      debitNoteTemplate: 'abc',
+      studentName: 'Tin Garden Project Consultant Company Limited',
+      billTo: '(by email)',
+      remittance: [{ label: 'Beneficiary', value: 'ACCOUNTING AND BUSINESS CONSULTANCY LIMITED' }],
+      paymentText: 'Cheque payable to ABC Limited',
+    }))
+
+    assert.ok(html.indexOf('>DEBIT NOTE<') < html.indexOf('Bill to:'))
+    assert.doesNotMatch(html, /Information for Remittance:/)
+    assert.match(html, /Cheque payable to ABC Limited/)
+    assert.doesNotMatch(html, /Authorised signature/)
+  })
+
+  it('picks the E.CPA team by code, then by name', () => {
+    const can = { code: 'CAN', name_en: 'CAN test', name_zh: null, details: {} }
+    const ecpa = { code: 'E.CPA', name_en: 'Eternity CPA Limited', name_zh: '恆智會計師事務所有限公司', details: {} }
+    const abc = { code: 'ABC', name_en: 'ABC Ltd', name_zh: null, details: {} }
+
+    assert.equal(debitNoteFirmLocation([can, ecpa, abc], 'ecpa'), ecpa)
+    assert.equal(debitNoteFirmLocation([can, abc], 'ecpa'), undefined)
+  })
+
+  it('uses the invoice Team for print layout and defaults to DRJ', () => {
+    const abc = { code: 'ABC', name_en: 'ABC Ltd', name_zh: null }
+    const ecpa = { code: 'ECPA', name_en: 'Eternity CPA Limited', name_zh: null }
+    const drj = { code: 'DRJ', name_en: 'DRJ', name_zh: null }
+    const other = { code: 'CCTH-DEMO', name_en: 'Demo Team', name_zh: null }
+
+    assert.equal(debitNoteLayoutForLocation(abc), 'abc')
+    assert.equal(debitNoteLayoutForLocation(ecpa), 'ecpa')
+    assert.equal(debitNoteLayoutForLocation(drj), 'drj')
+    assert.equal(debitNoteLayoutForLocation(other), 'drj')
+    assert.equal(debitNoteLayoutForLocation(undefined), 'drj')
+    assert.equal(debitNoteLayoutForLocation(null), 'drj')
   })
 })

@@ -27,6 +27,7 @@ declare global {
   const DRJ_DEBIT_NOTE_HEADER: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_HEADER']
   const DRJ_DEBIT_NOTE_LETTERHEAD: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_LETTERHEAD']
   const DRJ_DEBIT_NOTE_LOGO: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_LOGO']
+  const ECPA_DEBIT_NOTE_LOGO: typeof import('./src/utils/printTuitionDebitNote')['ECPA_DEBIT_NOTE_LOGO']
   const EffectScope: typeof import('vue')['EffectScope']
   const GENERATE_CONFIRM: typeof import('./src/utils/billingStaffCopy')['GENERATE_CONFIRM']
   const INVOICE_CANCEL_GENERATED: typeof import('./src/utils/billingStaffCopy')['INVOICE_CANCEL_GENERATED']
@@ -147,7 +148,9 @@ declare global {
   const dateTimeLocalToIso: typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']
   const debitNoteAttn: typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']
   const debitNoteFirmLocation: typeof import('./src/utils/printTuitionDebitNote')['debitNoteFirmLocation']
+  const debitNoteLayoutForLocation: typeof import('./src/utils/printTuitionDebitNote')['debitNoteLayoutForLocation']
   const debitNotePrintFields: typeof import('./src/utils/printTuitionDebitNote')['debitNotePrintFields']
+  const debitNotePrintLayout: typeof import('./src/utils/printTuitionDebitNote')['debitNotePrintLayout']
   const debitNoteReceiptOptions: typeof import('./src/utils/printTuitionReceipt')['debitNoteReceiptOptions']
   const debitNoteTeamCopy: typeof import('./src/utils/printTuitionDebitNote')['debitNoteTeamCopy']
   const debouncedRef: typeof import('@vueuse/core')['debouncedRef']
@@ -736,6 +739,7 @@ declare module 'vue' {
     readonly DEFAULT_INVOICE_CURRENCY: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['DEFAULT_INVOICE_CURRENCY']>
     readonly DRJ_DEBIT_NOTE_LETTERHEAD: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_LETTERHEAD']>
     readonly DRJ_DEBIT_NOTE_LOGO: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_LOGO']>
+    readonly ECPA_DEBIT_NOTE_LOGO: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['ECPA_DEBIT_NOTE_LOGO']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly GENERATE_CONFIRM: UnwrapRef<typeof import('./src/utils/billingStaffCopy')['GENERATE_CONFIRM']>
     readonly INVOICE_CANCEL_GENERATED: UnwrapRef<typeof import('./src/utils/billingStaffCopy')['INVOICE_CANCEL_GENERATED']>
@@ -853,7 +857,9 @@ declare module 'vue' {
     readonly dateTimeLocalToIso: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']>
     readonly debitNoteAttn: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']>
     readonly debitNoteFirmLocation: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteFirmLocation']>
+    readonly debitNoteLayoutForLocation: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteLayoutForLocation']>
     readonly debitNotePrintFields: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNotePrintFields']>
+    readonly debitNotePrintLayout: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNotePrintLayout']>
     readonly debitNoteReceiptOptions: UnwrapRef<typeof import('./src/utils/printTuitionReceipt')['debitNoteReceiptOptions']>
     readonly debitNoteTeamCopy: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteTeamCopy']>
     readonly debouncedRef: UnwrapRef<typeof import('@vueuse/core')['debouncedRef']>
