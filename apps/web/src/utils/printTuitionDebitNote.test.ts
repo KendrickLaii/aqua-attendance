@@ -457,6 +457,8 @@ describe('printTuitionDebitNote', () => {
     assert.match(html, /HSBCHKHHHKH/)
     assert.match(html, /For and on behalf of/)
     assert.match(html, /Authorised signature/)
+    assert.match(html, /\.sheet\.ecpa \.pay \{[^}]*line-height: 1\.4/)
+    assert.match(html, /\.sheet\.abc \.pay \{[^}]*line-height: 1\.8/)
     assert.doesNotMatch(html, /Do not print this ABC payment text/)
     assert.doesNotMatch(html, /ETERNITY CPA LIMITED<\/div>\s*<div class="sign-line"/)
     assert.doesNotMatch(html, /<svg/)

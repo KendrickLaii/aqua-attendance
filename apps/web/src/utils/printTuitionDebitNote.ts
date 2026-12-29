@@ -941,6 +941,9 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
       margin-top: 28mm;
       border-bottom: 1px solid #111;
     }
+    .sheet.ecpa .pay {
+      line-height: 1.4;
+    }
     .sheet.ecpa .sign-caption {
       margin-top: 1mm;
       font-style: italic;
