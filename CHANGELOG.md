@@ -27,6 +27,7 @@
 
 ### 部署
 
+- CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-0d0b450`。E.CPA debit note 簽名線加長。更新前備份 `attendance_20261229_144105.sql.gz`、`attendance_20261229_144149.sql.gz`、`attendance_20261229_144219.sql.gz`。
 - 新增 CCTH 站（EC2 `ccth-erp`，`18.177.165.166`）。品牌 CPA，Job Management 開。首次安裝到 `main-196d5d3`，資料庫只有 `superadmin` 和 `admin`。之後部署順序：CPA → CCTH → 補習社。
 - CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-da34eaa`。E.CPA debit note 匯款行距收窄。更新前備份 `attendance_20261229_062016.sql.gz`、`attendance_20261229_062103.sql.gz`。
 - CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-675a8ac`。E.CPA debit note 列印，Invoices 列表欄寬。更新前備份 `attendance_20261225_192852.sql.gz`、`attendance_20261225_192939.sql.gz`。
