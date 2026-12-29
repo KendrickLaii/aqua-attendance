@@ -9,6 +9,17 @@
 
 ---
 
+## 29/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+
+- E.CPA 列印的 Information for Remittance 行距收窄。Authorised signature 留在第一頁簽名線下面。
+- ABC 和 DRJ 的列印不變。已儲存的發票資料還在。
+
 ## 26/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。

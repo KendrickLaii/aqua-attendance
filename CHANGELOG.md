@@ -10,6 +10,7 @@
 
 ### 修正
 
+- **E.CPA debit note**：匯款資料行距收窄，Authorised signature 留在第一頁。ABC 列印不變。
 - **Invoices 列表欄寬**：CPA 不顯示 Staff 欄。Manual 標在發票編號下面。Status 和 Total 同一欄，上為狀態、下為金額。Actions 一列兩個按鈕。編號和金額不再折行。長 Team 名稱留在 Client 欄，不蓋住 Manual。Credit Notes 同一套。補習社仍顯示 Tutor 欄。
 - **Invoice Staff 與 Client**：名單來自 Staff Management 和 Client Management，按所選 Team 的 Scan locations 篩選。登記在別的 Team、但可在這個 Team 掃描的人會出現。`GET /api/units` 加 `scan_location_id`。
 - **Invoices 統計卡**：點 Paid 只留已付款的單。點 Bills、Invoice amount 或 Credit notes 回到全部。To collect 仍只留未收款的 Draft 和 Issued。
@@ -25,6 +26,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-675a8ac`。E.CPA debit note 列印，Invoices 列表欄寬。更新前備份 `attendance_20261225_192852.sql.gz`、`attendance_20261225_192939.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-187d395`。Shift 的 Start / End 加 24 小時時鐘。更新前備份 `attendance_20261221_072140.sql.gz`、`attendance_20261221_072228.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-5a82fd8`。Invoice 的 Staff、Client 按 Scan locations 篩選，統計卡可點選，Shift 時間鎖定 `HH:mm`，Policy Guide 第 1 節跟 Excel。更新前備份 `attendance_20261221_063311.sql.gz`、`attendance_20261221_063356.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-a88d149`。新 Credit note 保留 Price，Qty 乘 -1。舊單仍是負數 Price。更新前備份 `attendance_20261218_184843.sql.gz`、`attendance_20261218_184929.sql.gz`。
