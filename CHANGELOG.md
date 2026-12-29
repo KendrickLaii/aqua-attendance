@@ -26,20 +26,21 @@
 
 ### 部署
 
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-da34eaa`。E.CPA debit note 匯款行距收窄。更新前備份 `attendance_20261229_062016.sql.gz`、`attendance_20261229_062103.sql.gz`。
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-675a8ac`。E.CPA debit note 列印，Invoices 列表欄寬。更新前備份 `attendance_20261225_192852.sql.gz`、`attendance_20261225_192939.sql.gz`。
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-187d395`。Shift 的 Start / End 加 24 小時時鐘。更新前備份 `attendance_20261221_072140.sql.gz`、`attendance_20261221_072228.sql.gz`。
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-5a82fd8`。Invoice 的 Staff、Client 按 Scan locations 篩選，統計卡可點選，Shift 時間鎖定 `HH:mm`，Policy Guide 第 1 節跟 Excel。更新前備份 `attendance_20261221_063311.sql.gz`、`attendance_20261221_063356.sql.gz`。
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-a88d149`。新 Credit note 保留 Price，Qty 乘 -1。舊單仍是負數 Price。更新前備份 `attendance_20261218_184843.sql.gz`、`attendance_20261218_184929.sql.gz`。
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-168360e`，Alembic 069 → 070。Invoices 列表篩選、Credit note 連回原發票、Shift 改 24 小時制。更新前備份 `attendance_20261218_172239.sql.gz`、`attendance_20261218_172337.sql.gz`。
-- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-acfb5ce`。ABC 與 DRJ 明細對齊，CPA Client 顯示 School & guardian，Emergency contact 改稱 Contact person。更新前備份 `attendance_20261214_123543.sql.gz`、`attendance_20261214_123629.sql.gz`。
-- CPA demo（`35.73.36.116`）更新到 `main-ba078dd`。All Timesheets 和 Approvals 的 Status 欄不再被備註撐寬。更新前備份 `attendance_20261210_212239.sql.gz`。補習社未更新。
-- CPA demo（`35.73.36.116`）更新到 `main-5d13e47`。Admin 的 Approvals 預設是 My teams，Job Management 表格的 Status 欄收窄。更新前備份 `attendance_20261210_210619.sql.gz`。補習社未更新。
-- CPA demo（`35.73.36.116`）更新到 `main-fa24b9c`。Approvals 的 Admin 切換不再擠在一起，空的輸入欄游標不再消失或變白。更新前備份 `attendance_20261210_203151.sql.gz`。補習社未更新。
-- CPA demo（`35.73.36.116`）更新到 `main-d77a836`。Approvals 表格改成跟 All Timesheets 同一套欄位。更新前備份 `attendance_20261210_200120.sql.gz`。補習社未更新。
-- CPA demo（`35.73.36.116`）更新到 `main-b954916`，Alembic 067 → 068。更新前備份 `attendance_20261210_191618.sql.gz`。示範的 demo.kenneth、demo.raymond、demo.david、demo.grace、demo.iris 職級已是管 Team，demo.may、demo.jason 不是。補習社未更新。
-- CPA demo（`35.73.36.116`）更新到 `main-4c330c4`，Alembic 062 → 067。手動複製的 compose 加了 `JOB_MANAGEMENT_ENABLED`，`.env` 設為 `true`；compose 和 `.env` 改之前已另存 `.bak_20261210_171456`。更新前備份 `attendance_20261210_172823.sql.gz`。之後用 `seed_job_demo.py --server` 載入 Job Management 示範，現有 4,744 個 Unit 和 19 個登入沒有改變。要刪除示範：`docker exec -w /app deploy-api-1 python seed_job_demo.py --remove --server`。補習社未更新。
-- `Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image。CPA demo 同補習社繼續拉本 repo `:main`。#M26 的切換前提已滿足，inventory 程式仍留在本 repo。
+- 新增 CCTH 站（EC2 `ccth-erp`，`18.177.165.166`）。品牌 CPA，Job Management 開。首次安裝到 `main-196d5d3`，資料庫只有 `superadmin` 和 `admin`。之後部署順序：CPA → CCTH → 補習社。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-da34eaa`。E.CPA debit note 匯款行距收窄。更新前備份 `attendance_20261229_062016.sql.gz`、`attendance_20261229_062103.sql.gz`。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-675a8ac`。E.CPA debit note 列印，Invoices 列表欄寬。更新前備份 `attendance_20261225_192852.sql.gz`、`attendance_20261225_192939.sql.gz`。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-187d395`。Shift 的 Start / End 加 24 小時時鐘。更新前備份 `attendance_20261221_072140.sql.gz`、`attendance_20261221_072228.sql.gz`。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-5a82fd8`。Invoice 的 Staff、Client 按 Scan locations 篩選，統計卡可點選，Shift 時間鎖定 `HH:mm`，Policy Guide 第 1 節跟 Excel。更新前備份 `attendance_20261221_063311.sql.gz`、`attendance_20261221_063356.sql.gz`。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-a88d149`。新 Credit note 保留 Price，Qty 乘 -1。舊單仍是負數 Price。更新前備份 `attendance_20261218_184843.sql.gz`、`attendance_20261218_184929.sql.gz`。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-168360e`，Alembic 069 → 070。Invoices 列表篩選、Credit note 連回原發票、Shift 改 24 小時制。更新前備份 `attendance_20261218_172239.sql.gz`、`attendance_20261218_172337.sql.gz`。
+- CPA（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-acfb5ce`。ABC 與 DRJ 明細對齊，CPA Client 顯示 School & guardian，Emergency contact 改稱 Contact person。更新前備份 `attendance_20261214_123543.sql.gz`、`attendance_20261214_123629.sql.gz`。
+- CPA（`35.73.36.116`）更新到 `main-ba078dd`。All Timesheets 和 Approvals 的 Status 欄不再被備註撐寬。更新前備份 `attendance_20261210_212239.sql.gz`。補習社未更新。
+- CPA（`35.73.36.116`）更新到 `main-5d13e47`。Admin 的 Approvals 預設是 My teams，Job Management 表格的 Status 欄收窄。更新前備份 `attendance_20261210_210619.sql.gz`。補習社未更新。
+- CPA（`35.73.36.116`）更新到 `main-fa24b9c`。Approvals 的 Admin 切換不再擠在一起，空的輸入欄游標不再消失或變白。更新前備份 `attendance_20261210_203151.sql.gz`。補習社未更新。
+- CPA（`35.73.36.116`）更新到 `main-d77a836`。Approvals 表格改成跟 All Timesheets 同一套欄位。更新前備份 `attendance_20261210_200120.sql.gz`。補習社未更新。
+- CPA（`35.73.36.116`）更新到 `main-b954916`，Alembic 067 → 068。更新前備份 `attendance_20261210_191618.sql.gz`。示範的 demo.kenneth、demo.raymond、demo.david、demo.grace、demo.iris 職級已是管 Team，demo.may、demo.jason 不是。補習社未更新。
+- CPA（`35.73.36.116`）更新到 `main-4c330c4`，Alembic 062 → 067。手動複製的 compose 加了 `JOB_MANAGEMENT_ENABLED`，`.env` 設為 `true`；compose 和 `.env` 改之前已另存 `.bak_20261210_171456`。更新前備份 `attendance_20261210_172823.sql.gz`。之後用 `seed_job_demo.py --server` 載入 Job Management 示範，現有 4,744 個 Unit 和 19 個登入沒有改變。要刪除示範：`docker exec -w /app deploy-api-1 python seed_job_demo.py --remove --server`。補習社未更新。
+- `Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image。CPA 同補習社繼續拉本 repo `:main`。#M26 的切換前提已滿足，inventory 程式仍留在本 repo。
 - 部署步驟寫進 `.cursor/skills/deploy-attendance/SKILL.md`。GitHub Actions 仍然只推 image，不自動 SSH 上機。
 - `backup.sh` 同時打包上傳圖片（`uploads_<timestamp>.tar.gz`，經 `api` 容器），保留最近 14 份；`restore.sh` 可帶第二個參數還原圖片（#M25）。
 - API 和 Web image 加 `HEALTHCHECK`（API 打 `/api/health`，start-period 60 秒蓋過 `alembic upgrade head`）。放在 image 入面，正式機手動複製的 compose 不用改（#M1 部分）。API 仍以 root 執行，見 §5 #M2 的 `chown` 步驟。
@@ -95,7 +96,7 @@
 - CPA debit note 嘅 Remark 1 改為印喺明細表第一行（喺描述欄，計入最少行數，表格高度不變），Remark 2 仍然喺表下面。新收條頁 Amount 欄前綴跟所選發票幣種符號，唔再寫死 `HK$`。
 
 - **CPA 學費發票**：品牌 registry 加 `manualInvoiceDefaultLines`、`manualInvoiceMaxLines`、`invoicePrintTemplate`。手動發票開單行數跟品牌（aqua 仍然 1 行、最多 5 行；cpa 1 行、最多 100 行）。`APP_BRAND=cpa` 時手打發票編號上限由 999999 放到 PostgreSQL INTEGER 上限 2147483647，可以入 `202611001` 呢類 YYYYMM####；aqua 上限不變。cpa 列印改用 DRJ debit note（信頭同頁尾係 SVG）；aqua 列印模板不變。退款單兩邊都用原本版面。
-- **Per-server 品牌（runtime theming）**：API 新增 env `APP_BRAND`（預設 `aqua`）與公開端點 `GET /api/branding` → `{"brand": "<key>"}`；web 新增 `src/config/brands.ts` registry（`title`／`loginTitle`／`footerName`／`logo`／`primaryColor`／`hiddenRoutes`／`terms`／`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`／`invoicePrintTemplate`）同 `useBranding` composable（fetch 一次、失敗落返 `aqua`），套用至分頁標題、navbar 標題／logo、登入頁標題、頁尾名、可選 primary 色覆寫、`hiddenRoutes` 側欄過濾＋router guard 導 dashboard。`aqua` 品牌所有覆寫係 no-op，畫面同之前完全一樣；demo 機設 `APP_BRAND=cpa`（內容暫為 placeholder）。
+- **Per-server 品牌（runtime theming）**：API 新增 env `APP_BRAND`（預設 `aqua`）與公開端點 `GET /api/branding` → `{"brand": "<key>"}`；web 新增 `src/config/brands.ts` registry（`title`／`loginTitle`／`footerName`／`logo`／`primaryColor`／`hiddenRoutes`／`terms`／`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`／`invoicePrintTemplate`）同 `useBranding` composable（fetch 一次、失敗落返 `aqua`），套用至分頁標題、navbar 標題／logo、登入頁標題、頁尾名、可選 primary 色覆寫、`hiddenRoutes` 側欄過濾＋router guard 導 dashboard。`aqua` 品牌所有覆寫係 no-op，畫面同之前完全一樣；CPA 設 `APP_BRAND=cpa`（內容暫為 placeholder）。
 
 ### 變更
 

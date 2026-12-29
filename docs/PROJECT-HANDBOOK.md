@@ -312,7 +312,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `INVENTORY_ALERTS_ENABLED` | `true` | 低庫存提示 loop 開關；要 `INVENTORY_ENABLED` 都係 true 先生效 |
 | `INVENTORY_INVOICE_OVERDUE_DAYS` | `30` | Inventory 發票過期日數 |
 | `INVENTORY_ALERT_INTERVAL_HOURS` | `24` | 庫存提示 loop 間隔（小時） |
-| `JOB_MANAGEMENT_ENABLED` | `false` | Job Management runtime flag（§1.16）；`/api/features` 回 `job_management`。只在 CPA demo 開 |
+| `JOB_MANAGEMENT_ENABLED` | `false` | Job Management runtime flag（§1.16）；`/api/features` 回 `job_management`。CPA 和 CCTH 開 |
 
 **Web** (`apps/web/.env`)：`VITE_ATTENDANCE_API_URL` = `http://localhost:8000/api`（生產 image 在 build 時烘焙）
 
@@ -637,7 +637,7 @@ API（AdminOnly，仍受 `INVENTORY_ENABLED` 把關）：
 
 ### 1.15 品牌（Per-server Brand）
 
-同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，用字同版面嘅覆寫對 aqua 係 no-op；標誌係盈達。demo 機設 `APP_BRAND=cpa`（用字仍然係 placeholder）。補習社（`aqua`）側欄、登入頁、載入畫面同瀏覽器圖示用盈達標誌（`apps/web/public/brands/yingda-logo.png`）。CPA 側欄同登入頁仍然用 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`）。`index.html` 載入畫面同未載入品牌前的圖示係盈達；CPA 要等 `GET /api/branding` 返回先換成 E。手機 app 的 icon、splash 同登入標誌跟 `EXPO_PUBLIC_APP_VARIANT`：`aqua` 用盈達（`apps/mobile/assets/logo-aqua.png`），`cpa` 用 E（`apps/mobile/assets/logo.png`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
+同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，用字同版面嘅覆寫對 aqua 係 no-op；標誌係盈達。CPA 和 CCTH 設 `APP_BRAND=cpa`（用字仍然係 placeholder）。補習社（`aqua`）側欄、登入頁、載入畫面同瀏覽器圖示用盈達標誌（`apps/web/public/brands/yingda-logo.png`）。CPA 側欄同登入頁仍然用 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`）。`index.html` 載入畫面同未載入品牌前的圖示係盈達；CPA 要等 `GET /api/branding` 返回先換成 E。手機 app 的 icon、splash 同登入標誌跟 `EXPO_PUBLIC_APP_VARIANT`：`aqua` 用盈達（`apps/mobile/assets/logo-aqua.png`），`cpa` 用 E（`apps/mobile/assets/logo.png`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
 
 ### 1.16 Job Management（CPA 工時）
 
@@ -838,11 +838,11 @@ Windows 無 OpenSSL：使用 WSL/Git Bash，或 PowerShell：
 | `SECRET_KEY` / `QR_SECRET` | 兩組 `openssl rand -hex 32` |
 | `CORS_ORIGINS` | `https://app.yourdomain.com` |
 | `INVENTORY_ENABLED` | （可選，預設 `false`）Inventory 已在測試機同本地關掉，之後會移除（§5 #L13）。生產維持唔設 |
-| `JOB_MANAGEMENT_ENABLED` | （可選，預設 `false`）只在 CPA demo 設 `true`。手工複製的 compose 要先在 `api.environment` 加 `JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}`（§1.16） |
+| `JOB_MANAGEMENT_ENABLED` | （可選，預設 `false`）CPA 和 CCTH 設 `true`。手工複製的 compose 要先在 `api.environment` 加 `JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}`（§1.16） |
 
 API 會把上傳圖片寫進 Docker volume `uploads`（container 內 `/data/uploads`）。重新套用 `docker-compose.prod.yml` 後才會掛上；未掛 volume 則下次佈署圖會消失。
 
-> ⚠️ **出勤兩台都是手工複製**（`~/aqua-attendance/deploy`）：CPA demo `Ubuntu-Aqua-Attendance-Demo`（`35.73.36.116`）同補習社 `Ubuntu-Aqua-Attendance`（`57.180.114.85`）。`update.sh` 只 pull 本 repo 的 `:main` image，不會更新 compose。`Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image，不再部署本 repo。`INVENTORY_ENABLED` 預設 `false`。驗證：`curl -s http://localhost/api/features`。
+> ⚠️ **出勤三台都是手工複製**（`~/aqua-attendance/deploy`）：CPA `Ubuntu-Aqua-Attendance-Demo`（`35.73.36.116`）、CCTH `ccth-erp`（`18.177.165.166`）、補習社 `Ubuntu-Aqua-Attendance`（`57.180.114.85`）。`update.sh` 只 pull 本 repo 的 `:main` image，不會更新 compose。`Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image，不再部署本 repo。`INVENTORY_ENABLED` 預設 `false`。CCTH 是 CPA 品牌，`APP_BRAND=cpa`，`JOB_MANAGEMENT_ENABLED=true`，資料庫與 CPA 分開。部署順序：CPA → CCTH → 補習社。驗證：`curl -s http://localhost/api/features`。
 
 **僅用 IP（無域名）**：`APP_DOMAIN` 與 `API_DOMAIN` 都設為公開 IP。Caddy 會將 `/api/*` 導到 API，其餘導到 Web。
 
@@ -879,7 +879,7 @@ docker compose -f docker-compose.prod.yml --env-file .env ps
 docker compose -f docker-compose.prod.yml --env-file .env exec api python seed.py
 ```
 
-產生 `admin` / `superadmin` 與範例 units。**立即修改密碼**。
+產生 `admin` / `superadmin` 與範例 units。只要兩個登入帳號時用 `python seed.py --users-only`。**立即修改密碼**。
 
 若要全新開始（migration + seed），使用 `reset-db.sh`（破壞性）。
 
@@ -1174,7 +1174,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 - **位置**：`apps/api/Dockerfile`
 - **問題**：無 `USER`。
-- **注意**：兩台機現有 `uploads` volume 內的檔案都是 root 擁有。直接加 `USER` 會令上傳失敗。
+- **注意**：三台機現有 `uploads` volume 內的檔案都是 root 擁有。直接加 `USER` 會令上傳失敗。
 - **建議**：加非 root user 時，部署前先在每台機跑一次 `docker compose -f docker-compose.prod.yml exec api chown -R <uid>:<gid> /data/uploads`，再拉新 image。
 
 #### #M3 無日誌 / 監控 / 追蹤
@@ -1189,6 +1189,18 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 - **現況**：已改善（分頁讀取 + 上限 `CSV_EXPORT_MAX_ROWS`），但 `StringIO` 仍會佔用與資料量成正比的記憶體。
 - **建議**：改為逐頁 yield 寫入 generator，真正串流。
 
+#### #M31 手機 CPA APK 仍指向 CPA 站 `35.73.36.116`
+
+- **位置**：`apps/mobile` 的 `preview-cpa`／`production-cpa`
+- **問題**：CCTH（`18.177.165.166`）已是另一個 CPA 品牌站，但 CPA APK 仍連 `35.73.36.116`。
+- **建議**：若 CCTH 也要用手機掃描，另做一套 APK 或讓用戶在說明頁選站。未改之前不要把現有 CPA APK 改指向 CCTH。
+
+#### #M30 空資料庫無法一次跑完 migration 058
+
+- **位置**：`apps/api/alembic/versions/057_invoice_job_options.py`、`058_team_scope.py`
+- **問題**：057 寫入沒有 Team 的發票 Job 名稱。058 在沒有任何 Team 時不會把這些列抄到 Team，接著把 `location_id` 改成必填，空庫會失敗，API 起不來。
+- **建議**：058 在沒有 Team 時刪掉或略過 `location_id` 仍是空的目錄列。修好前，空庫要先升到 057，清掉這些列，再升到 head。
+
 #### #M27 換圖／Remove 唔會刪舊上傳檔
 
 - **位置**：`apps/api/app/routers/uploads.py`、Docker volume `uploads`
@@ -1199,7 +1211,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 - **位置**：inventory 全部程式碼（`apps/api/app/{models,routers,schemas,services}/inventory*.py`、`tests/test_inventory*.py`、`seed_inventory.py`、`apps/web/src/{pages,components}/attendance/inventory/`、`apps/web/src/api/attendance/inventory*.ts`、`start-inventory.ps1`、§1.14）
 - **問題**：2026-11-12 起 inventory 改喺新 repo `KendrickLaii/aqua-erp-suite` 開發（從 `07f1753` 複製，連 history）。本 repo 只做 attendance。程式仍然留住，未刪。
-- **現況（2026-12-03）**：`Ubuntu-testing-deploy` 已經改拉 `aqua-erp-suite` 的 image。CPA（`Ubuntu-Aqua-Attendance-Demo`，`35.73.36.116`）同補習社（`Ubuntu-Aqua-Attendance`，`57.180.114.85`）繼續拉本 repo 的 `:main`。Inventory 新功能只在 `aqua-erp-suite` 做，本 repo 不加不改。
+- **現況（2026-12-03）**：`Ubuntu-testing-deploy` 已經改拉 `aqua-erp-suite` 的 image。CPA（`Ubuntu-Aqua-Attendance-Demo`，`35.73.36.116`）、CCTH（`ccth-erp`，`18.177.165.166`）同補習社（`Ubuntu-Aqua-Attendance`，`57.180.114.85`）繼續拉本 repo 的 `:main`。Inventory 新功能只在 `aqua-erp-suite` 做，本 repo 不加不改。
 - **建議**：開 `refactor/remove-inventory` 分支移除程式碼。**保留** migration 042–055（中間夾住 attendance 嘅 050，正式機 DB 已到 055），DB 表亦暫留；要 drop 表另開 migration，先備份。連帶要改：`services/doc_numbers.py`（用 `InventoryCounter`，先確認無其他用途）、`tests/conftest.py`（`enable_inventory`、`mirror_warehouse`）、`tests/test_feature_flags.py`、`/api/features` 同 `useFeatureFlags`、`config.py` 嘅 `INVENTORY_*`、`main.py` alerts loop、`useInventoryLinePicker.ts`、`styles.scss` inventory 樣式、側欄 Inventory 群組、`models/__init__.py`。（2026-11-12 記錄，待做）
 
 ### 🟡 Medium — 安全與架構

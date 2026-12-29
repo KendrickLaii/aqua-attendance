@@ -36,9 +36,9 @@
 - 給用戶一眼看懂。一句寫結果，下一句才寫限制或例外。不寫程式怎樣判斷，不寫欄位名稱。
 - 用書面語。不用粵語口語，例如不用「嘅、唔、嚟、咗、係、嗰」。
 - 畫面上看得到的名稱用英文，跟該品牌側欄和按鈕一致。CPA 例子：Invoice、Shift、Team、Client、Service、Generate、Draft、Issue。補習社例子：Invoice、Shift、Location、Student、Course、Generate。句子其餘部分仍用中文。
-- 標題不要加【正式機】或【測試機】。檔頭的兩條網址保留：CPA 是 `http://35.73.36.116`，補習社是 `http://57.180.114.85`。
+- 標題不要加【正式機】或【測試機】。檔頭的三條網址保留：CPA 是 `http://35.73.36.116`，CCTH 是 `http://18.177.165.166`，補習社是 `http://57.180.114.85`。
 - 同一日只有一個 `## DD/MM/YYYY`。當天再有改動就加進這一段，不要再開一個同日期。
-- `###` 只用側欄上的短名，例如「Invoices」「Shifts」「改登入密碼」。做法、限制、例外只寫在 `-` 條列。每個題下面放該頁網址，網址前面標 **CPA** 或 **補習社**。兩邊都有就兩條都標，例如 `**CPA** http://35.73.36.116/attendance/invoices`。
+- `###` 只用側欄上的短名，例如「Invoices」「Shifts」「改登入密碼」。做法、限制、例外只寫在 `-` 條列。每個題下面放該頁網址，網址前面標 **CPA**、**CCTH** 或 **補習社**。CPA 和 CCTH 畫面用字相同。三邊都有就三條都標，例如 `**CPA** http://35.73.36.116/attendance/invoices`。
 - 寫之前先對已有句子。新改動如果取代舊說法，改掉或刪掉舊句，只留最新的。舊日期的公告不必整篇重寫。
 - 改動會影響已經在用的畫面、列印或已儲存的資料時，回覆和公告都要列出影響：哪一頁少了或多了什麼、列印變成怎樣、舊資料還在不在。不要只寫新功能。改動越大，越要先講會動到哪裡。
 - 每次公告在日期下面先寫一句：更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
@@ -51,7 +51,7 @@
 
 - 使用者說部署時，先讀 `.cursor/skills/deploy-attendance/SKILL.md` 再連線。不要只找 SSH config。
 - **push 到 `main` 只會經 GitHub Actions 推 image。** 網站要在伺服器跑 `update.sh` 才會換版。
-- CPA demo `Ubuntu-Aqua-Attendance-Demo`（`35.73.36.116`）先更新。補習社 `Ubuntu-Aqua-Attendance`（`57.180.114.85`）先 `./backup.sh` 再更新。兩台都是 `~/aqua-attendance/deploy` 的手動複製，拉本 repo `:main`。
+- CPA `Ubuntu-Aqua-Attendance-Demo`（`35.73.36.116`）先更新。CCTH `ccth-erp`（`18.177.165.166`）第二。補習社 `Ubuntu-Aqua-Attendance`（`57.180.114.85`）先 `./backup.sh` 再更新，放最後。三台都是 `~/aqua-attendance/deploy` 的手動複製，拉本 repo `:main`。CCTH 用 `C:\Users\Kendrick\Desktop\gold-key\ccth-erp-key.pem`，Lightsail 用原本那把 Lightsail 金鑰。
 - `Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite`，不要對它部署本 repo。
 - 只給單一網站的功能用 runtime flag（見 `/api/features`、`useFeatureFlags`），不要用 build-time `VITE_*` 變數。
 
