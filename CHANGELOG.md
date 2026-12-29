@@ -26,6 +26,7 @@
 
 ### 部署
 
+- CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-da34eaa`。E.CPA debit note 匯款行距收窄。更新前備份 `attendance_20261229_062016.sql.gz`、`attendance_20261229_062103.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-675a8ac`。E.CPA debit note 列印，Invoices 列表欄寬。更新前備份 `attendance_20261225_192852.sql.gz`、`attendance_20261225_192939.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-187d395`。Shift 的 Start / End 加 24 小時時鐘。更新前備份 `attendance_20261221_072140.sql.gz`、`attendance_20261221_072228.sql.gz`。
 - CPA demo（`35.73.36.116`）和補習社（`57.180.114.85`）更新到 `main-5a82fd8`。Invoice 的 Staff、Client 按 Scan locations 篩選，統計卡可點選，Shift 時間鎖定 `HH:mm`，Policy Guide 第 1 節跟 Excel。更新前備份 `attendance_20261221_063311.sql.gz`、`attendance_20261221_063356.sql.gz`。
