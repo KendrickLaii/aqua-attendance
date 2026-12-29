@@ -25,8 +25,10 @@
 ### Invoices
 
 **CPA** http://35.73.36.116/attendance/invoices
+**CCTH** http://18.177.165.166/attendance/invoices
 
 - E.CPA 列印的 Information for Remittance 行距收窄。Authorised signature 留在第一頁簽名線下面。
+- E.CPA 列印的簽名線加長。公司名靠左，Authorised signature 靠右。
 - ABC 和 DRJ 的列印不變。已儲存的發票資料還在。
 
 ## 26/12/2026

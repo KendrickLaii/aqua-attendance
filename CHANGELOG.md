@@ -11,6 +11,7 @@
 ### 修正
 
 - **E.CPA debit note**：匯款資料行距收窄，Authorised signature 留在第一頁。ABC 列印不變。
+- **E.CPA debit note 簽名**：簽名線加長。公司名靠左，Authorised signature 靠右。ABC 列印不變。
 - **Invoices 列表欄寬**：CPA 不顯示 Staff 欄。Manual 標在發票編號下面。Status 和 Total 同一欄，上為狀態、下為金額。Actions 一列兩個按鈕。編號和金額不再折行。長 Team 名稱留在 Client 欄，不蓋住 Manual。Credit Notes 同一套。補習社仍顯示 Tutor 欄。
 - **Invoice Staff 與 Client**：名單來自 Staff Management 和 Client Management，按所選 Team 的 Scan locations 篩選。登記在別的 Team、但可在這個 Team 掃描的人會出現。`GET /api/units` 加 `scan_location_id`。
 - **Invoices 統計卡**：點 Paid 只留已付款的單。點 Bills、Invoice amount 或 Credit notes 回到全部。To collect 仍只留未收款的 Draft 和 Issued。
