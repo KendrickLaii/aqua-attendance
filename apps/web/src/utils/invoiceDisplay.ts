@@ -162,9 +162,9 @@ export function invoiceLinesEditable(status: string): boolean {
   return status === 'draft' || status === 'issued'
 }
 
-export function billingLabel(unit: string): string {
+export function billingLabel(unit: string, cpa = false): string {
   if (unit === 'per_session')
-    return 'Per class'
+    return cpa ? 'One-off' : 'Per class'
   if (unit === 'yearly')
     return 'Yearly'
   if (unit === 'manual')
@@ -208,6 +208,28 @@ export function invoicePeriodLabel(invoice: TuitionInvoice): string {
     return invoice.period_start
 
   return `${invoice.period_start} – ${invoice.period_end}`
+}
+
+function monthYear(isoDate: string): string {
+  const [year, month] = isoDate.split('-')
+
+  return `${month}/${year}`
+}
+
+/** CPA detail period: "12/2026". */
+export function invoicePeriodMonthLabel(invoice: TuitionInvoice): string {
+  const start = monthYear(invoice.period_start)
+  const end = monthYear(invoice.period_end)
+
+  return start === end ? start : `${start} – ${end}`
+}
+
+/** CPA detail receipt: "Paid, Receipt no. R261217"; '' without a receipt. */
+export function invoiceReceiptLabel(invoice: TuitionInvoice): string {
+  if (!invoice.receipt_no)
+    return ''
+
+  return `${invoiceStatusLabel[invoice.status] ?? invoice.status}, Receipt no. ${invoice.receipt_no}`
 }
 
 /** Printed invoice date: issue_date, otherwise the billing period start. */

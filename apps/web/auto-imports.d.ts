@@ -258,7 +258,9 @@ declare global {
   const invoiceMonthLabel: typeof import('./src/utils/printTuitionInvoice')['invoiceMonthLabel']
   const invoiceOpenedBy: typeof import('./src/utils/invoiceDisplay')['invoiceOpenedBy']
   const invoicePeriodLabel: typeof import('./src/utils/invoiceDisplay')['invoicePeriodLabel']
+  const invoicePeriodMonthLabel: typeof import('./src/utils/invoiceDisplay')['invoicePeriodMonthLabel']
   const invoicePrintHeaderFromLocation: typeof import('./src/utils/invoiceDisplay')['invoicePrintHeaderFromLocation']
+  const invoiceReceiptLabel: typeof import('./src/utils/invoiceDisplay')['invoiceReceiptLabel']
   const invoiceStatusColor: typeof import('./src/utils/invoiceDisplay')['invoiceStatusColor']
   const invoiceStatusFilters: typeof import('./src/utils/invoiceDisplay')['invoiceStatusFilters']
   const invoiceStatusLabel: typeof import('./src/utils/invoiceDisplay')['invoiceStatusLabel']
@@ -966,7 +968,9 @@ declare module 'vue' {
     readonly invoiceMonthLabel: UnwrapRef<typeof import('./src/utils/printTuitionInvoice')['invoiceMonthLabel']>
     readonly invoiceOpenedBy: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceOpenedBy']>
     readonly invoicePeriodLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoicePeriodLabel']>
+    readonly invoicePeriodMonthLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoicePeriodMonthLabel']>
     readonly invoicePrintHeaderFromLocation: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoicePrintHeaderFromLocation']>
+    readonly invoiceReceiptLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceReceiptLabel']>
     readonly invoiceStatusColor: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusColor']>
     readonly invoiceStatusFilters: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusFilters']>
     readonly invoiceStatusLabel: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['invoiceStatusLabel']>

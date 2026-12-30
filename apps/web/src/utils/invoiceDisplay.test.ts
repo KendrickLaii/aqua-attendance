@@ -20,6 +20,8 @@ import {
   invoiceListDate,
   invoiceOpenedBy,
   invoicePeriodLabel,
+  invoicePeriodMonthLabel,
+  invoiceReceiptLabel,
   invoiceStatusTotals,
   invoiceStudentLabel,
   isChargeInvoice,
@@ -158,6 +160,13 @@ describe('invoiceDisplay', () => {
     assert.equal(billingLabel('monthly'), 'Monthly')
   })
 
+  it('labels per-session billing as One-off for CPA', () => {
+    assert.equal(billingLabel('per_session', true), 'One-off')
+    assert.equal(billingLabel('yearly', true), 'Yearly')
+    assert.equal(billingLabel('monthly', true), 'Monthly')
+    assert.equal(billingLabel('manual', true), 'Manual')
+  })
+
   it('formats line quantities by billing unit', () => {
     assert.equal(formatInvoiceQty(line({ billing_unit: 'per_session', quantity: 1 })), '1 session')
     assert.equal(formatInvoiceQty(line({ billing_unit: 'per_session', quantity: 8 })), '8 sessions')
@@ -183,6 +192,17 @@ describe('invoiceDisplay', () => {
     assert.equal(invoicePeriodLabel(invoice({ period_end: '2026-09-01' })), '2026-09-01')
     assert.equal(invoiceOpenedBy(invoice()), 'Ada')
     assert.equal(invoiceOpenedBy(invoice({ staff_name: '  ' })), '')
+  })
+
+  it('labels the billed period as month and year', () => {
+    assert.equal(invoicePeriodMonthLabel(invoice({ period_start: '2026-12-01', period_end: '2026-12-31' })), '12/2026')
+    assert.equal(invoicePeriodMonthLabel(invoice({ period_end: '2026-09-01' })), '09/2026')
+    assert.equal(invoicePeriodMonthLabel(invoice({ period_end: '2027-01-31' })), '09/2026 – 01/2027')
+  })
+
+  it('labels the receipt with the bill status', () => {
+    assert.equal(invoiceReceiptLabel(invoice({ status: 'paid', receipt_no: 'R261217' })), 'Paid, Receipt no. R261217')
+    assert.equal(invoiceReceiptLabel(invoice()), '')
   })
 
   it('reads line month labels as a billing period', () => {

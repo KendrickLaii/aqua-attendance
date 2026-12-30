@@ -14,6 +14,8 @@ import {
   invoiceLinesEditable,
   invoiceOpenedBy,
   invoicePeriodLabel,
+  invoicePeriodMonthLabel,
+  invoiceReceiptLabel,
   invoiceStatusColor,
   invoiceStatusLabel,
   invoiceStudentLabel,
@@ -232,7 +234,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                 @click="emit('sort', 'total')"
               >
                 <span class="sort-label">
-                  Status / Total
+                  {{ isCpa ? 'Total / Status' : 'Status / Total' }}
                   <VIcon
                     :icon="sortIconFor(sort, 'total')"
                     size="14"
@@ -299,7 +301,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                     Manual
                   </VChip>
                   <div
-                    v-if="invoice.receipt_no"
+                    v-if="invoice.receipt_no && !isCpa"
                     class="text-caption text-medium-emphasis"
                   >
                     {{ invoice.receipt_no }}
@@ -347,7 +349,10 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                   </div>
                 </td>
                 <td class="col-status-total text-end">
-                  <div class="status-total">
+                  <div
+                    class="status-total"
+                    :class="{ 'status-total--amount-first': isCpa }"
+                  >
                     <VChip
                       size="x-small"
                       label
@@ -458,13 +463,22 @@ function invoiceListWhen(invoice: TuitionInvoice) {
               >
                 <td :colspan="detailColspan">
                   <div class="invoice-slip">
-                    <div class="invoice-slip__meta">
+                    <div
+                      class="invoice-slip__meta"
+                      :class="{ 'invoice-slip__meta--receipt': isCpa && invoice.receipt_no }"
+                    >
+                      <span
+                        v-if="isCpa && invoice.receipt_no"
+                        class="invoice-slip__receipt"
+                      >
+                        {{ invoiceReceiptLabel(invoice) }}
+                      </span>
                       <span>
                         {{ invoice.kind === 'manual'
                           ? 'Manual invoice — lines were typed when it was issued.'
                           : 'Prices were copied when this bill was made. Changing the class later does not change issued or paid bills.' }}
                       </span>
-                      <span>Period: {{ invoicePeriodLabel(invoice) }}</span>
+                      <span>Period: {{ isCpa ? invoicePeriodMonthLabel(invoice) : invoicePeriodLabel(invoice) }}</span>
                       <span v-if="invoice.source_invoice_no">
                         Original invoice: {{ invoice.source_invoice_no }}
                       </span>
@@ -486,8 +500,8 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                       <thead>
                         <tr>
                           <th>{{ t('Class') }}</th>
-                          <th>Teacher</th>
-                          <th>How billed</th>
+                          <th>{{ isCpa ? 'Staff' : 'Teacher' }}</th>
+                          <th>{{ isCpa ? 'Billing' : 'How billed' }}</th>
                           <th>Calculation</th>
                           <th class="text-end">
                             Amount
@@ -514,7 +528,7 @@ function invoiceListWhen(invoice: TuitionInvoice) {
                               variant="tonal"
                               label
                             >
-                              {{ billingLabel(line.billing_unit) }}
+                              {{ billingLabel(line.billing_unit, isCpa) }}
                             </VChip>
                           </td>
                           <td class="text-medium-emphasis tabular-nums">
@@ -713,6 +727,10 @@ function invoiceListWhen(invoice: TuitionInvoice) {
   gap: 4px;
 }
 
+.status-total--amount-first .status-total__amount {
+  order: -1;
+}
+
 .invoice-actions {
   display: grid;
   grid-template-columns: repeat(2, auto);
@@ -813,6 +831,32 @@ th.sortable:hover {
   color: rgba(var(--v-theme-on-surface), 0.64);
   font-size: 0.75rem;
   line-height: 1.4;
+}
+
+// Inline flow keeps the receipt in the top-right corner while later lines use the full width.
+.invoice-slip__meta--receipt {
+  display: flow-root;
+  margin-block-end: 2px;
+
+  > span:not(.invoice-slip__receipt) {
+    display: inline-block;
+    margin-block-end: 8px;
+    margin-inline-end: 16px;
+    vertical-align: top;
+  }
+}
+
+.invoice-slip__receipt {
+  float: inline-end;
+  max-inline-size: 50%;
+  margin-block-end: 8px;
+  margin-inline-start: 16px;
+  color: rgba(var(--v-theme-on-surface), 0.87);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 .invoice-lines {
