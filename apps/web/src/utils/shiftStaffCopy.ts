@@ -3,6 +3,21 @@
 export const STAFF_SHIFT_LOGIN_HINT =
   '員工編號就係個人資料上嗰個 code。PIN 由辦公室產生。交咗申請之後要等管理員確認，先會入正式更表。'
 
+export const STAFF_EMPLOYEE_ID_LOGIN_HINT =
+  '用 Employee ID 同 PIN 登入，兩樣都由辦公室提供。'
+
+export const STAFF_EMPLOYEE_ID_PIN_HINT =
+  '員工用 Employee ID 同 PIN 登入員工頁。PIN 只顯示一次。'
+
+export const STAFF_EMPLOYEE_ID_MISSING_HINT =
+  '先填好並儲存 Employee ID，然後先可以產生 PIN。'
+
+export const STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT =
+  '呢位員工已經有 PIN，但未填 Employee ID，暫時登入唔到。填好並儲存之後就可以用返原本嘅 PIN。'
+
+export const STAFF_EMPLOYEE_ID_CLEARING_HINT =
+  '清走 Employee ID 再儲存，呢位員工就會登入唔到。'
+
 export const STAFF_SHIFT_WEEK_HINT =
   'Confirmed 嘅更唔可以自己改。撳 Request 交申請，要等辦公室 Approve，先會變成正式更。'
 

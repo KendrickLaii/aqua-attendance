@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
+import { loadBranding, useBranding } from '@/composables/useBranding'
+import { loadFeatureFlags, useFeatureFlags } from '@/composables/useFeatureFlags'
 import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import ShiftWeekGrid from '@/components/attendance/shifts/ShiftWeekGrid.vue'
 import {
@@ -21,6 +23,7 @@ import {
 } from '@/api/attendance/staffShifts'
 import { formatApiError } from '@/utils/formatApiDetail'
 import {
+  STAFF_EMPLOYEE_ID_LOGIN_HINT,
   STAFF_SHIFT_LOGIN_HINT,
   STAFF_SHIFT_REJECTED_HINT,
   STAFF_SHIFT_REQUEST_DAY_HINT,
@@ -50,6 +53,32 @@ definePage({
 })
 
 const token = useStaffShiftToken()
+const route = useRoute()
+const router = useRouter()
+const { brand } = useBranding()
+const { featureFlags } = useFeatureFlags()
+const usesEmployeeId = computed(() => brand.value.key === 'cpa')
+const hasJobNav = computed(() => usesEmployeeId.value && featureFlags.value.jobManagement)
+
+const brandReady = ref(false)
+
+loadBranding().finally(() => {
+  brandReady.value = true
+})
+loadFeatureFlags()
+
+const jobViews = [
+  { view: 'guide', title: 'Policy Guide', icon: 'ri-compass-3-line', page: defineAsyncComponent(() => import('@/pages/attendance/job-management/guide.vue')) },
+  { view: 'timesheet', title: 'Daily Timesheet', icon: 'ri-calendar-check-line', page: defineAsyncComponent(() => import('@/pages/attendance/job-management/my-timesheet.vue')) },
+  { view: 'dashboard', title: 'Summary Dashboard', icon: 'ri-bar-chart-box-line', page: defineAsyncComponent(() => import('@/pages/attendance/job-management/dashboard.vue')) },
+]
+
+const jobView = computed(() => (hasJobNav.value ? jobViews.find(v => v.view === route.query.view) : undefined))
+
+function openView(view?: string) {
+  router.push({ query: view ? { view } : {} })
+}
+
 const me = ref<StaffShiftMe | null>(null)
 const loginForm = reactive({ code: '', pin: '' })
 const showPin = ref(false)
@@ -181,11 +210,12 @@ async function handleLogin() {
   loginBusy.value = true
   loginError.value = ''
   try {
+    await Promise.all([loadBranding(), loadFeatureFlags()])
     me.value = await loginStaffShift(loginForm.code.trim(), loginForm.pin.trim())
     await loadWeek()
   }
   catch (e) {
-    loginError.value = formatApiError(e, 'Login failed. Check your staff code and PIN.')
+    loginError.value = formatApiError(e, `Login failed. Check your ${usesEmployeeId.value ? 'Employee ID' : 'staff code'} and PIN.`)
   }
   finally {
     loginBusy.value = false
@@ -195,6 +225,9 @@ async function handleLogin() {
 async function handleLogout() {
   await logoutStaffShift()
   me.value = null
+  loginForm.pin = ''
+  if (route.query.view)
+    router.replace({ query: {} })
   shifts.value = []
   teamStaff.value = []
   teamShifts.value = []
@@ -326,11 +359,59 @@ async function cancelRequest(id: string) {
 <template>
   <div
     class="d-flex justify-center pa-4"
+    :class="{ 'portal-shell': me && hasJobNav }"
     style="min-height: 100vh; background: rgb(var(--v-theme-background))"
   >
-    <div style="width: 100%; max-width: 1180px">
+    <nav
+      v-if="me && hasJobNav"
+      class="portal-nav"
+      aria-label="Staff navigation"
+    >
+      <VBtn
+        class="portal-nav-main"
+        prepend-icon="ri-timer-line"
+        :variant="jobView ? 'flat' : 'tonal'"
+        :color="jobView ? 'primary' : undefined"
+        :aria-current="jobView ? 'true' : undefined"
+        @click="jobView || openView('timesheet')"
+      >
+        Job Management
+      </VBtn>
       <div
-        v-if="!me"
+        v-if="jobView && me.has_timesheet_access"
+        class="portal-subnav"
+      >
+        <VBtn
+          v-for="item in jobViews"
+          :key="item.view"
+          size="small"
+          :prepend-icon="item.icon"
+          :variant="item.view === jobView.view ? 'tonal' : 'text'"
+          :color="item.view === jobView.view ? 'primary' : undefined"
+          :aria-current="item.view === jobView.view ? 'page' : undefined"
+          @click="openView(item.view)"
+        >
+          {{ item.title }}
+        </VBtn>
+      </div>
+      <VBtn
+        class="portal-nav-main"
+        prepend-icon="ri-calendar-schedule-line"
+        :variant="jobView ? 'tonal' : 'flat'"
+        :color="jobView ? undefined : 'primary'"
+        :aria-current="jobView ? undefined : 'page'"
+        @click="openView(undefined)"
+      >
+        Shift
+      </VBtn>
+    </nav>
+
+    <div
+      class="portal-body"
+      :style="{ maxWidth: jobView ? '1400px' : '1180px' }"
+    >
+      <div
+        v-if="!me && brandReady"
         class="d-flex align-center justify-center"
         style="min-height: calc(100vh - 32px)"
       >
@@ -344,13 +425,13 @@ async function cancelRequest(id: string) {
               icon="ri-calendar-schedule-line"
               class="me-2"
             />
-            My shifts
+            {{ hasJobNav ? 'Staff sign in' : 'My shifts' }}
           </VCardTitle>
           <VCardSubtitle class="text-center mb-1">
-            Sign in with your staff code and PIN
+            Sign in with your {{ usesEmployeeId ? 'Employee ID' : 'staff code' }} and PIN
           </VCardSubtitle>
           <p class="text-caption text-medium-emphasis text-center mb-4">
-            {{ STAFF_SHIFT_LOGIN_HINT }}
+            {{ usesEmployeeId ? STAFF_EMPLOYEE_ID_LOGIN_HINT : STAFF_SHIFT_LOGIN_HINT }}
           </p>
           <VAlert
             v-if="loginError"
@@ -365,7 +446,7 @@ async function cancelRequest(id: string) {
           <VForm @submit.prevent="handleLogin">
             <VTextField
               v-model="loginForm.code"
-              label="Staff code"
+              :label="usesEmployeeId ? 'Employee ID' : 'Staff code'"
               prepend-inner-icon="ri-user-line"
               autocomplete="username"
               class="mb-3"
@@ -410,16 +491,28 @@ async function cancelRequest(id: string) {
         </VCard>
       </div>
 
-      <template v-else>
+      <template v-else-if="me">
         <div class="d-flex flex-wrap align-center gap-3 mb-4">
           <div class="me-auto">
             <div class="text-h5 font-weight-medium">
               {{ me.full_name }}
             </div>
-            <div class="text-body-2 text-medium-emphasis">
-              {{ me.code }} · {{ shifts.length }} confirmed · {{ pendingCount }} pending
+            <div
+              v-if="jobView"
+              class="text-body-2 text-medium-emphasis"
+            >
+              {{ me.employee_id || me.code }}
             </div>
-            <div class="text-caption text-medium-emphasis">
+            <div
+              v-else
+              class="text-body-2 text-medium-emphasis"
+            >
+              {{ (usesEmployeeId && me.employee_id) || me.code }} · {{ shifts.length }} confirmed · {{ pendingCount }} pending
+            </div>
+            <div
+              v-if="!jobView"
+              class="text-caption text-medium-emphasis"
+            >
               {{ STAFF_SHIFT_WEEK_HINT }}
             </div>
           </div>
@@ -431,195 +524,216 @@ async function cancelRequest(id: string) {
           </VBtn>
         </div>
 
-        <VAlert
-          v-if="loadError"
-          type="error"
-          variant="tonal"
-          class="mb-4"
-          closable
-          @click:close="loadError = ''"
-        >
-          {{ loadError }}
-        </VAlert>
-
-        <VCard>
-          <div class="d-flex flex-wrap align-center gap-2 pa-3">
-            <IconBtn
-              aria-label="Previous week"
-              @click="weekStart = addDays(weekStart, -7); loadWeek()"
-            >
-              <VIcon icon="ri-arrow-left-s-line" />
-            </IconBtn>
-            <div class="text-h6">
-              {{ formatWeekRange(weekStart) }}
-            </div>
-            <IconBtn
-              aria-label="Next week"
-              @click="weekStart = addDays(weekStart, 7); loadWeek()"
-            >
-              <VIcon icon="ri-arrow-right-s-line" />
-            </IconBtn>
-            <VSpacer />
-            <span class="text-caption text-medium-emphasis">
-              <span class="legend-dot legend-dot-solid" />Confirmed
-              <span class="text-medium-emphasis ms-1">已確認</span>
-              <span class="legend-dot legend-dot-wait ms-3" />Pending
-              <span class="text-medium-emphasis ms-1">待確認</span>
-            </span>
-            <VProgressCircular
-              v-if="pageBusy"
-              indeterminate
-              size="20"
-              width="2"
+        <template v-if="jobView">
+          <div
+            v-if="me.has_timesheet_access"
+            class="portal-page"
+          >
+            <component
+              :is="jobView.page"
+              :key="jobView.view"
             />
           </div>
-          <div class="week">
-            <section
-              v-for="date in dates"
-              :key="date"
-              class="day"
-              :class="{ today: date === today, weekend: isWeekend(date) }"
-            >
-              <header class="day-head">
-                <span>{{ formatDayHeader(date).weekday }}</span>
-                <strong>{{ formatDayHeader(date).day }}</strong>
-                <VChip
-                  v-if="date === today"
-                  size="x-small"
-                  color="primary"
-                  variant="tonal"
-                >
-                  Today
-                </VChip>
-              </header>
+          <VAlert
+            v-else
+            type="info"
+            variant="tonal"
+          >
+            Timesheets are not set up for you yet. Ask an admin to link a login account to your staff record.
+          </VAlert>
+        </template>
 
-              <div
-                v-for="shift in itemsOn(date).shifts"
-                :key="shift.id"
-                class="shift-block"
-                :style="{ '--shift-bg': shift.color, 'color': readableTextColor(shift.color) }"
-              >
-                <span class="shift-time">{{ hhmm(shift.start_time) }}–{{ hhmm(shift.end_time) }}</span>
-                <span
-                  v-if="shift.title"
-                  class="shift-title"
-                >{{ shift.title }}</span>
-                <span
-                  v-if="clientLabel(shift.client_code ?? null, shift.client_name ?? null)"
-                  class="shift-sub"
-                >{{ clientLabel(shift.client_code ?? null, shift.client_name ?? null) }}</span>
-                <span
-                  v-if="shift.notes"
-                  class="shift-notes"
-                >{{ shift.notes }}</span>
-                <span
-                  class="shift-sub"
-                  :title="locationFull(shift.location_id)"
-                >{{ locationShort(shift.location_id) }}</span>
-              </div>
+        <template v-else>
+          <VAlert
+            v-if="loadError"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+            closable
+            @click:close="loadError = ''"
+          >
+            {{ loadError }}
+          </VAlert>
 
-              <div
-                v-for="request in itemsOn(date).pending"
-                :key="request.id"
-                class="shift-block shift-pending"
-                :style="{ '--shift-bg': request.color }"
-              >
-                <span class="shift-time">{{ hhmm(request.start_time) }}–{{ hhmm(request.end_time) }}</span>
-                <span
-                  v-if="request.title"
-                  class="shift-title"
-                >{{ request.title }}</span>
-                <span
-                  v-if="clientLabel(request.client_code, request.client_name)"
-                  class="shift-sub"
-                >{{ clientLabel(request.client_code, request.client_name) }}</span>
-                <span
-                  class="shift-sub"
-                  :title="locationFull(request.location_id)"
-                >{{ locationShort(request.location_id) }}</span>
-                <span
-                  v-if="request.notes"
-                  class="shift-notes"
-                >{{ request.notes }}</span>
-                <span class="shift-sub">Pending</span>
-                <VBtn
-                  size="x-small"
-                  variant="text"
-                  color="error"
-                  class="align-self-start px-0"
-                  @click="cancelRequest(request.id)"
-                >
-                  Cancel
-                </VBtn>
-              </div>
-
-              <div
-                v-for="request in itemsOn(date).rejected"
-                :key="request.id"
-                class="rejected"
-              >
-                {{ hhmm(request.start_time) }}–{{ hhmm(request.end_time) }} {{ STAFF_SHIFT_REJECTED_HINT }}
-                <template v-if="request.reject_reason">
-                  · {{ request.reject_reason }}
-                </template>
-                <div v-if="request.notes">
-                  {{ request.notes }}
-                </div>
-                <VBtn
-                  size="x-small"
-                  variant="text"
-                  color="error"
-                  class="px-0"
-                  @click="cancelRequest(request.id)"
-                >
-                  Delete
-                </VBtn>
-              </div>
-
-              <VBtn
-                size="small"
-                variant="text"
-                class="mt-auto"
-                prepend-icon="ri-add-line"
-                @click="openRequest(date)"
-              >
-                Request
-                <VTooltip
-                  activator="parent"
-                  location="top"
-                >
-                  {{ STAFF_SHIFT_REQUEST_DAY_HINT }}
-                </VTooltip>
-              </VBtn>
-            </section>
-          </div>
-        </VCard>
-
-        <section class="team-schedule">
-          <div class="text-h6 mb-2">
-            Shift Schedule
-          </div>
           <VCard>
-            <ShiftWeekGrid
-              v-if="teamStaff.length"
-              readonly
-              :dates="dates"
-              :rows="teamStaff"
-              :shifts-by-cell="teamShiftsByCell"
-              :overlap-ids="teamOverlapIds"
-              :location-by-id="teamLocationById"
-              show-location
-              show-notes
-              :today="today"
-            />
-            <div
-              v-else
-              class="text-medium-emphasis pa-6"
-            >
-              No staff on your team.
+            <div class="d-flex flex-wrap align-center gap-2 pa-3">
+              <IconBtn
+                aria-label="Previous week"
+                @click="weekStart = addDays(weekStart, -7); loadWeek()"
+              >
+                <VIcon icon="ri-arrow-left-s-line" />
+              </IconBtn>
+              <div class="text-h6">
+                {{ formatWeekRange(weekStart) }}
+              </div>
+              <IconBtn
+                aria-label="Next week"
+                @click="weekStart = addDays(weekStart, 7); loadWeek()"
+              >
+                <VIcon icon="ri-arrow-right-s-line" />
+              </IconBtn>
+              <VSpacer />
+              <span class="text-caption text-medium-emphasis">
+                <span class="legend-dot legend-dot-solid" />Confirmed
+                <span class="text-medium-emphasis ms-1">已確認</span>
+                <span class="legend-dot legend-dot-wait ms-3" />Pending
+                <span class="text-medium-emphasis ms-1">待確認</span>
+              </span>
+              <VProgressCircular
+                v-if="pageBusy"
+                indeterminate
+                size="20"
+                width="2"
+              />
+            </div>
+            <div class="week">
+              <section
+                v-for="date in dates"
+                :key="date"
+                class="day"
+                :class="{ today: date === today, weekend: isWeekend(date) }"
+              >
+                <header class="day-head">
+                  <span>{{ formatDayHeader(date).weekday }}</span>
+                  <strong>{{ formatDayHeader(date).day }}</strong>
+                  <VChip
+                    v-if="date === today"
+                    size="x-small"
+                    color="primary"
+                    variant="tonal"
+                  >
+                    Today
+                  </VChip>
+                </header>
+
+                <div
+                  v-for="shift in itemsOn(date).shifts"
+                  :key="shift.id"
+                  class="shift-block"
+                  :style="{ '--shift-bg': shift.color, 'color': readableTextColor(shift.color) }"
+                >
+                  <span class="shift-time">{{ hhmm(shift.start_time) }}–{{ hhmm(shift.end_time) }}</span>
+                  <span
+                    v-if="shift.title"
+                    class="shift-title"
+                  >{{ shift.title }}</span>
+                  <span
+                    v-if="clientLabel(shift.client_code ?? null, shift.client_name ?? null)"
+                    class="shift-sub"
+                  >{{ clientLabel(shift.client_code ?? null, shift.client_name ?? null) }}</span>
+                  <span
+                    v-if="shift.notes"
+                    class="shift-notes"
+                  >{{ shift.notes }}</span>
+                  <span
+                    class="shift-sub"
+                    :title="locationFull(shift.location_id)"
+                  >{{ locationShort(shift.location_id) }}</span>
+                </div>
+
+                <div
+                  v-for="request in itemsOn(date).pending"
+                  :key="request.id"
+                  class="shift-block shift-pending"
+                  :style="{ '--shift-bg': request.color }"
+                >
+                  <span class="shift-time">{{ hhmm(request.start_time) }}–{{ hhmm(request.end_time) }}</span>
+                  <span
+                    v-if="request.title"
+                    class="shift-title"
+                  >{{ request.title }}</span>
+                  <span
+                    v-if="clientLabel(request.client_code, request.client_name)"
+                    class="shift-sub"
+                  >{{ clientLabel(request.client_code, request.client_name) }}</span>
+                  <span
+                    class="shift-sub"
+                    :title="locationFull(request.location_id)"
+                  >{{ locationShort(request.location_id) }}</span>
+                  <span
+                    v-if="request.notes"
+                    class="shift-notes"
+                  >{{ request.notes }}</span>
+                  <span class="shift-sub">Pending</span>
+                  <VBtn
+                    size="x-small"
+                    variant="text"
+                    color="error"
+                    class="align-self-start px-0"
+                    @click="cancelRequest(request.id)"
+                  >
+                    Cancel
+                  </VBtn>
+                </div>
+
+                <div
+                  v-for="request in itemsOn(date).rejected"
+                  :key="request.id"
+                  class="rejected"
+                >
+                  {{ hhmm(request.start_time) }}–{{ hhmm(request.end_time) }} {{ STAFF_SHIFT_REJECTED_HINT }}
+                  <template v-if="request.reject_reason">
+                    · {{ request.reject_reason }}
+                  </template>
+                  <div v-if="request.notes">
+                    {{ request.notes }}
+                  </div>
+                  <VBtn
+                    size="x-small"
+                    variant="text"
+                    color="error"
+                    class="px-0"
+                    @click="cancelRequest(request.id)"
+                  >
+                    Delete
+                  </VBtn>
+                </div>
+
+                <VBtn
+                  size="small"
+                  variant="text"
+                  class="mt-auto"
+                  prepend-icon="ri-add-line"
+                  @click="openRequest(date)"
+                >
+                  Request
+                  <VTooltip
+                    activator="parent"
+                    location="top"
+                  >
+                    {{ STAFF_SHIFT_REQUEST_DAY_HINT }}
+                  </VTooltip>
+                </VBtn>
+              </section>
             </div>
           </VCard>
-        </section>
+
+          <section class="team-schedule">
+            <div class="text-h6 mb-2">
+              Shift Schedule
+            </div>
+            <VCard>
+              <ShiftWeekGrid
+                v-if="teamStaff.length"
+                readonly
+                :dates="dates"
+                :rows="teamStaff"
+                :shifts-by-cell="teamShiftsByCell"
+                :overlap-ids="teamOverlapIds"
+                :location-by-id="teamLocationById"
+                show-location
+                show-notes
+                :today="today"
+              />
+              <div
+                v-else
+                class="text-medium-emphasis pa-6"
+              >
+                No staff on your team.
+              </div>
+            </VCard>
+          </section>
+        </template>
       </template>
     </div>
 
@@ -727,6 +841,68 @@ async function cancelRequest(id: string) {
 </template>
 
 <style scoped>
+.portal-body {
+  width: 100%;
+  min-width: 0;
+}
+
+.portal-shell {
+  gap: 24px;
+}
+
+.portal-nav {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex: 0 0 210px;
+  flex-direction: column;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.portal-nav :deep(.v-btn) {
+  justify-content: flex-start;
+}
+
+.portal-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 8px;
+}
+
+.portal-page > :deep(.v-container) {
+  max-width: none;
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .portal-shell {
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .portal-nav {
+    position: static;
+    flex: none;
+    flex-flow: row wrap;
+    align-self: stretch;
+  }
+
+  .portal-nav-main {
+    flex: 1 1 auto;
+    justify-content: center !important;
+  }
+
+  .portal-subnav {
+    flex: 1 0 100%;
+    flex-flow: row wrap;
+    order: 1;
+    padding: 0;
+  }
+}
+
 .client-field {
   flex: 1 1 220px;
   min-width: 0;

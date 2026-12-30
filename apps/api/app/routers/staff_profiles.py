@@ -14,6 +14,7 @@ from app.schemas.staff_profile import StaffProfileCreate, StaffProfileOut, Staff
 from app.services import audit_log as audit_log_svc
 from app.services.auth import hash_password
 from app.services.job_lists import check_staff_job_fields, take_approvers
+from app.services.staff_shifts import check_employee_id, uses_employee_id
 
 router = APIRouter(prefix="/staff-profiles", tags=["staff-profiles"])
 
@@ -52,6 +53,7 @@ async def create_staff_profile(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Staff profile already exists")
     await check_staff_job_fields(db, unit_id, body.audit_grade_id, None)
     profile_data = body.model_dump()
+    await check_employee_id(db, unit_id, profile_data)
     approvers = await take_approvers(db, unit_id, profile_data)
 
     profile = StaffProfile(id=unit_id, **profile_data)
@@ -88,6 +90,7 @@ async def update_staff_profile(
     if update_data.get("requires_timesheet") is None:
         update_data.pop("requires_timesheet", None)
     await check_staff_job_fields(db, unit_id, update_data.get("audit_grade_id"), None)
+    await check_employee_id(db, unit_id, update_data)
     previous_approvers = profile.approver_ids
     approvers = await take_approvers(db, unit_id, update_data, previous_approvers)
     old_values = {field: getattr(profile, field) for field in update_data}
@@ -123,6 +126,8 @@ async def reset_shift_pin(unit_id: uuid.UUID, _admin: AdminOnly, db: DB) -> Shif
     await require_team(db, _admin, unit.registered_location_id)
 
     profile = await db.get(StaffProfile, unit_id)
+    if uses_employee_id() and not (profile and (profile.employee_id or "").strip()):
+        raise HTTPException(status_code=422, detail="Save an Employee ID before generating a PIN.")
     if not profile:
         profile = StaffProfile(id=unit_id)
         db.add(profile)

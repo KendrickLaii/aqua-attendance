@@ -8,10 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_cookies import ACCESS_COOKIE, STAFF_SHIFT_COOKIE
+from app.config import settings
 from app.database import get_db
+from app.models.staff_profile import StaffProfile
 from app.models.unit import Unit, UnitStatus
 from app.models.user import Role, User
 from app.services.auth import decode_token
+from app.services.team_access import mark_staff_portal
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -87,6 +90,48 @@ async def get_current_staff(
 
 
 CurrentStaff = Annotated[Unit, Depends(get_current_staff)]
+
+
+async def get_timesheet_actor(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: DB,
+) -> User:
+    """A web login, or a PIN login acting as the linked account with own-timesheet access only.
+
+    PIN logins must send a Bearer token, so a staff cookie left in the browser is
+    never picked up by the office pages.
+    """
+    token = credentials.credentials if credentials else None
+    try:
+        is_staff = bool(token) and decode_token(token, expected_type="staff_shift") is not None
+    except jwt.PyJWTError:
+        is_staff = False
+    if not is_staff:
+        return await get_current_user(request, credentials, db)
+
+    if settings.APP_BRAND != "cpa":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+    staff = await get_current_staff(request, credentials, db)
+    profile = await db.get(StaffProfile, staff.id)
+    if profile is None or not profile.shift_pin_hash:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Staff not found or inactive")
+    user = await db.scalar(select(User).where(User.staff_unit_id == staff.id, User.is_active.is_(True)))
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Timesheets are not set up for you yet. Ask an admin to link a login account to your staff record.",
+        )
+    # Detached so the downgrade below can never be written back.
+    db.expunge(user)
+    user.role = Role.user.value
+    user.is_hr_reviewer = False
+    user.hr_can_review_own = False
+    mark_staff_portal(user, staff.registered_location_id)
+    return user
+
+
+TimesheetActor = Annotated[User, Depends(get_timesheet_actor)]
 
 
 async def get_scanner_staff(staff: CurrentStaff, db: DB) -> Unit:

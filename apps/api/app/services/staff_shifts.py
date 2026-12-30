@@ -7,10 +7,46 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.models.location import Location
 from app.models.shift import Shift, ShiftTemplate
 from app.models.shift_request import ShiftRequest, ShiftRequestStatus
+from app.models.staff_profile import StaffProfile
 from app.models.unit import Unit, unit_scan_locations
+
+
+def uses_employee_id() -> bool:
+    """CPA-brand sites sign staff in with Employee ID; others keep the staff code."""
+    return settings.APP_BRAND == "cpa"
+
+
+async def find_staff_for_login(db: AsyncSession, login_id: str) -> Unit | None:
+    key = login_id.strip().lower()
+    if not key:
+        return None
+    if uses_employee_id():
+        query = select(Unit).join(StaffProfile, StaffProfile.id == Unit.id).where(
+            func.lower(func.trim(StaffProfile.employee_id)) == key
+        )
+    else:
+        query = select(Unit).where(func.lower(Unit.code) == key)
+    rows = (await db.scalars(query.where(Unit.unit_type == "staff").limit(2))).all()
+    return rows[0] if len(rows) == 1 else None
+
+
+async def check_employee_id(db: AsyncSession, staff_id: uuid.UUID, data: dict) -> None:
+    """Employee ID is a login name on CPA sites, so it must be unique ignoring case."""
+    if not uses_employee_id() or "employee_id" not in data:
+        return
+    value = (data["employee_id"] or "").strip() or None
+    data["employee_id"] = value
+    if value is None:
+        return
+    taken = await db.scalar(select(StaffProfile.id).where(
+        func.lower(func.trim(StaffProfile.employee_id)) == value.lower(), StaffProfile.id != staff_id
+    ).limit(1))
+    if taken is not None:
+        raise HTTPException(status_code=409, detail=f'Employee ID "{value}" is already used.')
 
 
 def times_overlap(start_a: time, end_a: time, start_b: time, end_b: time) -> bool:

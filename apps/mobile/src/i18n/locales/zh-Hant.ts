@@ -23,6 +23,8 @@ export const zhHant = {
     adminTab: '管理員',
     staffTab: '職員',
     staffCode: '員工編號',
+    employeeId: 'Employee ID',
+    employeeIdEmptyFields: '請輸入 Employee ID 及 6 位數 PIN。',
     pin: 'PIN 密碼',
     staffEmptyFields: '請輸入員工編號及 6 位數 PIN。',
   },

@@ -20,6 +20,7 @@ export function loadFeatureFlags(): Promise<void> {
       })
       .catch(() => {
         featureFlags.value = { inventory: false, jobManagement: false }
+        loadPromise = null
       })
   }
 

@@ -21,6 +21,8 @@ export const en = {
     adminTab: 'Admin',
     staffTab: 'Staff',
     staffCode: 'Staff code',
+    employeeId: 'Employee ID',
+    employeeIdEmptyFields: 'Enter Employee ID and a 6-digit PIN.',
     pin: 'PIN',
     staffEmptyFields: 'Enter staff code and a 6-digit PIN.',
   },

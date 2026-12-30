@@ -2,16 +2,17 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
-from sqlalchemy import false, func, or_, select
+from sqlalchemy import false, or_, select
 from app.auth_cookies import clear_staff_shift_cookie, set_staff_shift_cookie
 from app.config import settings
 from app.deps import AdminOnly, CurrentStaff, DB
-from app.limiter import limiter
+from app.limiter import hit_account_limit, limiter
 from app.models.location import Location
 from app.models.shift import Shift, ShiftTemplate
 from app.models.shift_request import ShiftRequest, ShiftRequestStatus
 from app.models.staff_profile import StaffProfile
 from app.models.unit import Unit, UnitStatus, unit_scan_locations
+from app.models.user import User
 from app.schemas.shift import (
     ShiftOut,
     ShiftRequestCreate,
@@ -33,9 +34,11 @@ from app.services.staff_shifts import (
     assert_client_on_team,
     assert_request_slot,
     copy_request_to_shift,
+    find_staff_for_login,
     mark_reviewed,
     search_team_clients,
     units_by_id,
+    uses_employee_id,
 )
 from app.services.team_access import assigned_team_ids, require_team, team_filter
 
@@ -78,12 +81,11 @@ async def _load_request(db: DB, request_id: uuid.UUID) -> tuple[ShiftRequest, Un
 
 
 @router.post("/login", response_model=StaffShiftLoginOut)
-@limiter.limit(settings.LOGIN_RATE_LIMIT)
+@limiter.limit(settings.LOGIN_SHARED_RATE_LIMIT)
 async def staff_login(request: Request, response: Response, body: StaffShiftLogin, db: DB) -> StaffShiftLoginOut:
-    result = await db.execute(
-        select(Unit).where(func.lower(Unit.code) == body.code.strip().lower(), Unit.unit_type == "staff")
-    )
-    unit = result.scalar_one_or_none()
+    login_id = body.code.strip()
+    hit_account_limit("staff-login", login_id, settings.LOGIN_RATE_LIMIT)
+    unit = await find_staff_for_login(db, login_id)
     profile = await db.get(StaffProfile, unit.id) if unit else None
     if (
         not unit
@@ -99,12 +101,7 @@ async def staff_login(request: Request, response: Response, body: StaffShiftLogi
     set_staff_shift_cookie(response, token, request=request)
     return StaffShiftLoginOut(
         access_token=token,
-        unit=StaffShiftMe(
-            id=unit.id,
-            code=unit.code,
-            full_name=unit.full_name,
-            can_take_attendance=profile.can_take_attendance,
-        ),
+        unit=await _staff_me(db, unit, profile),
     )
 
 
@@ -115,12 +112,20 @@ async def staff_logout(request: Request, response: Response) -> None:
 
 @router.get("/me", response_model=StaffShiftMe)
 async def staff_me(staff: CurrentStaff, db: DB) -> StaffShiftMe:
-    profile = await db.get(StaffProfile, staff.id)
+    return await _staff_me(db, staff, await db.get(StaffProfile, staff.id))
+
+
+async def _staff_me(db: DB, staff: Unit, profile: StaffProfile | None) -> StaffShiftMe:
+    linked = None
+    if uses_employee_id() and settings.JOB_MANAGEMENT_ENABLED:
+        linked = await db.scalar(select(User.id).where(User.staff_unit_id == staff.id, User.is_active.is_(True)))
     return StaffShiftMe(
         id=staff.id,
         code=staff.code,
         full_name=staff.full_name,
         can_take_attendance=bool(profile and profile.can_take_attendance),
+        employee_id=profile.employee_id if profile else None,
+        has_timesheet_access=linked is not None,
     )
 
 

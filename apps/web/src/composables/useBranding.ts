@@ -52,6 +52,7 @@ export function loadBranding(): Promise<void> {
       .catch(() => {
         // API unreachable (offline dev, pre-deploy) → keep the aqua default
         brand.value = resolveBrand('aqua')
+        loadPromise = null
       })
   }
 

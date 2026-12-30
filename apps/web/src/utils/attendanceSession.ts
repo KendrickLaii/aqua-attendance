@@ -3,6 +3,21 @@
 export const SCAN_TOKEN_SESSION_KEY = 'attendance-scan-token'
 export const SCAN_ENTRY_SESSION_KEY = 'attendance-scan-entry'
 
+export const STAFF_TOKEN_COOKIE = 'staffShiftToken'
+export const STAFF_PORTAL_PATH = '/staff/shifts'
+
+/** Pages shown inside the staff portal, keyed by their office path. */
+export const STAFF_PORTAL_VIEWS: Record<string, string> = {
+  '/attendance/job-management/guide': 'guide',
+  '/attendance/job-management/my-timesheet': 'timesheet',
+  '/attendance/job-management/dashboard': 'dashboard',
+}
+
+/** Inside the staff portal, timesheet requests use the PIN session. */
+export function isStaffPortal(): boolean {
+  return typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === STAFF_PORTAL_PATH
+}
+
 export function isAttendanceLoggedIn(): boolean {
   return !!(
     useCookie('accessToken').value

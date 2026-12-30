@@ -20,6 +20,8 @@ import { login, loginStaff, type Session } from '../services/auth';
 import { colors, layout, radius, spacing, typography } from '../theme';
 import { appDisplayName, appVariant } from '../utils/deploymentLabel';
 
+const usesEmployeeId = appVariant() === 'cpa';
+const staffIdLabel = usesEmployeeId ? 'login.employeeId' : 'login.staffCode';
 const brandLogo = appVariant() === 'cpa'
   ? require('../../assets/logo.png')
   : require('../../assets/logo-aqua.png');
@@ -51,7 +53,7 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
   async function handleLogin() {
     if (mode === 'staff') {
       if (!staffCode.trim() || !/^\d{6}$/.test(pin)) {
-        setError(t('login.staffEmptyFields'));
+        setError(t(usesEmployeeId ? 'login.employeeIdEmptyFields' : 'login.staffEmptyFields'));
         return;
       }
       setLoading(true);
@@ -166,11 +168,11 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
           ) : (
             <>
               <Field
-                label={t('login.staffCode')}
-                placeholder={t('login.staffCode')}
+                label={t(staffIdLabel)}
+                placeholder={t(staffIdLabel)}
                 value={staffCode}
                 onChangeText={setStaffCode}
-                autoCapitalize="characters"
+                autoCapitalize={usesEmployeeId ? 'none' : 'characters'}
                 autoCorrect={false}
                 spellCheck={false}
                 returnKeyType="next"

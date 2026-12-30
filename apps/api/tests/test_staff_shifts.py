@@ -426,3 +426,38 @@ async def test_approve_allows_a_past_date(
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
     assert approved.json()["shift_date"] == PAST
+
+
+async def test_cpa_staff_log_in_with_employee_id(
+    client: AsyncClient, admin_token: str, sample_location: dict, monkeypatch
+):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "APP_BRAND", "cpa")
+    h = _auth(admin_token)
+    staff = await _create_staff(client, admin_token, sample_location["id"])
+    assert (await client.post(f"/api/staff-profiles/{staff['id']}/shift-pin", headers=h)).status_code == 422
+
+    made = await client.post(f"/api/staff-profiles/{staff['id']}", json={"employee_id": " Andrew.Chan "}, headers=h)
+    assert made.json()["employee_id"] == "Andrew.Chan"
+    pin = await _set_pin(client, admin_token, staff["id"])
+
+    assert (await _login(client, staff["code"], pin)).status_code == 401
+    ok = await _login(client, "andrew.chan", pin)
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["unit"]["employee_id"] == "Andrew.Chan"
+    assert ok.json()["unit"]["has_timesheet_access"] is False
+
+    other = await _create_staff(client, admin_token, sample_location["id"])
+    dup = await client.post(f"/api/staff-profiles/{other['id']}", json={"employee_id": "ANDREW.CHAN"}, headers=h)
+    assert dup.status_code == 409
+
+
+async def test_staff_login_limit_is_per_person(client: AsyncClient, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "LOGIN_RATE_LIMIT", "2/minute")
+    for _ in range(2):
+        assert (await _login(client, "a", "123456")).status_code == 401
+    assert (await _login(client, " A", "123456")).status_code == 429
+    assert (await _login(client, "b", "123456")).status_code == 401

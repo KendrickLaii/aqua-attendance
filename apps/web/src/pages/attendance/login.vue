@@ -145,7 +145,7 @@ async function handleLogin() {
         >
           Staff shift login
         </RouterLink>
-        <HelpBubble text="員工用編號同 PIN 自己報更" />
+        <HelpBubble :text="brand.key === 'cpa' ? '員工用 Employee ID 同 PIN 登入' : '員工用編號同 PIN 自己報更'" />
       </div>
     </VCard>
   </div>

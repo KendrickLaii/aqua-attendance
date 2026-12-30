@@ -232,3 +232,52 @@ async def test_login_limit_is_per_account(client: AsyncClient, monkeypatch):
         assert (await client.post("/api/auth/login", json={"username": "a", "password": "x"})).status_code == 401
     assert (await client.post("/api/auth/login", json={"username": "A", "password": "x"})).status_code == 429
     assert (await client.post("/api/auth/login", json={"username": "b", "password": "x"})).status_code == 401
+
+
+async def test_pin_login_only_reaches_own_timesheets(client: AsyncClient, monkeypatch):
+    monkeypatch.setattr(settings, "APP_BRAND", "aqua")
+    ctx = await _setup(client)
+    gm = ctx["gm"]
+    line = await _submitted_line(client, ctx)
+    boss = ctx["approver"]
+    await _grade(client, gm, boss, "Audit Manager")
+    account, office = await _account(client, gm, ctx["team"], boss, role="superadmin", location_ids=[],
+                                     is_hr_reviewer=True, hr_can_review_own=True)
+    saved = await client.patch(f"/api/staff-profiles/{boss['id']}", json={"employee_id": "boss"}, headers=_h(gm))
+    assert saved.status_code == 200
+    pin = (await client.post(f"/api/staff-profiles/{boss['id']}/shift-pin", headers=_h(gm))).json()["pin"]
+    monkeypatch.setattr(settings, "APP_BRAND", "cpa")
+    login = (await client.post("/api/staff-shifts/login", json={"code": "boss", "pin": pin})).json()
+    assert login["unit"]["has_timesheet_access"] is True
+    token = login["access_token"]
+
+    access = await _get(client, "access", token)
+    assert [s["id"] for s in access["staff"]] == [boss["id"]]
+    assert not (access["can_view_team"] or access["can_review_team"] or access["can_hr_review"])
+
+    assert (await client.get("/api/job-lists", headers=_h(token))).status_code == 200
+    assert [j["id"] for j in (await client.get("/api/jobs", headers=_h(token))).json()] == [ctx["job"]["id"]]
+    mine = await _post(client, "mine", token, _chargeable(ctx, "2026-03-10"), 201)
+    await _post(client, "mine/submit", token, WEEK)
+    assert (await _get(client, "dashboard", token, **WEEK))["totals"]["line_count"] == 1
+    other = await _get(client, "dashboard", token, staff_unit_id=ctx["staff"]["id"], **WEEK)
+    assert other["totals"]["line_count"] == 1
+    assert len(await _get(client, f"entries/{mine['id']}/history", token)) == 2
+
+    await _get(client, "mine", token, 403, staff_unit_id=ctx["staff"]["id"], **WEEK)
+    await _get(client, f"entries/{line['id']}/history", token, 404)
+    for path in ("review", "report", "report/export", "directory", "hr/weeks"):
+        await _get(client, path, token, 401, **WEEK)
+    await _post(client, "review/approve", token, {"ids": [line["id"]]}, 401)
+    assert (await client.get("/api/users", headers=_h(token))).status_code == 401
+    assert (await client.delete(f"/api/jobs/{ctx['job']['id']}", headers=_h(token))).status_code == 401
+
+    # The office account keeps its role, and a leftover staff cookie is ignored.
+    me = (await client.get("/api/auth/me", headers=_h(office))).json()
+    assert me["role"] == "superadmin" and me["is_hr_reviewer"]
+    client.cookies.clear()
+    client.cookies.set("staff_shift_access", token)
+    assert (await client.get("/api/timesheets/access")).status_code == 401
+
+    await client.patch(f"/api/users/{account['id']}", json={"is_active": False}, headers=_h(gm))
+    await _get(client, "access", token, 403)

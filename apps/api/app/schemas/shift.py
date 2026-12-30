@@ -178,6 +178,8 @@ class StaffShiftMe(BaseModel):
     code: str
     full_name: str
     can_take_attendance: bool = False
+    employee_id: str | None = None
+    has_timesheet_access: bool = False
 
 
 class StaffShiftLoginOut(BaseModel):

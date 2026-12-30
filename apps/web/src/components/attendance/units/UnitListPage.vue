@@ -21,6 +21,7 @@ const { brand, t } = useBranding()
 const { featureFlags } = useFeatureFlags()
 const showClientListing = computed(() => props.fixedType === 'student' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
 
+const showEmployeeId = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa')
 const showLoginLinks = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
 const loginLinks = ref<Map<string, StaffLoginLink> | null>(null)
 
@@ -595,6 +596,12 @@ function rowStatusChip(p: Unit) {
                 Full Name
               </th>
               <th
+                v-if="showEmployeeId"
+                width="140"
+              >
+                Employee ID
+              </th>
+              <th
                 v-if="showLoginLinks"
                 width="160"
               >
@@ -645,6 +652,33 @@ function rowStatusChip(p: Unit) {
                 {{ p.code }}
               </td>
               <td>{{ p.full_name }}</td>
+              <td v-if="showEmployeeId">
+                <div
+                  v-if="p.staff_profile?.employee_id?.trim()"
+                  class="text-body-2 text-break"
+                >
+                  {{ p.staff_profile.employee_id }}
+                </div>
+                <div
+                  v-else-if="p.staff_profile?.shift_pin_set"
+                  class="text-warning"
+                >
+                  <div class="text-body-2 font-weight-medium">
+                    <VIcon
+                      icon="ri-error-warning-line"
+                      size="16"
+                    />
+                    Not set
+                  </div>
+                  <div class="text-caption">
+                    Cannot sign in
+                  </div>
+                </div>
+                <span
+                  v-else
+                  class="text-medium-emphasis"
+                >Not set</span>
+              </td>
               <td v-if="showLoginLinks">
                 <template v-if="!loginLinks">
                   —
@@ -757,7 +791,7 @@ function rowStatusChip(p: Unit) {
             </tr>
             <tr v-if="units.length === 0 && !loading">
               <td
-                :colspan="showLoginLinks ? 11 : 8"
+                :colspan="(showLoginLinks ? 11 : 8) + (showEmployeeId ? 1 : 0)"
                 class="text-center text-medium-emphasis py-6"
               >
                 <div class="mb-3">

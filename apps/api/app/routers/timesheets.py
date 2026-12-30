@@ -11,7 +11,7 @@ from sqlalchemy.sql import ColumnElement
 
 from app.attendance_tz import attendance_today
 from app.config import settings
-from app.deps import DB, AdminOnly, CurrentUser, SuperAdminOnly
+from app.deps import DB, AdminOnly, CurrentUser, SuperAdminOnly, TimesheetActor
 from app.models.job import Job
 from app.models.job_list_item import JobListItem
 from app.models.location import Location
@@ -44,7 +44,7 @@ from app.services import audit_log as audit_svc
 from app.services import timesheet_export
 from app.services import timesheets as svc
 from app.services.job_lists import ensure_job_lists_seeded
-from app.services.team_access import assigned_team_ids, require_team, team_filter
+from app.services.team_access import assigned_team_ids, is_staff_portal, require_team, team_filter
 
 router = APIRouter(prefix="/timesheets", tags=["job-management"])
 
@@ -88,7 +88,7 @@ async def _my_staff(db: DB, user: User) -> Unit:
 
 async def _supervised_team(db: DB, user: User) -> uuid.UUID | None:
     """The team a manager-grade login oversees: the team of their own staff record."""
-    if user.staff_unit_id is None:
+    if user.staff_unit_id is None or is_staff_portal(user):
         return None
     staff = await db.get(Unit, user.staff_unit_id)
     profile = await db.get(StaffProfile, user.staff_unit_id)
@@ -120,7 +120,7 @@ async def _report_teams(db: DB, user: User) -> tuple[bool, set[uuid.UUID] | None
 
 async def _is_approver(db: DB, user: User) -> bool:
     me = user.staff_unit_id
-    if me is None:
+    if me is None or is_staff_portal(user):
         return False
     checks = (
         select(TimesheetEntry.id).where(svc.assigned_to(me)),
@@ -251,7 +251,7 @@ async def _firm_name(db: DB) -> str:
 
 
 @router.get("/access", response_model=TimesheetAccessOut)
-async def timesheet_access(user: CurrentUser, db: DB) -> TimesheetAccessOut:
+async def timesheet_access(user: TimesheetActor, db: DB) -> TimesheetAccessOut:
     """Whose Daily Timesheet the login may open, and whether it sees team reports."""
     people = await _team_staff(db, user)
     own = await db.get(Unit, user.staff_unit_id) if user.staff_unit_id else None
@@ -338,7 +338,7 @@ async def staff_login_links(admin: AdminOnly, db: DB) -> list[StaffLoginLink]:
 
 
 @router.get("/settings", response_model=JobSettings)
-async def get_job_settings(_user: CurrentUser, db: DB) -> JobSettings:
+async def get_job_settings(_user: TimesheetActor, db: DB) -> JobSettings:
     return JobSettings(firm_name=await _firm_name(db))
 
 
@@ -362,7 +362,7 @@ async def save_job_settings(body: JobSettings, admin: SuperAdminOnly, db: DB) ->
 
 @router.get("/mine", response_model=MyTimesheetOut)
 async def my_timesheet(
-    user: CurrentUser,
+    user: TimesheetActor,
     db: DB,
     date_from: date = Query(...),
     date_to: date = Query(...),
@@ -395,7 +395,7 @@ async def my_timesheet(
 
 @router.post("/mine", response_model=TimesheetEntryOut, status_code=status.HTTP_201_CREATED)
 async def add_my_entry(
-    body: TimesheetEntryInput, user: CurrentUser, db: DB, staff_unit_id: uuid.UUID | None = None
+    body: TimesheetEntryInput, user: TimesheetActor, db: DB, staff_unit_id: uuid.UUID | None = None
 ) -> TimesheetEntryOut:
     staff = await _target_staff(db, user, staff_unit_id)
     values = await svc.validate_entry(db, user, body)
@@ -420,7 +420,7 @@ async def add_my_entry(
 async def update_my_entry(
     entry_id: uuid.UUID,
     body: TimesheetEntryInput,
-    user: CurrentUser,
+    user: TimesheetActor,
     db: DB,
     staff_unit_id: uuid.UUID | None = None,
 ) -> TimesheetEntryOut:
@@ -450,7 +450,7 @@ async def update_my_entry(
 
 @router.delete("/mine/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_my_entry(
-    entry_id: uuid.UUID, user: CurrentUser, db: DB, staff_unit_id: uuid.UUID | None = None
+    entry_id: uuid.UUID, user: TimesheetActor, db: DB, staff_unit_id: uuid.UUID | None = None
 ) -> Response:
     staff = await _target_staff(db, user, staff_unit_id)
     entry = await _staff_entry(db, staff, entry_id)
@@ -466,7 +466,7 @@ async def delete_my_entry(
 
 @router.post("/mine/submit", response_model=list[TimesheetEntryOut])
 async def submit_my_entries(
-    body: TimesheetSubmit, user: CurrentUser, db: DB, staff_unit_id: uuid.UUID | None = None
+    body: TimesheetSubmit, user: TimesheetActor, db: DB, staff_unit_id: uuid.UUID | None = None
 ) -> list[TimesheetEntryOut]:
     """Submit every draft or queried line in the range."""
     staff = await _target_staff(db, user, staff_unit_id)
@@ -503,7 +503,7 @@ async def submit_my_entries(
 
 @router.get("/history", response_model=list[TimesheetEventOut])
 async def week_history(
-    user: CurrentUser,
+    user: TimesheetActor,
     db: DB,
     date_from: date = Query(...),
     date_to: date = Query(...),
@@ -521,7 +521,7 @@ async def week_history(
 
 
 @router.get("/entries/{entry_id}/history", response_model=list[TimesheetEventOut])
-async def entry_history(entry_id: uuid.UUID, user: CurrentUser, db: DB) -> list[TimesheetEvent]:
+async def entry_history(entry_id: uuid.UUID, user: TimesheetActor, db: DB) -> list[TimesheetEvent]:
     entry = await _load_one(db, entry_id)
     if entry.staff_unit_id != user.staff_unit_id:
         allowed, limit = await _team_scope(db, user)
@@ -844,7 +844,7 @@ async def hr_review(body: TimesheetHrAction, user: CurrentUser, db: DB) -> list[
 
 @router.get("/dashboard", response_model=TimesheetDashboardOut)
 async def dashboard(
-    user: CurrentUser,
+    user: TimesheetActor,
     db: DB,
     date_from: date = Query(...),
     date_to: date = Query(...),

@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, select
 
-from app.deps import DB, AdminOnly, OfficeOnly
+from app.deps import DB, AdminOnly, TimesheetActor
 from app.models.job_list_item import JobListItem
 from app.models.staff_profile import StaffProfile
 from app.schemas.job_list import JobListItemCreate, JobListItemOut, JobListItemUpdate, JobListKey
@@ -51,7 +51,7 @@ def _clean_code(code: str | None) -> str | None:
 
 @router.get("", response_model=list[JobListItemOut])
 async def list_job_list_items(
-    _actor: OfficeOnly,
+    _actor: TimesheetActor,
     db: DB,
     list_key: JobListKey | None = None,
     include_inactive: bool = False,

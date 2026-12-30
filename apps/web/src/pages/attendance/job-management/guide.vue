@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { STAFF_PORTAL_PATH, STAFF_PORTAL_VIEWS, isStaffPortal } from '@/utils/attendanceSession'
+
 definePage({ meta: {} })
 
 const { ensureAccess } = useAttendanceAdminGate()
 
 const ready = ref(false)
 const guideTab = ref('do')
+
+function stepLink(path: string) {
+  if (!isStaffPortal())
+    return path
+
+  const view = STAFF_PORTAL_VIEWS[path]
+
+  return view ? { path: STAFF_PORTAL_PATH, query: { view } } : null
+}
 
 onMounted(async () => {
   ready.value = await ensureAccess({ requireAdmin: false })
@@ -349,8 +360,9 @@ const regulations: Regulation[] = [
                 </p>
                 <span class="text-caption text-medium-emphasis d-block mb-2">{{ step.detail.zh }}</span>
                 <RouterLink
+                  v-if="stepLink(step.to)"
                   class="text-primary text-body-2"
-                  :to="step.to"
+                  :to="stepLink(step.to) ?? step.to"
                 >
                   Open {{ step.title }}
                 </RouterLink>

@@ -13,8 +13,6 @@ declare global {
   const ABC_PROFESSIONAL_FEE_REMARK: typeof import('./src/utils/printTuitionDebitNote')['ABC_PROFESSIONAL_FEE_REMARK']
   const ADMIN_PENDING_REQUESTS_HINT: typeof import('./src/utils/shiftStaffCopy')['ADMIN_PENDING_REQUESTS_HINT']
   const ADMIN_REJECT_REASON_HINT: typeof import('./src/utils/shiftStaffCopy')['ADMIN_REJECT_REASON_HINT']
-  const ADMIN_REQUEST_APPROVED_TOAST: typeof import('./src/utils/shiftStaffCopy')['ADMIN_REQUEST_APPROVED_TOAST']
-  const ADMIN_REQUEST_REJECTED_TOAST: typeof import('./src/utils/shiftStaffCopy')['ADMIN_REQUEST_REJECTED_TOAST']
   const ADMIN_SHIFT_PAGE_HINT: typeof import('./src/utils/shiftStaffCopy')['ADMIN_SHIFT_PAGE_HINT']
   const ATTENDANCE_TIMEZONE: typeof import('./src/utils/attendanceDisplay')['ATTENDANCE_TIMEZONE']
   const BILLING_HELP_DONT_ONLY_CANCEL: typeof import('./src/utils/billingStaffCopy')['BILLING_HELP_DONT_ONLY_CANCEL']
@@ -23,8 +21,6 @@ declare global {
   const COOKIE_MAX_AGE_1_YEAR: typeof import('./src/utils/constants')['COOKIE_MAX_AGE_1_YEAR']
   const COURSES_PAGE_HINT: typeof import('./src/utils/billingStaffCopy')['COURSES_PAGE_HINT']
   const DEFAULT_INVOICE_CURRENCY: typeof import('./src/utils/invoiceDisplay')['DEFAULT_INVOICE_CURRENCY']
-  const DRJ_DEBIT_NOTE_FOOTER: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_FOOTER']
-  const DRJ_DEBIT_NOTE_HEADER: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_HEADER']
   const DRJ_DEBIT_NOTE_LETTERHEAD: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_LETTERHEAD']
   const DRJ_DEBIT_NOTE_LOGO: typeof import('./src/utils/printTuitionDebitNote')['DRJ_DEBIT_NOTE_LOGO']
   const ECPA_DEBIT_NOTE_LOGO: typeof import('./src/utils/printTuitionDebitNote')['ECPA_DEBIT_NOTE_LOGO']
@@ -32,8 +28,6 @@ declare global {
   const GENERATE_CONFIRM: typeof import('./src/utils/billingStaffCopy')['GENERATE_CONFIRM']
   const INVOICE_CANCEL_GENERATED: typeof import('./src/utils/billingStaffCopy')['INVOICE_CANCEL_GENERATED']
   const INVOICE_CURRENCIES: typeof import('./src/utils/invoiceDisplay')['INVOICE_CURRENCIES']
-  const INVOICE_LETTERHEAD_CAPTION: typeof import('./src/utils/printTuitionDebitNote')['INVOICE_LETTERHEAD_CAPTION']
-  const INVOICE_LOGO_CAPTION: typeof import('./src/utils/printTuitionDebitNote')['INVOICE_LOGO_CAPTION']
   const JOIN_CLASS_HINT: typeof import('./src/utils/billingStaffCopy')['JOIN_CLASS_HINT']
   const JOIN_FIRST_STUDENT: typeof import('./src/utils/billingStaffCopy')['JOIN_FIRST_STUDENT']
   const LEAVE_CLASS_CONFIRM: typeof import('./src/utils/billingStaffCopy')['LEAVE_CLASS_CONFIRM']
@@ -57,17 +51,24 @@ declare global {
   const SET_END_HINT: typeof import('./src/utils/billingStaffCopy')['SET_END_HINT']
   const SHIFT_COLORS: typeof import('./src/utils/shiftDisplay')['SHIFT_COLORS']
   const SHIFT_TEMPLATES_DIALOG_HINT: typeof import('./src/utils/shiftStaffCopy')['SHIFT_TEMPLATES_DIALOG_HINT']
+  const STAFF_EMPLOYEE_ID_CLEARING_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_CLEARING_HINT']
+  const STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT']
+  const STAFF_EMPLOYEE_ID_LOGIN_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_LOGIN_HINT']
+  const STAFF_EMPLOYEE_ID_MISSING_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_MISSING_HINT']
+  const STAFF_EMPLOYEE_ID_PIN_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_PIN_HINT']
   const STAFF_PIN_GENERATED_TOAST: typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_GENERATED_TOAST']
   const STAFF_PIN_NONE_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_NONE_HINT']
   const STAFF_PIN_REVEALED_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_REVEALED_HINT']
   const STAFF_PIN_SAVE_FIRST_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_SAVE_FIRST_HINT']
   const STAFF_PIN_SET_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_SET_HINT']
+  const STAFF_PORTAL_PATH: typeof import('./src/utils/attendanceSession')['STAFF_PORTAL_PATH']
+  const STAFF_PORTAL_VIEWS: typeof import('./src/utils/attendanceSession')['STAFF_PORTAL_VIEWS']
   const STAFF_SHIFT_LOGIN_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_LOGIN_HINT']
-  const STAFF_SHIFT_LOGIN_LINK_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_LOGIN_LINK_HINT']
   const STAFF_SHIFT_REJECTED_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_REJECTED_HINT']
   const STAFF_SHIFT_REQUEST_DAY_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_REQUEST_DAY_HINT']
   const STAFF_SHIFT_REQUEST_DIALOG_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_REQUEST_DIALOG_HINT']
   const STAFF_SHIFT_WEEK_HINT: typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_WEEK_HINT']
+  const STAFF_TOKEN_COOKIE: typeof import('./src/utils/attendanceSession')['STAFF_TOKEN_COOKIE']
   const UNIT_QR_CARD_IMAGE_SIZE: typeof import('./src/utils/printUnitQrs')['UNIT_QR_CARD_IMAGE_SIZE']
   const UNIT_QR_IMAGE_SIZE: typeof import('./src/composables/useUnitQrDialog')['UNIT_QR_IMAGE_SIZE']
   const UNIT_QR_PRINT_IMAGE_SIZE: typeof import('./src/utils/printUnitQrs')['UNIT_QR_PRINT_IMAGE_SIZE']
@@ -185,7 +186,6 @@ declare global {
   const entriesOf: typeof import('./src/utils/review-format')['entriesOf']
   const eventSourceColor: typeof import('./src/utils/attendanceDisplay')['eventSourceColor']
   const eventSourceLabel: typeof import('./src/utils/attendanceDisplay')['eventSourceLabel']
-  const existingEnrollmentHint: typeof import('./src/utils/courseRosterDisplay')['existingEnrollmentHint']
   const existingEnrollmentStatus: typeof import('./src/utils/courseRosterDisplay')['existingEnrollmentStatus']
   const extendRef: typeof import('@vueuse/core')['extendRef']
   const fetchAllAttendancePages: typeof import('./src/utils/attendanceListApi')['fetchAllAttendancePages']
@@ -295,6 +295,7 @@ declare global {
   const isReactive: typeof import('vue')['isReactive']
   const isReadonly: typeof import('vue')['isReadonly']
   const isRef: typeof import('vue')['isRef']
+  const isStaffPortal: typeof import('./src/utils/attendanceSession')['isStaffPortal']
   const isTableContent: typeof import('./src/composables/useTaxComputationReview')['isTableContent']
   const isTaxScheduleEntry: typeof import('./src/composables/useTaxComputationReview')['isTaxScheduleEntry']
   const isToday: typeof import('./src/@core/utils/helpers')['isToday']
@@ -396,8 +397,6 @@ declare global {
   const provide: typeof import('vue')['provide']
   const provideLocal: typeof import('@vueuse/core')['provideLocal']
   const purchaseSummary: typeof import('./src/utils/courseRosterDisplay')['purchaseSummary']
-  const purchaseTooltip: typeof import('./src/utils/courseRosterDisplay')['purchaseTooltip']
-  const purchaseTooltipLines: typeof import('./src/utils/courseRosterDisplay')['purchaseTooltipLines']
   const reactify: typeof import('@vueuse/core')['reactify']
   const reactifyObject: typeof import('@vueuse/core')['reactifyObject']
   const reactive: typeof import('vue')['reactive']
@@ -481,7 +480,6 @@ declare global {
   const toValue: typeof import('vue')['toValue']
   const todayIsoDate: typeof import('./src/utils/courseRosterDisplay')['todayIsoDate']
   const toggleSort: typeof import('./src/utils/tableSort')['toggleSort']
-  const topUpWindowPreview: typeof import('./src/utils/courseRosterDisplay')['topUpWindowPreview']
   const totalMinutes: typeof import('./src/utils/shiftDisplay')['totalMinutes']
   const triggerRef: typeof import('vue')['triggerRef']
   const tryOnBeforeMount: typeof import('@vueuse/core')['tryOnBeforeMount']
@@ -783,16 +781,24 @@ declare module 'vue' {
     readonly SET_END_HINT: UnwrapRef<typeof import('./src/utils/billingStaffCopy')['SET_END_HINT']>
     readonly SHIFT_COLORS: UnwrapRef<typeof import('./src/utils/shiftDisplay')['SHIFT_COLORS']>
     readonly SHIFT_TEMPLATES_DIALOG_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['SHIFT_TEMPLATES_DIALOG_HINT']>
+    readonly STAFF_EMPLOYEE_ID_CLEARING_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_CLEARING_HINT']>
+    readonly STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT']>
+    readonly STAFF_EMPLOYEE_ID_LOGIN_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_LOGIN_HINT']>
+    readonly STAFF_EMPLOYEE_ID_MISSING_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_MISSING_HINT']>
+    readonly STAFF_EMPLOYEE_ID_PIN_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_EMPLOYEE_ID_PIN_HINT']>
     readonly STAFF_PIN_GENERATED_TOAST: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_GENERATED_TOAST']>
     readonly STAFF_PIN_NONE_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_NONE_HINT']>
     readonly STAFF_PIN_REVEALED_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_REVEALED_HINT']>
     readonly STAFF_PIN_SAVE_FIRST_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_SAVE_FIRST_HINT']>
     readonly STAFF_PIN_SET_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_PIN_SET_HINT']>
+    readonly STAFF_PORTAL_PATH: UnwrapRef<typeof import('./src/utils/attendanceSession')['STAFF_PORTAL_PATH']>
+    readonly STAFF_PORTAL_VIEWS: UnwrapRef<typeof import('./src/utils/attendanceSession')['STAFF_PORTAL_VIEWS']>
     readonly STAFF_SHIFT_LOGIN_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_LOGIN_HINT']>
     readonly STAFF_SHIFT_REJECTED_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_REJECTED_HINT']>
     readonly STAFF_SHIFT_REQUEST_DAY_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_REQUEST_DAY_HINT']>
     readonly STAFF_SHIFT_REQUEST_DIALOG_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_REQUEST_DIALOG_HINT']>
     readonly STAFF_SHIFT_WEEK_HINT: UnwrapRef<typeof import('./src/utils/shiftStaffCopy')['STAFF_SHIFT_WEEK_HINT']>
+    readonly STAFF_TOKEN_COOKIE: UnwrapRef<typeof import('./src/utils/attendanceSession')['STAFF_TOKEN_COOKIE']>
     readonly UNIT_QR_CARD_IMAGE_SIZE: UnwrapRef<typeof import('./src/utils/printUnitQrs')['UNIT_QR_CARD_IMAGE_SIZE']>
     readonly UNIT_QR_IMAGE_SIZE: UnwrapRef<typeof import('./src/composables/useUnitQrDialog')['UNIT_QR_IMAGE_SIZE']>
     readonly UNIT_QR_PRINT_IMAGE_SIZE: UnwrapRef<typeof import('./src/utils/printUnitQrs')['UNIT_QR_PRINT_IMAGE_SIZE']>
@@ -1019,6 +1025,7 @@ declare module 'vue' {
     readonly isReactive: UnwrapRef<typeof import('vue')['isReactive']>
     readonly isReadonly: UnwrapRef<typeof import('vue')['isReadonly']>
     readonly isRef: UnwrapRef<typeof import('vue')['isRef']>
+    readonly isStaffPortal: UnwrapRef<typeof import('./src/utils/attendanceSession')['isStaffPortal']>
     readonly isTableContent: UnwrapRef<typeof import('./src/composables/useTaxComputationReview')['isTableContent']>
     readonly isTaxScheduleEntry: UnwrapRef<typeof import('./src/composables/useTaxComputationReview')['isTaxScheduleEntry']>
     readonly isToday: UnwrapRef<typeof import('./src/@core/utils/helpers')['isToday']>

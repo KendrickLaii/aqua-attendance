@@ -1,4 +1,5 @@
 import { useAttendanceAuthStore } from '@/stores/useAttendanceAuthStore'
+import { isStaffPortal } from '@/utils/attendanceSession'
 
 /**
  * Shared attendance session gate for admin pages.
@@ -10,6 +11,10 @@ export function useAttendanceAdminGate() {
 
   async function ensureAccess(options?: { requireAdmin?: boolean }): Promise<boolean> {
     const requireAdmin = options?.requireAdmin ?? true
+
+    // The staff portal only mounts these pages after a PIN sign-in.
+    if (isStaffPortal())
+      return !requireAdmin
 
     authStore.restoreSession()
     if (!authStore.isLoggedIn) {

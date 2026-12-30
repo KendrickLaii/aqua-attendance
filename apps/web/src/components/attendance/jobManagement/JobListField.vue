@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { type JobListItem, type JobListKey, createJobListItem } from '@/api/attendance/jobLists'
 import { useAttendanceAuthStore } from '@/stores/useAttendanceAuthStore'
+import { isStaffPortal } from '@/utils/attendanceSession'
 import { formatApiError } from '@/utils/formatApiDetail'
 
 const props = defineProps<{
@@ -26,7 +27,7 @@ const emit = defineEmits<{
 const ADD = '__add_list_item__'
 
 const authStore = useAttendanceAuthStore()
-const canAdd = computed(() => authStore.isAdmin)
+const canAdd = computed(() => !isStaffPortal() && authStore.isAdmin)
 const search = ref('')
 const addOpen = ref(false)
 const addLabel = ref('')

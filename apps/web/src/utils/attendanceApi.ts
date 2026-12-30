@@ -1,5 +1,5 @@
 import { FetchError, ofetch } from 'ofetch'
-import { clearAttendanceSessionCookies } from '@/utils/attendanceSession'
+import { STAFF_PORTAL_PATH, STAFF_TOKEN_COOKIE, clearAttendanceSessionCookies, isStaffPortal } from '@/utils/attendanceSession'
 
 const getBaseURL = (): string =>
   import.meta.env.VITE_ATTENDANCE_API_URL || 'http://localhost:8000/api'
@@ -19,7 +19,7 @@ function attachAttendanceAuthHeaders(options: { headers?: HeadersInit }) {
   headers.delete('Authorization')
   headers.delete('authorization')
 
-  const accessToken = useCookie('accessToken').value
+  const accessToken = useCookie(isStaffPortal() ? STAFF_TOKEN_COOKIE : 'accessToken').value
   if (accessToken)
     headers.set('Authorization', `Bearer ${accessToken}`)
 
@@ -124,6 +124,9 @@ const attendanceOfetch = ofetch.create({
   baseURL: getBaseURL(),
   credentials: 'include',
   async onRequest({ options }) {
+    // The staff portal must never fall back to an office session cookie.
+    if (isStaffPortal())
+      options.credentials = 'omit'
     attachAttendanceAuthHeaders(options)
   },
 })
@@ -150,6 +153,14 @@ export async function $attendanceApi<T = unknown>(
 
     if (unauthorizedStatus !== 401)
       throw error
+
+    // PIN sessions have no refresh; reloading shows the staff sign-in again.
+    if (isStaffPortal()) {
+      useCookie(STAFF_TOKEN_COOKIE).value = null
+      window.location.href = STAFF_PORTAL_PATH
+
+      return new Promise<T>(() => {})
+    }
 
     if (!isAttendanceAuthRequestUrl(request)) {
       const refreshed = await refreshAttendanceTokens()

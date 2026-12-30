@@ -1,15 +1,14 @@
 import { ofetch } from 'ofetch'
 import type { FetchOptions } from 'ofetch'
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
-
-const TOKEN_COOKIE = 'staffShiftToken'
+import { STAFF_TOKEN_COOKIE } from '@/utils/attendanceSession'
 
 function baseURL(): string {
   return import.meta.env.VITE_ATTENDANCE_API_URL || 'http://localhost:8000/api'
 }
 
 export function useStaffShiftToken() {
-  return useCookie<string | null>(TOKEN_COOKIE, { maxAge: 12 * 60 * 60 })
+  return useCookie<string | null>(STAFF_TOKEN_COOKIE, { maxAge: 12 * 60 * 60 })
 }
 
 async function staffFetch<T>(path: string, options?: FetchOptions<'json'>): Promise<T> {
@@ -30,6 +29,8 @@ export interface StaffShiftMe {
   id: string
   code: string
   full_name: string
+  employee_id?: string | null
+  has_timesheet_access?: boolean
 }
 
 export interface StaffLocation {

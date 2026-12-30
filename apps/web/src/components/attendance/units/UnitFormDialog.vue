@@ -31,6 +31,10 @@ import {
 } from '@/utils/courseEnrollmentDisplay'
 import { formatApiError } from '@/utils/formatApiDetail'
 import {
+  STAFF_EMPLOYEE_ID_CLEARING_HINT,
+  STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT,
+  STAFF_EMPLOYEE_ID_MISSING_HINT,
+  STAFF_EMPLOYEE_ID_PIN_HINT,
   STAFF_PIN_GENERATED_TOAST,
   STAFF_PIN_NONE_HINT,
   STAFF_PIN_REVEALED_HINT,
@@ -69,7 +73,7 @@ const pinSet = computed(() =>
   !!props.editingUnit?.staff_profile?.shift_pin_set || pinReadyFor.value === props.editingUnit?.id,
 )
 
-watch(() => props.editingUnit?.id, () => {
+watch([() => props.editingUnit?.id, () => props.modelValue], () => {
   revealedPin.value = ''
 })
 
@@ -131,6 +135,29 @@ const contactPhoneLabel = computed(() => (isCpa.value ? 'Contact person phone' :
 const { featureFlags } = useFeatureFlags()
 const showJobFields = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'staff')
 const showClientListing = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'student')
+const savedEmployeeId = computed(() => props.editingUnit?.staff_profile?.employee_id?.trim() ?? '')
+const needsEmployeeId = computed(() => isCpa.value && !!props.editingUnit && !savedEmployeeId.value)
+
+const employeeIdWarning = computed(() => {
+  if (!isCpa.value || !props.editingUnit || !pinSet.value)
+    return ''
+  if (needsEmployeeId.value)
+    return STAFF_EMPLOYEE_ID_LOCKED_OUT_HINT
+
+  return form.staff_profile.employee_id?.trim() ? '' : STAFF_EMPLOYEE_ID_CLEARING_HINT
+})
+
+const pinHint = computed(() => {
+  if (!props.editingUnit)
+    return STAFF_PIN_SAVE_FIRST_HINT
+  if (needsEmployeeId.value)
+    return STAFF_EMPLOYEE_ID_MISSING_HINT
+  if (isCpa.value)
+    return STAFF_EMPLOYEE_ID_PIN_HINT
+
+  return pinSet.value ? STAFF_PIN_SET_HINT : STAFF_PIN_NONE_HINT
+})
+
 const recordNoun = computed(() => (showJobFields.value ? 'Staff' : 'Unit'))
 const gradeOptions = ref<{ title: string; value: string }[]>([])
 const supervisingGrades = ref(new Set<string>())
@@ -908,17 +935,13 @@ async function handleSave() {
             color="primary"
             prepend-icon="ri-key-2-line"
             :loading="pinBusy"
-            :disabled="!editingUnit"
+            :disabled="!editingUnit || needsEmployeeId"
             @click="generateShiftPin"
           >
             {{ pinSet ? 'Reset shift PIN' : 'Generate shift PIN' }}
           </VBtn>
           <span class="text-body-2 text-medium-emphasis">
-            {{
-              editingUnit
-                ? (pinSet ? STAFF_PIN_SET_HINT : STAFF_PIN_NONE_HINT)
-                : STAFF_PIN_SAVE_FIRST_HINT
-            }}
+            {{ pinHint }}
           </span>
           <VCheckbox
             v-model="form.staff_profile.can_take_attendance"
@@ -928,11 +951,24 @@ async function handleSave() {
           />
         </div>
         <VAlert
+          v-if="employeeIdWarning"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mb-3"
+        >
+          {{ employeeIdWarning }}
+        </VAlert>
+        <VAlert
           v-if="revealedPin"
           type="warning"
           variant="tonal"
           class="mb-3"
         >
+          <span
+            v-if="isCpa"
+            class="d-block"
+          >Employee ID: <strong>{{ savedEmployeeId }}</strong></span>
           Shift PIN: <strong>{{ revealedPin }}</strong>
           <span class="d-block text-caption mt-1">{{ STAFF_PIN_REVEALED_HINT }}</span>
         </VAlert>
@@ -960,6 +996,8 @@ async function handleSave() {
               v-model="form.staff_profile.employee_id"
               label="Employee ID"
               maxlength="100"
+              :hint="isCpa ? 'Staff sign in with this and their PIN' : undefined"
+              :persistent-hint="isCpa"
             />
           </VCol>
           <VCol

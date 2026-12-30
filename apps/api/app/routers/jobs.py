@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
-from app.deps import DB, AdminOnly, OfficeOnly
+from app.deps import DB, AdminOnly, OfficeOnly, TimesheetActor
 from app.models.job import Job
 from app.models.location import Location
 from app.models.timesheet_entry import TimesheetEntry
@@ -69,7 +69,7 @@ def _clean(data: dict) -> dict:
 
 @router.get("", response_model=list[JobOut])
 async def list_jobs(
-    actor: OfficeOnly,
+    actor: TimesheetActor,
     db: DB,
     response: Response,
     location_id: uuid.UUID | None = None,
