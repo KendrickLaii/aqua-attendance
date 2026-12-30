@@ -2,13 +2,45 @@
 
 給用戶看的更新公告，最新在最上面，可以直接貼到 WhatsApp。技術細節見 [CHANGELOG.md](CHANGELOG.md)。
 
-寫法：用戶一眼看懂，用書面語。一句寫結果，限制和例外另起一行。不寫程式怎樣判斷。畫面上的名稱用英文，跟側欄和按鈕一致，例如 Invoice、Shift、Team、Client、Service、Generate、Draft、Issue；補習社用 Location、Student、Course。CCTH 畫面用字跟 CPA 相同。`###` 只用這些短名。同一日只有一個日期。不要加【正式機】或【測試機】。每個頁面網址前面標 **CPA**、**CCTH** 或 **補習社**。三邊都有就三條都標。新改動如果取代舊句，改舊句，只留最新。舊日期不必整篇重寫。改動會影響已經在用的畫面、列印或已儲存的資料時，要列出影響：哪一頁少了或多了什麼、列印變成怎樣、舊資料還在不在。不要只寫新功能。每次公告在日期下面先寫：更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+寫法：用戶一眼看懂，用書面語。一句寫結果，限制和例外另起一行。不寫程式怎樣判斷。畫面上的名稱用英文，跟側欄和按鈕一致，例如 Invoice、Shift、Team、Client、Service、Generate、Draft、Issue；補習社用 Location、Student、Course。CCTH 畫面用字跟 CPA 相同。`###` 只用這些短名。新公告先放「未部署」區，部署成功後才移到「已部署」區，用部署當天的日期。已部署區同一日只有一個日期。不要加【正式機】或【測試機】。每個頁面網址前面標 **CPA**、**CCTH** 或 **補習社**。三邊都有就三條都標。新改動如果取代舊句，改舊句，只留最新；未部署時先在未部署區記下，部署後才改已部署區的舊句。舊日期不必整篇重寫。改動會影響已經在用的畫面、列印或已儲存的資料時，要列出影響：哪一頁少了或多了什麼、列印變成怎樣、舊資料還在不在。不要只寫新功能。每次公告在日期下面先寫：更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
 - **CPA**：<http://35.73.36.116>
 - **CCTH**：<http://18.177.165.166>
 - **補習社**：<http://57.180.114.85>
 
 ---
+
+# 未部署
+
+### Staff shift login
+
+**CPA** http://35.73.36.116/staff/shifts
+**CCTH** http://18.177.165.166/staff/shifts
+
+- Staff 改用 Employee ID 和 PIN 登入，原來的 Code 不能再用來登入。Employee ID 不分大小寫。
+- 原有的 PIN、Shift 和申請都還在。
+- 登入後左側新增 Job Management 和 Shift 兩個按鈕，手機上這兩個按鈕在頁面上方。
+- Job Management 內有 Policy Guide、Daily Timesheet 和 Summary Dashboard，可以填寫和提交自己的工時。
+- 這裡只會顯示自己的工時。Approvals、HR Review、All Timesheets 和代他人填寫，仍要用帳號密碼登入。
+- 沒有連結登入帳號的 Staff 暫時不能在這裡使用 Job Management，Shift 照常可用。
+- 同一辦公室多位 Staff 同時登入，不會再互相影響。
+- 手機 App 的 Staff 登入同樣改用 Employee ID。
+
+### Staff Management
+
+**CPA** http://35.73.36.116/attendance/staff
+**CCTH** http://18.177.165.166/attendance/staff
+
+- 要先填好並儲存 Employee ID，才可以 Generate shift PIN 或 Reset shift PIN。
+- 已有 PIN 但未填 Employee ID 的 Staff 暫時不能登入，補填並儲存後即可用原來的 PIN 登入。
+- 列表新增 Employee ID 欄，未填的人顯示 Not set。已有 PIN 但未填的人，列表和表單都會顯示警告。
+- 產生 PIN 時會一併顯示 Employee ID，方便交給 Staff。
+- 兩位 Staff 不能使用相同的 Employee ID，只差大小寫也不可以。
+- CCTH 未填 Employee ID 的 Staff，已補上電郵 @ 前面的部分。
+
+---
+
+# 已部署
 
 ## 30/12/2026
 

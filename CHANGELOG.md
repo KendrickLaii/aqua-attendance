@@ -6,6 +6,7 @@
 
 ### 新增
 
+- **員工頁 Job Management 導覽**：CPA 品牌且開啟 Job Management 時，`/staff/shifts` 左側（窄螢幕在上方）有 Job Management 和 Shift。內嵌 Policy Guide、Daily Timesheet、Summary Dashboard（`?view=`）。`TimesheetActor` 接受 Bearer staff token，以已連結帳號的一般員工身分處理，只限自己的工時及登記 Team 的 Job；未連結帳號回 403。
 - **多位 Primary Approver，可跨 Team**（Migration **071**，§5 #M29）：Staff 可設多位審批人，任何一位批准即可。已停用或沒有有效登入的審批人在提交時略過；Job 的經理或合夥人不能審時改交 Primary Approver。跨 Team 審批人只看得到交給自己的行，不能代填。舊的單一審批人自動轉入。選人元件 `StaffPicker` 分 This team／Other teams，顯示 Team 和職級，Engagement 表單共用。
 - **HR Review 頁**：`/attendance/job-management/hr-review`，每人每週一行，可批次或逐行覆核，列出未提交的人。只有開了 HR reviewer 的帳號和 superadmin 可用，開關只由 superadmin 設定。HR Query 必須寫原因，該行退回員工並要重新審批。預設不能覆核自己的工時，可按帳號開放，並在歷史標明。
 - **工時歷史**：`timesheet_events` 記錄新增、修改、刪除、提交、審批、重開和 HR 覆核。操作人姓名另存，刪除帳號後仍在。
@@ -15,6 +16,7 @@
 
 ### 變更
 
+- **員工 PIN 登入改用 Employee ID**：`APP_BRAND=cpa` 時 `POST /api/staff-shifts/login` 只接受 Employee ID（不分大小寫），Web 和手機 App 的欄位名稱同步更新。Employee ID 不分大小寫重複回 409，未填時不能產生 PIN（422）。Staff 列表加 Employee ID 欄，表單常駐提示並警告有 PIN 但未填的人，產生 PIN 時一併顯示 Employee ID。補習社仍用 Code。
 - **HR 覆核權限**：移除 `PATCH /api/timesheets/review/{id}/hr`。Approvals 的 HR 欄改為只讀。Admin 不能修改 HR reviewer 帳號。
 - **工時報表分頁**：`GET /api/timesheets/report` 每頁 100 行，合計涵蓋全部行，取代 1000 行上限。舊 `GET /review` 保留給未重新整理的分頁。
 - **Staff 與登入帳號**：Job Management 網站的 Staff 表單改用 Create／Edit Staff 和 Team 字眼；Staff Management 加 Login account 欄，User Management 加 Linked staff 欄，兩頁各加一句說明。Firm Grade / Position 改名 Firm Grade，並提示該職級能否管理 Team。
@@ -22,6 +24,8 @@
 
 ### 修正
 
+- **PIN 只顯示一次**：關閉 Staff 表單後再打開同一位員工，不再顯示剛才產生的 PIN。
+- **員工 PIN 登入限流**：改按登入編號計算，同一來源用 `LOGIN_SHARED_RATE_LIMIT`，同一辦公室的同事不再互相卡住。
 - **登入限流**：登入、refresh 和改密碼改按帳號計算，同一來源另設 `LOGIN_SHARED_RATE_LIMIT`（預設 300/minute）。Web 的 refresh 遇到 429、5xx 或斷線會重試，不再直接登出。
 - **同時審批**：兩人同時處理同一行時只有先到的生效，後到的收到 409 並重新載入。
 
@@ -52,6 +56,9 @@
 
 ### 部署
 
+- 補習社（`57.180.114.85`）更新到 `main-fa17f0e`，上線按帳號計算的登入限流。更新前備份 `attendance_20261230_154903.sql.gz`。
+- CCTH（`18.177.165.166`）匯入 HR 名單：14 個 Team、82 位 Staff、81 個 `user` 帳號及 6 個 Firm Grade，停用 11 個預設職級。匯入前備份 `attendance_20261230_154642.sql.gz`。
+- CPA（`35.73.36.116`）和 CCTH（`18.177.165.166`）更新到 `main-fa17f0e`，補習社暫不更新。上線多位審批人、HR Review 及工時歷史。更新前備份 `attendance_20261230_153725.sql.gz`、`attendance_20261230_153828.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-41f54f8`。CPA 和 CCTH 的 Invoices 列表與明細換新版面。更新前備份 `attendance_20261230_141739.sql.gz`、`attendance_20261230_141842.sql.gz`、`attendance_20261230_141926.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-0d0b450`。E.CPA debit note 簽名線加長。更新前備份 `attendance_20261229_144105.sql.gz`、`attendance_20261229_144149.sql.gz`、`attendance_20261229_144219.sql.gz`。
 - 新增 CCTH 站（EC2 `ccth-erp`，`18.177.165.166`）。品牌 CPA，Job Management 開。首次安裝到 `main-196d5d3`，資料庫只有 `superadmin` 和 `admin`。之後部署順序：CPA → CCTH → 補習社。

@@ -77,6 +77,8 @@ On CCTH, drop `sudo` from the health-check commands too.
 
 Update 補習社 `57.180.114.85` only after CPA and CCTH are healthy and their `version` matches the published commit. Tell the user to hard-refresh. Report all backup filenames.
 
+After all three servers are healthy, move the deployed notes in `USER-UPDATES.md` from `# 未部署` to `# 已部署` under the deploy date. Compare against `git show <deployed sha>:USER-UPDATES.md` and leave newer notes pending. Apply any `>` notes about replacing older lines, then remove those notes. If nothing is pending, write `目前沒有待部署的更新。` Include this with the `CHANGELOG.md` deploy record commit.
+
 If the API stays unhealthy, read `docker logs deploy-api-1 --tail 80` and stop. Do not run `reset-db.sh`.
 
 ## Do not
