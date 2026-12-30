@@ -5,17 +5,27 @@ import {
   type MyTimesheet,
   type TimesheetAccess,
   type TimesheetEntry,
+  type TimesheetHistoryTarget,
   deleteMyEntry,
   getMyTimesheet,
   getTimesheetAccess,
   submitMyEntries,
 } from '@/api/attendance/timesheets'
 import TimesheetEntryDialog from '@/components/attendance/jobManagement/TimesheetEntryDialog.vue'
+import TimesheetHistoryDialog from '@/components/attendance/jobManagement/TimesheetHistoryDialog.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { addDays, mondayOf, parseIsoDate } from '@/utils/shiftDisplay'
 import {
-  enteredOnBehalfBy,
+  apiStatus,
+  approvedByLabel,
+  approverNames,
+  hrReviewLabel,
+  hrStatusColor,
+  hrStatusLabel,
+  onBehalfLabels,
+  personName,
+  personOption,
   timesheetStatusColor,
   timesheetStatusLabel,
   timesheetWorkLabel,
@@ -45,6 +55,7 @@ useAutoClearAlerts(loadError)
 const dialogOpen = ref(false)
 const editingEntry = ref<TimesheetEntry | null>(null)
 const submitting = ref(false)
+const historyTarget = ref<TimesheetHistoryTarget | null>(null)
 
 const deleteTarget = ref<TimesheetEntry | null>(null)
 const deleteOpen = ref(false)
@@ -55,10 +66,28 @@ const entries = computed(() => sheet.value?.entries ?? [])
 const editable = (e: TimesheetEntry) => e.status === 'draft' || e.status === 'queried'
 const pendingCount = computed(() => entries.value.filter(editable).length)
 
-const staffOptions = computed(() => (access.value?.staff ?? []).map(person => ({
-  title: `${person.full_name} · ${person.code}`,
-  value: person.id,
-})))
+const staffOptions = computed(() => (access.value?.staff ?? []).map(personOption))
+
+/** Weeks outside the open one that still hold queried lines. */
+const queriedWeeks = computed(() => {
+  const counts = new Map<string, number>()
+  for (const day of sheet.value?.queried_elsewhere ?? []) {
+    const week = mondayOf(parseIsoDate(day))
+
+    counts.set(week, (counts.get(week) ?? 0) + 1)
+  }
+
+  return [...counts].map(([week, count]) => ({ week, count }))
+})
+
+function reviewerLabel(entry: TimesheetEntry) {
+  if (entry.status !== 'queried')
+    return approvedByLabel(entry)
+  if (entry.hr_status?.system_key === 'queried')
+    return approverNames(entry)
+
+  return `Queried by ${entry.reviewed_by_name || entry.reviewed_by?.full_name || approverNames(entry)}`
+}
 
 const canPickStaff = computed(() => staffOptions.value.length > 1)
 const onBehalf = computed(() => !!staffId.value && staffId.value !== access.value?.own_staff_id)
@@ -210,6 +239,8 @@ async function submitWeek() {
     await loadSheet()
   }
   catch (e) {
+    if (apiStatus(e) === 409)
+      await loadSheet()
     loadError.value = formatApiError(e, 'Could not submit.')
   }
   finally {
@@ -280,6 +311,7 @@ async function submitWeek() {
         >
           <VTextField
             :model-value="sheet?.staff.default_approver ?? '—'"
+            :title="sheet?.staff.default_approver ?? ''"
             label="Primary Approver"
             readonly
           />
@@ -303,7 +335,7 @@ async function submitWeek() {
         density="compact"
         class="mt-2"
       >
-        You are filling in {{ sheet?.staff.full_name ?? 'this' }}'s timesheet. Lines you add are marked "Entered by" you.
+        You are filling in {{ sheet ? personName(sheet.staff) : 'this' }}'s timesheet. Lines you add, edit or submit are marked with your name.
       </VAlert>
     </VCard>
     <div
@@ -349,6 +381,13 @@ async function submitWeek() {
       </VChip>
       <VSpacer />
       <VBtn
+        variant="text"
+        prepend-icon="ri-history-line"
+        @click="historyTarget = { title: `${personName(sheet.staff)} · ${weekStart} to ${weekEnd}`, dateFrom: weekStart, dateTo: weekEnd, staffUnitId: targetStaffId }"
+      >
+        Week history
+      </VBtn>
+      <VBtn
         color="primary"
         variant="tonal"
         prepend-icon="ri-add-line"
@@ -387,6 +426,26 @@ async function submitWeek() {
     </VAlert>
 
     <template v-if="sheet">
+      <VAlert
+        v-if="queriedWeeks.length"
+        type="warning"
+        variant="tonal"
+        class="mb-4"
+      >
+        <div class="d-flex flex-wrap align-center gap-2">
+          <span>Queried lines in other weeks need attention:</span>
+          <VBtn
+            v-for="item in queriedWeeks"
+            :key="item.week"
+            size="small"
+            color="warning"
+            variant="outlined"
+            @click="weekStart = item.week"
+          >
+            Week of {{ item.week }} ({{ item.count }})
+          </VBtn>
+        </div>
+      </VAlert>
       <VRow class="mb-2">
         <VCol
           v-for="card in summary"
@@ -419,6 +478,8 @@ async function submitWeek() {
                 <th class="col-status">
                   Status
                 </th>
+                <th>Approver</th>
+                <th>HR Review</th>
                 <th>Work Date</th>
                 <th>Time Category</th>
                 <th>Engagement / Activity ID</th>
@@ -453,15 +514,42 @@ async function submitWeek() {
                   </VChip>
                   <div
                     v-if="entry.status === 'queried' && entry.review_note"
-                    class="text-caption text-warning"
+                    class="text-caption text-warning ts-note"
                   >
                     {{ entry.review_note }}
                   </div>
                   <div
-                    v-if="enteredOnBehalfBy(entry)"
+                    v-if="entry.status === 'queried' && entry.hr_note"
+                    class="text-caption text-warning ts-note"
+                  >
+                    HR: {{ entry.hr_note }}
+                  </div>
+                  <div
+                    v-for="label in onBehalfLabels(entry)"
+                    :key="label"
                     class="text-caption text-medium-emphasis"
                   >
-                    Entered by {{ enteredOnBehalfBy(entry) }}
+                    {{ label }}
+                  </div>
+                </td>
+                <td>{{ reviewerLabel(entry) }}</td>
+                <td>
+                  <VChip
+                    v-if="entry.hr_status || entry.status === 'approved'"
+                    size="small"
+                    label
+                    :color="hrStatusColor(entry)"
+                  >
+                    {{ hrStatusLabel(entry) }}
+                  </VChip>
+                  <template v-else>
+                    —
+                  </template>
+                  <div
+                    v-if="entry.hr_reviewed_at"
+                    class="text-caption text-medium-emphasis"
+                  >
+                    {{ hrReviewLabel(entry) }}
                   </div>
                 </td>
                 <td>
@@ -513,6 +601,14 @@ async function submitWeek() {
                   </div>
                 </td>
                 <td class="text-end text-no-wrap">
+                  <VBtn
+                    icon="ri-history-line"
+                    variant="text"
+                    size="small"
+                    title="History"
+                    aria-label="History"
+                    @click="historyTarget = { title: `${entry.work_date} · ${timesheetWorkLabel(entry)}`, entryId: entry.id }"
+                  />
                   <template v-if="editable(entry)">
                     <VBtn
                       icon="ri-pencil-line"
@@ -534,7 +630,7 @@ async function submitWeek() {
               </tr>
               <tr v-if="!entries.length && !loading">
                 <td
-                  colspan="12"
+                  colspan="14"
                   class="text-center text-medium-emphasis py-8"
                 >
                   No time recorded for {{ weekStart }} to {{ weekEnd }}.
@@ -568,6 +664,10 @@ async function submitWeek() {
     >
       {{ deleteTarget?.work_date }} · {{ deleteTarget ? timesheetWorkLabel(deleteTarget) : '' }} · {{ deleteTarget?.total_hours }} h
     </AttendanceConfirmDialog>
+    <TimesheetHistoryDialog
+      :target="historyTarget"
+      @close="historyTarget = null"
+    />
   </VContainer>
 </template>
 
@@ -591,5 +691,11 @@ async function submitWeek() {
 .ts-table :deep(td.ts-desc) {
   white-space: normal;
   min-width: 220px;
+}
+
+.ts-note {
+  min-width: 8rem;
+  max-width: 14rem;
+  white-space: normal;
 }
 </style>

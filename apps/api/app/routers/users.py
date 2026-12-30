@@ -16,6 +16,9 @@ from app.utils.search import ilike_contains
 
 router = APIRouter(prefix="/users", tags=["users"])
 
+HR_GRANT_DENIED = "Only a superadmin can change HR review access"
+HR_FIELDS = ("is_hr_reviewer", "hr_can_review_own")
+
 
 async def _to_out(db: DB, user: User) -> UserOut:
     out = UserOut.model_validate(user)
@@ -52,6 +55,11 @@ async def _assert_manageable_user(db: DB, actor: User, user: User) -> set[uuid.U
         return None
     if user.role != Role.user.value:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only manage user accounts")
+    if user.is_hr_reviewer:
+        # An admin who could reset this password would gain firm-wide access.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only a superadmin can manage an HR reviewer account"
+        )
     if not allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not assigned to a team")
     if not set(await _location_ids_for(db, user.id)) & allowed:
@@ -174,6 +182,8 @@ async def create_user(body: UserCreate, actor: AdminOnly, db: DB, request: Reque
         if not body.location_ids:
             raise HTTPException(status_code=422, detail="Choose one of your teams")
         _reject_outside_teams(body.location_ids, allowed)
+        if body.is_hr_reviewer or body.hr_can_review_own:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=HR_GRANT_DENIED)
     await _check_staff_link(db, actor, body.staff_unit_id, None)
 
     user = User(
@@ -183,6 +193,8 @@ async def create_user(body: UserCreate, actor: AdminOnly, db: DB, request: Reque
         full_name=body.full_name,
         role=role_name,
         staff_unit_id=body.staff_unit_id,
+        is_hr_reviewer=body.is_hr_reviewer,
+        hr_can_review_own=body.is_hr_reviewer and body.hr_can_review_own,
     )
     db.add(user)
     await db.flush()
@@ -223,6 +235,15 @@ async def update_user(user_id: uuid.UUID, body: UserUpdate, actor: AdminOnly, db
     allowed = await _assert_manageable_user(db, actor, user)
     update_data = body.model_dump(exclude_unset=True)
     location_ids = update_data.pop("location_ids", None)
+    for field in HR_FIELDS:
+        if field in update_data and update_data[field] in (None, getattr(user, field)):
+            update_data.pop(field)
+    if allowed is not None and any(field in update_data for field in HR_FIELDS):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=HR_GRANT_DENIED)
+    if not update_data.get("is_hr_reviewer", user.is_hr_reviewer) and (
+        update_data.get("hr_can_review_own", user.hr_can_review_own)
+    ):
+        update_data["hr_can_review_own"] = False
     if allowed is not None:
         if "role" in update_data and _role_name(update_data["role"]) != Role.user.value:
             raise HTTPException(

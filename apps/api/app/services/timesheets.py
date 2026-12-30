@@ -6,18 +6,21 @@ column is returned as alerts on each line, all at once, without blocking.
 
 import uuid
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql import ColumnElement
 
+from app.attendance_tz import attendance_date
 from app.models.job import Job
 from app.models.job_list_item import JobListItem
 from app.models.staff_profile import StaffProfile
-from app.models.timesheet_entry import TimesheetEntry
+from app.models.timesheet_entry import TimesheetEntry, TimesheetEntryApprover, TimesheetEvent
+from app.models.unit import Unit, UnitStatus
 from app.models.user import User
 from app.schemas.job import ARCHIVE_DAYS
 from app.schemas.timesheet import (
@@ -31,6 +34,8 @@ from app.schemas.timesheet import (
     TimesheetDashboardTotals,
     TimesheetEntryInput,
     TimesheetEntryOut,
+    TimesheetPersonRef,
+    TimesheetReportSummary,
 )
 from app.services.team_access import assigned_team_ids
 
@@ -51,6 +56,7 @@ ENTRY_LOAD = (
     selectinload(TimesheetEntry.hr_status),
     selectinload(TimesheetEntry.reviewed_by),
     selectinload(TimesheetEntry.entered_by),
+    selectinload(TimesheetEntry.approver_links).selectinload(TimesheetEntryApprover.approver),
 )
 
 
@@ -120,9 +126,14 @@ async def daily_normal_hours(db: AsyncSession, entries: list[TimesheetEntry]) ->
         return {}
     staff_ids = {entry.staff_unit_id for entry in entries}
     days = {entry.work_date for entry in entries}
+    # Long IN lists can pass the driver's parameter limit on big reports.
+    in_days = (
+        TimesheetEntry.work_date.in_(days) if len(days) <= 1000
+        else TimesheetEntry.work_date.between(min(days), max(days))
+    )
     rows = await db.execute(
         select(TimesheetEntry.staff_unit_id, TimesheetEntry.work_date, func.sum(TimesheetEntry.normal_hours))
-        .where(TimesheetEntry.staff_unit_id.in_(staff_ids), TimesheetEntry.work_date.in_(days))
+        .where(TimesheetEntry.staff_unit_id.in_(staff_ids), in_days)
         .group_by(TimesheetEntry.staff_unit_id, TimesheetEntry.work_date)
     )
     return {(staff_id, day): Decimal(total or 0) for staff_id, day, total in rows.all()}
@@ -161,7 +172,8 @@ def compute_alerts(
                         code="post_report_phase",
                         message="After the report date only phase 6 (file assembly) is allowed.",
                     ))
-        submitted_on = entry.submitted_at.date() if entry.submitted_at else today
+        first_submitted = entry.first_submitted_at or entry.submitted_at
+        submitted_on = attendance_date(first_submitted) if first_submitted else today
         if (submitted_on - entry.work_date).days > LATE_SUBMISSION_DAYS:
             found.append(TimesheetAlert(
                 code="late_submission",
@@ -188,6 +200,10 @@ def present(entries: list[TimesheetEntry], today: date, daily: DailyHours | None
         row.total_hours = float(Decimal(entry.normal_hours) + Decimal(entry.ot_hours))
         row.is_chargeable = bool(entry.category and entry.category.is_chargeable)
         row.alerts = alerts.get(entry.id, [])
+        people = {link.approver_id: link.approver for link in entry.approver_links}
+        if entry.approver is not None:
+            people[entry.approver.id] = entry.approver
+        row.approvers = [TimesheetPersonRef.model_validate(people[i]) for i in entry.approver_ids if i in people]
         out.append(row)
     return out
 
@@ -415,11 +431,27 @@ async def build_dashboard(
     )
 
 
-async def pick_approver(db: AsyncSession, entry: TimesheetEntry, staff_id: uuid.UUID) -> uuid.UUID | None:
-    """Assistant or senior -> job manager; manager -> job partner; partner, EQR or
-    non-chargeable -> the staff member's default approver. Never the staff member."""
-    profile = await db.get(StaffProfile, staff_id)
-    fallback = profile.default_approver_id if profile else None
+async def usable_approvers(db: AsyncSession, ids: list[uuid.UUID], staff_id: uuid.UUID) -> list[uuid.UUID]:
+    """Drop the staff member and anyone inactive or without an active login."""
+    ids = [i for i in ids if i != staff_id]
+    if not ids:
+        return []
+    usable = set((await db.scalars(
+        select(Unit.id)
+        .join(User, User.staff_unit_id == Unit.id)
+        .where(
+            Unit.id.in_(ids),
+            Unit.is_active.is_(True),
+            Unit.status == UnitStatus.active.value,
+            User.is_active.is_(True),
+        )
+    )).all())
+    return [i for i in ids if i in usable]
+
+
+async def pick_approvers(db: AsyncSession, entry: TimesheetEntry, staff_id: uuid.UUID) -> list[uuid.UUID]:
+    """Assistant or senior -> job manager; manager -> job partner; partner, EQR,
+    non-chargeable, or no usable job approver -> the staff member's approvers."""
     chosen: uuid.UUID | None = None
     if entry.job_id is not None and entry.role is not None:
         job = await db.get(Job, entry.job_id)
@@ -428,9 +460,140 @@ async def pick_approver(db: AsyncSession, entry: TimesheetEntry, staff_id: uuid.
             chosen = job.manager_id
         elif job is not None and key == "manager":
             chosen = job.partner_id
-    if chosen is None or chosen == staff_id:
-        chosen = fallback
-    return None if chosen == staff_id else chosen
+    if chosen is not None:
+        picked = await usable_approvers(db, [chosen], staff_id)
+        if picked:
+            return picked
+    profile = await db.get(StaffProfile, staff_id)
+    return await usable_approvers(db, profile.approver_ids, staff_id) if profile else []
+
+
+def assigned_to(staff_id: uuid.UUID) -> ColumnElement:
+    """Lines this staff member may approve."""
+    return or_(
+        TimesheetEntry.approver_unit_id == staff_id,
+        TimesheetEntry.id.in_(
+            select(TimesheetEntryApprover.entry_id).where(TimesheetEntryApprover.approver_id == staff_id)
+        ),
+    )
+
+
+async def claim(db: AsyncSession, entries: list[TimesheetEntry], allowed: tuple[str, ...]) -> None:
+    """Lock the lines for this transaction and refuse if another request changed them first."""
+    if not entries:
+        return
+    result = await db.execute(
+        update(TimesheetEntry)
+        .where(TimesheetEntry.id.in_([e.id for e in entries]), TimesheetEntry.status.in_(allowed))
+        .values(updated_at=datetime.now(timezone.utc))
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != len(entries):
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Someone else just updated these lines. Refresh and try again.")
+
+
+def actor_name(user: User) -> str:
+    return user.full_name or user.username
+
+
+def person_name(person) -> str:
+    if person is None:
+        return ""
+    english = (person.english_name or "").strip()
+    if english and english.lower() != person.full_name.strip().lower():
+        return f"{person.full_name} ({english})"
+    return person.full_name
+
+
+def work_code(entry: TimesheetEntry) -> str:
+    if entry.job is not None:
+        return entry.job.code
+    return (entry.activity.code or entry.activity.label) if entry.activity is not None else ""
+
+
+def snapshot(entry: TimesheetEntry) -> dict[str, str | None]:
+    """Readable values of a loaded line, for the history."""
+    def label(item):
+        return item.label if item is not None else None
+
+    return {
+        "Work Date": entry.work_date.isoformat(),
+        "Time Category": label(entry.category),
+        "Engagement / Activity": work_code(entry) or None,
+        "Role": label(entry.role),
+        "Audit Phase": label(entry.phase),
+        "Work Location": label(entry.work_location),
+        "Normal Hours": f"{Decimal(entry.normal_hours):.1f}",
+        "OT Hours": f"{Decimal(entry.ot_hours):.1f}",
+        "Work Performed": entry.description,
+    }
+
+
+def record(
+    db: AsyncSession,
+    entry: TimesheetEntry,
+    user: User,
+    action: str,
+    *,
+    note: str | None = None,
+    changes: dict | None = None,
+    on_behalf: bool = False,
+    self_review: bool = False,
+) -> None:
+    hours = Decimal(entry.normal_hours) + Decimal(entry.ot_hours)
+    db.add(TimesheetEvent(
+        entry_id=entry.id,
+        staff_unit_id=entry.staff_unit_id,
+        work_date=entry.work_date,
+        action=action,
+        actor_user_id=user.id,
+        actor_name=actor_name(user),
+        on_behalf=on_behalf,
+        self_review=self_review,
+        note=note,
+        summary=f"{work_code(entry)} · {hours:.1f}h"[:255],
+        changes=changes or None,
+    ))
+
+
+def clear_hr(entry: TimesheetEntry) -> None:
+    entry.hr_status_id = None
+    entry.hr_reviewed_by_user_id = None
+    entry.hr_reviewed_by_name = None
+    entry.hr_reviewed_at = None
+    entry.hr_note = None
+
+
+def hr_key(entry: TimesheetEntry) -> str | None:
+    return entry.hr_status.system_key if entry.hr_status is not None else None
+
+
+def summarize(entries: list[TimesheetEntry], alerts: dict[uuid.UUID, list[TimesheetAlert]]) -> TimesheetReportSummary:
+    sums: dict[str, Decimal] = defaultdict(Decimal)
+    for entry in entries:
+        hours = Decimal(entry.normal_hours) + Decimal(entry.ot_hours)
+        sums["total"] += hours
+        sums["ot"] += Decimal(entry.ot_hours)
+        if entry.job is not None and entry.job.entity_category == "pie":
+            sums["pie"] += hours
+        key = entry.role.system_key if entry.role is not None else None
+        if key in LEADERSHIP_ROLE_KEYS:
+            sums[key] += hours
+        elif key in ("senior", "assistant", "specialist"):
+            sums["staff"] += hours
+    return TimesheetReportSummary(
+        line_count=len(entries),
+        total_hours=float(sums["total"]),
+        ot_hours=float(sums["ot"]),
+        pie_hours=float(sums["pie"]),
+        ep_hours=float(sums["ep"]),
+        eqr_hours=float(sums["eqr"]),
+        manager_hours=float(sums["manager"]),
+        staff_hours=float(sums["staff"]),
+        alert_count=sum(len(alerts.get(e.id, [])) for e in entries),
+        alert_line_count=sum(1 for e in entries if alerts.get(e.id)),
+    )
 
 
 async def list_item_in_use(db: AsyncSession, item_id: uuid.UUID) -> bool:
@@ -446,14 +609,27 @@ async def list_item_in_use(db: AsyncSession, item_id: uuid.UUID) -> bool:
     return await db.scalar(select(TimesheetEntry.id).where(or_(*(c == item_id for c in columns))).limit(1)) is not None
 
 
-async def load_entries(db: AsyncSession, *clauses, limit: int | None = None) -> list[TimesheetEntry]:
+# Enough to total and check a whole report.
+SUMMARY_LOAD = (
+    selectinload(TimesheetEntry.job),
+    selectinload(TimesheetEntry.role),
+    selectinload(TimesheetEntry.phase),
+    selectinload(TimesheetEntry.hr_status),
+)
+
+
+async def load_entries(
+    db: AsyncSession, *clauses, limit: int | None = None, offset: int = 0, light: bool = False
+) -> list[TimesheetEntry]:
     query = (
         select(TimesheetEntry)
-        .options(*ENTRY_LOAD)
+        .options(*(SUMMARY_LOAD if light else ENTRY_LOAD))
         .where(*clauses)
         .execution_options(populate_existing=True)
-        .order_by(TimesheetEntry.work_date, TimesheetEntry.created_at)
+        .order_by(TimesheetEntry.work_date, TimesheetEntry.created_at, TimesheetEntry.id)
     )
+    if offset:
+        query = query.offset(offset)
     if limit is not None:
         query = query.limit(limit)
     result = await db.execute(query)

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useTheme } from 'vuetify'
-import rawNavItems, { filterNavByFeatures } from '@/navigation/vertical'
+import rawNavItems, { filterNavByFeatures, filterNavForHr } from '@/navigation/vertical'
 import { loadFeatureFlags, useFeatureFlags } from '@/composables/useFeatureFlags'
 import { applyBrandPrimaryColor, loadBranding, useBranding } from '@/composables/useBranding'
 import { themeConfig } from '@themeConfig'
@@ -32,10 +32,14 @@ watch(brand, b => {
     applyBrandPrimaryColor(vTheme, b.primaryColor)
 })
 
-const navItems = computed(() =>
-  applyNavTitles(filterNavByFeatures(rawNavItems, featureFlags.value, brand.value.hiddenRoutes)))
-
 const auth = useAttendanceAuthStore()
+
+const navItems = computed(() =>
+  applyNavTitles(filterNavForHr(
+    filterNavByFeatures(rawNavItems, featureFlags.value, brand.value.hiddenRoutes),
+    auth.canHrReview,
+  )))
+
 const needsTeam = computed(() => {
   const role = auth.role
   if (role !== 'admin' && role !== 'user')

@@ -47,6 +47,36 @@ function isAttendanceAuthRequestUrl(request: Parameters<typeof ofetch>[0]): bool
 
 let attendanceRefreshing: Promise<boolean> | null = null
 
+const REFRESH_RETRY_DELAYS_MS = [1000, 3000]
+
+/** Rate limits, outages and network drops; these do not end the session. */
+export function isTransientApiError(error: unknown): boolean {
+  if (!(error instanceof FetchError))
+    return false
+
+  return !error.status || error.status === 429 || error.status >= 500
+}
+
+async function requestRefreshedTokens(refreshToken: string | null | undefined) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ofetch<{ access_token: string; refresh_token: string }>(
+        `${getBaseURL()}/auth/refresh`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          body: refreshToken ? { refresh_token: refreshToken } : {},
+        },
+      )
+    }
+    catch (error) {
+      if (!isTransientApiError(error) || attempt >= REFRESH_RETRY_DELAYS_MS.length)
+        throw error
+      await new Promise(resolve => setTimeout(resolve, REFRESH_RETRY_DELAYS_MS[attempt]))
+    }
+  }
+}
+
 /**
  * Single-flight token refresh. Concurrent 401s share one /auth/refresh call so
  * the server's consume-once rotation doesn't invalidate parallel refreshes and
@@ -60,21 +90,17 @@ function refreshAttendanceTokens(): Promise<boolean> {
     const refreshToken = useCookie('refreshToken').value
 
     try {
-      const data = await ofetch<{ access_token: string; refresh_token: string }>(
-        `${getBaseURL()}/auth/refresh`,
-        {
-          method: 'POST',
-          credentials: 'include',
-          body: refreshToken ? { refresh_token: refreshToken } : {},
-        },
-      )
+      const data = await requestRefreshedTokens(refreshToken)
 
       useCookie('accessToken').value = data.access_token
       useCookie('refreshToken').value = null
 
       return true
     }
-    catch {
+    catch (error) {
+      if (isTransientApiError(error))
+        throw error
+
       clearAttendanceSessionCookies()
       redirectToLogin()
 
@@ -84,9 +110,11 @@ function refreshAttendanceTokens(): Promise<boolean> {
     }
   })()
 
-  attendanceRefreshing.finally(() => {
+  const release = () => {
     attendanceRefreshing = null
-  })
+  }
+
+  attendanceRefreshing.then(release, release)
 
   return attendanceRefreshing
 }

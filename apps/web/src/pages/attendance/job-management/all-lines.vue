@@ -1,18 +1,37 @@
 <script setup lang="ts">
 import {
+  type ReviewQueueParams,
   type TimesheetAccess,
   type TimesheetEntry,
+  type TimesheetHistoryTarget,
+  type TimesheetReportSummary,
   type TimesheetStatus,
-  getReviewQueue,
+  exportTimesheetReport,
   getTimesheetAccess,
+  getTimesheetReport,
 } from '@/api/attendance/timesheets'
 import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
+import TimesheetHistoryDialog from '@/components/attendance/jobManagement/TimesheetHistoryDialog.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { toIsoDate } from '@/utils/shiftDisplay'
-import { approvedByLabel, dateOnly, enteredOnBehalfBy, timesheetStatusColor, timesheetStatusLabel, weekdayLabel } from '@/utils/timesheetDisplay'
+import {
+  approvedByLabel,
+  dateOnly,
+  hrReviewLabel,
+  hrStatusColor,
+  hrStatusLabel,
+  onBehalfLabels,
+  personName,
+  personOption,
+  timesheetStatusColor,
+  timesheetStatusLabel,
+  weekdayLabel,
+} from '@/utils/timesheetDisplay'
 
 definePage({ meta: {} })
+
+const PAGE_SIZE = 100
 
 const { ensureAccess } = useAttendanceAdminGate()
 
@@ -24,6 +43,10 @@ const filterStaff = ref('')
 
 const access = ref<TimesheetAccess | null>(null)
 const entries = ref<TimesheetEntry[]>([])
+const summary = ref<TimesheetReportSummary | null>(null)
+const page = ref(1)
+const exporting = ref(false)
+const historyTarget = ref<TimesheetHistoryTarget | null>(null)
 const loading = ref(true)
 const loadError = ref('')
 
@@ -38,25 +61,30 @@ const statusOptions: { title: string; value: TimesheetStatus | 'any' }[] = [
 
 const staffOptions = computed(() => [
   { title: 'All staff', value: '' },
-  ...(access.value?.staff ?? []).map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id })),
+  ...(access.value?.report_staff ?? []).map(personOption),
 ])
 
-const SENIOR_AND_STAFF = ['senior', 'assistant', 'specialist']
+const totalPages = computed(() => Math.max(1, Math.ceil((summary.value?.line_count ?? 0) / PAGE_SIZE)))
+
+const scopeText = computed(() => {
+  if (access.value?.sees_assigned_only)
+    return 'Your own submitted lines and the lines assigned to you for approval.'
+  if (access.value?.can_hr_review)
+    return 'Every submitted timesheet in the firm.'
+
+  return 'Every submitted timesheet for staff in your team, plus any lines assigned to you.'
+})
 
 const cards = computed(() => {
-  const byRole = (keys: string[]) => entries.value
-    .filter(e => e.role?.system_key && keys.includes(e.role.system_key))
-    .reduce((sum, e) => sum + e.total_hours, 0)
-
-  const ep = byRole(['ep'])
-  const eqr = byRole(['eqr'])
-  const manager = byRole(['manager'])
-  const staff = byRole(SENIOR_AND_STAFF)
+  const ep = summary.value?.ep_hours ?? 0
+  const eqr = summary.value?.eqr_hours ?? 0
+  const manager = summary.value?.manager_hours ?? 0
+  const staff = summary.value?.staff_hours ?? 0
   const leaders = ep + eqr + manager
   const engaged = leaders + staff
-  const ot = entries.value.reduce((sum, e) => sum + e.ot_hours, 0)
-  const pie = entries.value.filter(e => e.job?.entity_category === 'pie').reduce((sum, e) => sum + e.total_hours, 0)
-  const alerts = entries.value.filter(e => e.alerts.length).length
+  const ot = summary.value?.ot_hours ?? 0
+  const pie = summary.value?.pie_hours ?? 0
+  const alerts = summary.value?.alert_line_count ?? 0
 
   return [
     { label: 'Engagement Partner (EP) Hrs', value: ep.toFixed(1) },
@@ -82,33 +110,66 @@ onMounted(async () => {
   await loadReport()
 })
 
+function filters(): ReviewQueueParams {
+  return {
+    scope: 'all',
+    status: statusFilter.value,
+    date_from: dateFrom.value || undefined,
+    date_to: dateTo.value || undefined,
+    staff_unit_id: filterStaff.value || undefined,
+  }
+}
+
+let requestId = 0
+
 async function loadReport() {
   if (!access.value?.can_view_team) {
     loading.value = false
 
     return
   }
+  const current = ++requestId
+
   loading.value = true
   loadError.value = ''
   try {
-    entries.value = await getReviewQueue({
-      scope: 'all',
-      status: statusFilter.value,
-      date_from: dateFrom.value || undefined,
-      date_to: dateTo.value || undefined,
-      staff_unit_id: filterStaff.value || undefined,
-    })
+    const result = await getTimesheetReport({ ...filters(), page: page.value, page_size: PAGE_SIZE })
+    if (current !== requestId)
+      return
+    entries.value = result.entries
+    summary.value = result.summary
+    page.value = result.page
   }
   catch (e) {
+    if (current !== requestId)
+      return
     entries.value = []
+    summary.value = null
     loadError.value = formatApiError(e, 'Failed to load timesheets.')
   }
   finally {
-    loading.value = false
+    if (current === requestId)
+      loading.value = false
   }
 }
 
-watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
+async function exportExcel() {
+  exporting.value = true
+  try {
+    await exportTimesheetReport(filters())
+  }
+  catch (e) {
+    loadError.value = formatApiError(e, 'Could not export. Try a shorter period.')
+  }
+  finally {
+    exporting.value = false
+  }
+}
+
+watch([statusFilter, dateFrom, dateTo, filterStaff], () => {
+  page.value = 1
+  loadReport()
+})
 </script>
 
 <template>
@@ -117,7 +178,7 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
       All Timesheets
     </div>
     <div class="text-body-2 text-medium-emphasis mb-3">
-      Report only. Every submitted timesheet for staff in your team, laid out like the Excel multi-role record. Approve or query in Approvals.
+      Report only. {{ scopeText }} Approve or query in Approvals.
     </div>
 
     <VAlert
@@ -126,7 +187,7 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
       variant="tonal"
       class="mb-4"
     >
-      Only admins, and staff whose Firm Grade manages a team, can see this report. Your own lines are in Daily Timesheet.
+      Only admins, HR reviewers, approvers and staff whose Firm Grade manages a team can see this report. Your own lines are in Daily Timesheet.
     </VAlert>
     <VAlert
       v-if="loadError"
@@ -173,6 +234,15 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
           density="compact"
           hide-details
         />
+        <VBtn
+          variant="tonal"
+          prepend-icon="ri-file-excel-2-line"
+          :loading="exporting"
+          :disabled="!summary?.line_count"
+          @click="exportExcel"
+        >
+          Export Excel
+        </VBtn>
       </div>
       <DateRangePresets
         v-model:from="dateFrom"
@@ -213,7 +283,7 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
                   Status
                 </th>
                 <th>Staff / Partner Name</th>
-                <th>Firm Grade / Position</th>
+                <th>Firm Grade</th>
                 <th>Work Date</th>
                 <th>Day</th>
                 <th>Time Category</th>
@@ -261,17 +331,26 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
                   >
                     {{ entry.review_note }}
                   </div>
+                  <VBtn
+                    icon="ri-history-line"
+                    size="x-small"
+                    variant="text"
+                    title="History"
+                    :aria-label="`History of ${entry.work_date}`"
+                    @click="historyTarget = { title: `${personName(entry.staff)} · ${entry.work_date}`, entryId: entry.id }"
+                  />
                 </td>
                 <td>
-                  {{ entry.staff?.full_name ?? '—' }}
+                  {{ personName(entry.staff) }}
                   <div class="text-caption text-medium-emphasis">
                     {{ entry.staff?.code }}
                   </div>
                   <div
-                    v-if="enteredOnBehalfBy(entry)"
+                    v-for="label in onBehalfLabels(entry)"
+                    :key="label"
                     class="text-caption text-medium-emphasis"
                   >
-                    Entered by {{ enteredOnBehalfBy(entry) }}
+                    {{ label }}
                   </div>
                 </td>
                 <td>{{ entry.audit_grade?.label ?? '—' }}</td>
@@ -307,10 +386,34 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
                 <td class="text-end font-weight-medium">
                   {{ entry.total_hours.toFixed(1) }}
                 </td>
-                <td>{{ dateOnly(entry.submitted_at) }}</td>
+                <td>{{ dateOnly(entry.first_submitted_at ?? entry.submitted_at) }}</td>
                 <td>{{ approvedByLabel(entry) }}</td>
                 <td>{{ entry.status === 'approved' ? dateOnly(entry.reviewed_at) : '—' }}</td>
-                <td>{{ entry.hr_status?.label ?? '—' }}</td>
+                <td>
+                  <VChip
+                    v-if="entry.hr_status || entry.status === 'approved'"
+                    size="small"
+                    label
+                    :color="hrStatusColor(entry)"
+                  >
+                    {{ hrStatusLabel(entry) }}
+                  </VChip>
+                  <template v-else>
+                    —
+                  </template>
+                  <div
+                    v-if="entry.hr_reviewed_at"
+                    class="text-caption text-medium-emphasis"
+                  >
+                    {{ hrReviewLabel(entry) }}
+                  </div>
+                  <div
+                    v-if="entry.hr_note"
+                    class="text-caption ts-desc"
+                  >
+                    {{ entry.hr_note }}
+                  </div>
+                </td>
                 <td>
                   <VChip
                     v-if="!entry.alerts.length"
@@ -341,8 +444,30 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
             </tbody>
           </VTable>
         </div>
+        <div
+          v-if="summary?.line_count"
+          class="d-flex flex-wrap align-center justify-space-between gap-2 pa-3"
+        >
+          <span class="text-caption text-medium-emphasis">
+            {{ summary.line_count }} lines · {{ summary.total_hours.toFixed(1) }} h<template v-if="totalPages > 1">
+              · page {{ page }} of {{ totalPages }}. Totals and Excel export cover every page.
+            </template>
+          </span>
+          <VPagination
+            v-if="totalPages > 1"
+            v-model="page"
+            :length="totalPages"
+            :total-visible="5"
+            density="compact"
+            @update:model-value="loadReport"
+          />
+        </div>
       </VCard>
     </template>
+    <TimesheetHistoryDialog
+      :target="historyTarget"
+      @close="historyTarget = null"
+    />
   </VContainer>
 </template>
 
@@ -374,7 +499,7 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => loadReport())
   white-space: nowrap;
 }
 
-.ts-table :deep(td.ts-desc) {
+.ts-table :deep(.ts-desc) {
   white-space: normal;
   min-width: 220px;
 }

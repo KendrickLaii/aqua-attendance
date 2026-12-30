@@ -78,6 +78,7 @@ declare module 'vue-router/auto-routes' {
     'attendance-job-management-all-lines': RouteRecordInfo<'attendance-job-management-all-lines', '/attendance/job-management/all-lines', Record<never, never>, Record<never, never>>,
     'attendance-job-management-dashboard': RouteRecordInfo<'attendance-job-management-dashboard', '/attendance/job-management/dashboard', Record<never, never>, Record<never, never>>,
     'attendance-job-management-guide': RouteRecordInfo<'attendance-job-management-guide', '/attendance/job-management/guide', Record<never, never>, Record<never, never>>,
+    'attendance-job-management-hr-review': RouteRecordInfo<'attendance-job-management-hr-review', '/attendance/job-management/hr-review', Record<never, never>, Record<never, never>>,
     'attendance-job-management-jobs': RouteRecordInfo<'attendance-job-management-jobs', '/attendance/job-management/jobs', Record<never, never>, Record<never, never>>,
     'attendance-job-management-lists': RouteRecordInfo<'attendance-job-management-lists', '/attendance/job-management/lists', Record<never, never>, Record<never, never>>,
     'attendance-job-management-my-timesheet': RouteRecordInfo<'attendance-job-management-my-timesheet', '/attendance/job-management/my-timesheet', Record<never, never>, Record<never, never>>,

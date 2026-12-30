@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     APP_VERSION: str = "dev"
 
     LOGIN_RATE_LIMIT: str = "5/minute"
+    # Ceiling on web sign-ins from one address, on top of the per-account LOGIN_RATE_LIMIT.
+    LOGIN_SHARED_RATE_LIMIT: str = "300/minute"
     SCAN_RATE_LIMIT: str = "30/minute"
 
     # Storage backend for rate limiting. When unset the limiter falls back to

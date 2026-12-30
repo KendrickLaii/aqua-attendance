@@ -21,7 +21,7 @@ from app.schemas.client_import import ClientImportIssue, ClientImportResult
 from app.schemas.unit import UnitCreate, UnitOut, UnitUpdate
 from app.services import client_import as client_import_svc
 from app.services import unit as unit_svc
-from app.services.job_lists import check_staff_job_fields
+from app.services.job_lists import check_staff_job_fields, take_approvers
 from app.services import audit_log as audit_svc
 from app.utils.search import ilike_contains
 
@@ -188,10 +188,12 @@ async def create_unit(
     if unit.unit_type == "student" and body.student_profile:
         db.add(StudentProfile(id=unit.id, **body.student_profile.model_dump()))
     elif unit.unit_type == "staff" and body.staff_profile:
-        await check_staff_job_fields(
-            db, unit.id, body.staff_profile.audit_grade_id, body.staff_profile.default_approver_id
-        )
-        db.add(StaffProfile(id=unit.id, **body.staff_profile.model_dump()))
+        await check_staff_job_fields(db, unit.id, body.staff_profile.audit_grade_id, None)
+        profile_data = body.staff_profile.model_dump()
+        approvers = await take_approvers(db, unit.id, profile_data)
+        profile = StaffProfile(id=unit.id, **profile_data)
+        profile.set_approvers(approvers or [])
+        db.add(profile)
 
     await db.commit()
 

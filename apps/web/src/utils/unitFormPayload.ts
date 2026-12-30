@@ -50,7 +50,8 @@ export interface UnitFormState {
     work_schedule: string
     supervisor_id: string
     audit_grade_id: string
-    default_approver_id: string
+    approver_ids: string[]
+    requires_timesheet: boolean
     employment_notes: string
     can_take_attendance: boolean
   }
@@ -125,7 +126,8 @@ export function emptyUnitForm(defaults?: { registered_location_id?: string; scan
       work_schedule: '',
       supervisor_id: '',
       audit_grade_id: '',
-      default_approver_id: '',
+      approver_ids: [],
+      requires_timesheet: true,
       employment_notes: '',
       can_take_attendance: true,
     },
@@ -234,7 +236,8 @@ export function buildUnitSavePayload(form: UnitFormState): UnitSavePayload {
       work_schedule: normalizeFormString(form.staff_profile.work_schedule),
       supervisor_id: normalizeFormString(form.staff_profile.supervisor_id),
       audit_grade_id: normalizeFormString(form.staff_profile.audit_grade_id || ''),
-      default_approver_id: normalizeFormString(form.staff_profile.default_approver_id || ''),
+      approver_ids: [...(form.staff_profile.approver_ids ?? [])],
+      requires_timesheet: form.staff_profile.requires_timesheet ?? true,
       employment_notes: normalizeFormString(form.staff_profile.employment_notes),
       can_take_attendance: form.staff_profile.can_take_attendance,
     },

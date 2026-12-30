@@ -7,6 +7,6 @@ definePage({ meta: {} })
 <template>
   <TimesheetReviewBoard
     title="Approvals"
-    hint="Approve or query timesheets. The approver is chosen from the engagement when the staff member submits. You do not type a name."
+    hint="Approve or query timesheets. Approvers are chosen automatically when the staff member submits. When a line has several approvers, any one of them can approve it."
   />
 </template>

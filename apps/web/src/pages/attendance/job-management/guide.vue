@@ -77,8 +77,8 @@ const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
     title: 'Approvals',
     to: '/attendance/job-management/review',
     detail: {
-      en: 'Open Approvals with the approver\'s login. Assistant and senior rows go to the Engagement Manager. Manager rows go to the Engagement Partner. Approve, or send it back with a note.',
-      zh: '用審批人的帳號打開 Approvals。助理和高級的行會到 Engagement Manager。經理的行會到 Engagement Partner。可以批准，或寫上原因退回。',
+      en: 'Open Approvals with the approver\'s login. Assistant and senior rows go to the Engagement Manager. Manager rows go to the Engagement Partner. Other rows go to the Primary Approvers, and any one of them can approve. Approve, send it back with a note, or reopen an approved row. HR reviewers then verify approved rows on HR Review.',
+      zh: '用審批人的帳號打開 Approvals。助理和高級的行會到 Engagement Manager。經理的行會到 Engagement Partner。其他行會到 Primary Approver，有多位時任何一位批准即可。可以批准、寫上原因退回，或重開已批准的行。之後由 HR 覆核人在 HR Review 核實。',
     },
   },
   {
@@ -86,8 +86,8 @@ const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
     title: 'Summary Dashboard',
     to: '/attendance/job-management/dashboard',
     detail: {
-      en: 'Use Summary Dashboard for sections A to E of the Excel dashboard: categories, OT and CPD, audit phases, roles and budget. All Timesheets is a read-only report of every submitted row in the team, for admins and manager grades.',
-      zh: '用 Summary Dashboard 看 Excel 儀表板的 A 至 E 區：類別、加班與 CPD、審計階段、角色及預算。All Timesheets 是唯讀報表，管理員及經理職級可看同 Team 全部已提交的行。',
+      en: 'Use Summary Dashboard for sections A to E of the Excel dashboard: categories, OT and CPD, audit phases, roles and budget. Print / PDF adds the section F declaration and sign-off. All Timesheets is a read-only report with Excel export, for admins, HR, manager grades and approvers.',
+      zh: '用 Summary Dashboard 看 Excel 儀表板的 A 至 E 區：類別、加班與 CPD、審計階段、角色及預算。Print / PDF 會加上 F 區聲明及簽署欄。All Timesheets 是唯讀報表，可匯出 Excel，供管理員、HR、經理職級及審批人使用。',
     },
   },
 ]
@@ -137,8 +137,8 @@ const excelSteps: ExcelStep[] = [
     title: { en: 'Step 6: Submit every Monday, then the approver reviews', zh: '第 6 步：每星期一提交，再由審批人覆核' },
     shot: 'submit',
     detail: {
-      en: 'Submit the week every Monday by 10:00 AM. The approver checks the working paper reference and approves, or sends the row back. HR can then mark the personnel status. You do not type the approver\'s name on the row.',
-      zh: '每星期一上午 10 時前提交該週。審批人核對工作底稿編號後批准，或把該行退回。人事其後可標記人事狀態。不用在該行手填審批人姓名。',
+      en: 'Submit the week every Monday by 10:00 AM. The approver checks the working paper reference and approves, or sends the row back. An HR reviewer then verifies approved rows, or returns them with a reason. You do not type the approver\'s name on the row.',
+      zh: '每星期一上午 10 時前提交該週。審批人核對工作底稿編號後批准，或把該行退回。HR 覆核人其後核實已批准的行，或附原因退回。不用在該行手填審批人姓名。',
     },
   },
 ]
@@ -147,7 +147,7 @@ const statuses: { name: string; meaning: Bi }[] = [
   { name: 'Draft', meaning: { en: 'You can still edit or delete the row.', zh: '仍可修改或刪除。' } },
   { name: 'Submitted', meaning: { en: 'Waiting for your approver. You cannot edit it.', zh: '等待審批，不能修改。' } },
   { name: 'Queried', meaning: { en: 'Sent back with a reason. Fix it and submit again.', zh: '附原因退回。修改後再提交。' } },
-  { name: 'Approved', meaning: { en: 'Locked. It can no longer be changed.', zh: '已鎖定，不能再修改。' } },
+  { name: 'Approved', meaning: { en: 'Locked. The approver can reopen it, or HR can return it, with a reason.', zh: '已鎖定。審批人可附原因重開，HR 也可附原因退回。' } },
 ]
 
 const detailLevels: DetailLevel[] = [

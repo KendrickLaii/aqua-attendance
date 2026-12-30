@@ -21,6 +21,8 @@ class StaffProfileCreate(BaseModel):
     supervisor_id: uuid.UUID | None = None
     audit_grade_id: uuid.UUID | None = None
     default_approver_id: uuid.UUID | None = None
+    approver_ids: list[uuid.UUID] | None = Field(default=None, max_length=10)
+    requires_timesheet: bool = True
     employment_notes: str | None = None
     can_take_attendance: bool = True
 
@@ -42,6 +44,8 @@ class StaffProfileUpdate(BaseModel):
     supervisor_id: uuid.UUID | None = None
     audit_grade_id: uuid.UUID | None = None
     default_approver_id: uuid.UUID | None = None
+    approver_ids: list[uuid.UUID] | None = Field(default=None, max_length=10)
+    requires_timesheet: bool | None = None
     employment_notes: str | None = None
     can_take_attendance: bool | None = None
 
@@ -64,6 +68,8 @@ class StaffProfileOut(BaseModel):
     supervisor_id: uuid.UUID | None = None
     audit_grade_id: uuid.UUID | None = None
     default_approver_id: uuid.UUID | None = None
+    approver_ids: list[uuid.UUID] = Field(default_factory=list)
+    requires_timesheet: bool = True
     employment_notes: str | None = None
     can_take_attendance: bool = True
     shift_pin_set: bool = False

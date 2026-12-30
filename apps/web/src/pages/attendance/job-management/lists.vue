@@ -7,6 +7,7 @@ import {
   listJobListItems,
   updateJobListItem,
 } from '@/api/attendance/jobLists'
+import { getJobSettings, saveJobSettings } from '@/api/attendance/timesheets'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
 
@@ -17,12 +18,12 @@ const LISTS: { key: JobListKey; title: string; hint: string }[] = [
   { key: 'activity', title: 'Non-Chargeable Activity', hint: 'Non-chargeable and leave codes, each under a Time Category. 非收費及假期代碼，每個屬於一個類別。' },
   { key: 'role', title: 'Role on Engagement', hint: 'Role on a timesheet line. 工時行上的審計角色。' },
   { key: 'phase', title: 'Audit Phase (AFRC)', hint: 'Audit phases from AFRC Annex D. 審計階段。' },
-  { key: 'grade', title: 'Staff Grade / Position', hint: 'Firm grades for staff. Grades that manage a team see and fill in timesheets for their own team. 員工職級；可管理 Team 的職級可以查看及代填同 Team 工時。' },
+  { key: 'grade', title: 'Firm Grade', hint: 'Firm grades for staff. Grades that manage a team see and fill in timesheets for their own team. 員工職級；可管理 Team 的職級可以查看及代填同 Team 工時。' },
   { key: 'location', title: 'Work Location', hint: 'Where the work was done. 工作地點。' },
-  { key: 'hr_status', title: 'HR / Admin Status', hint: 'HR / Admin verification on a timesheet. HR 覆核狀態。' },
+  { key: 'hr_status', title: 'HR / Admin Status', hint: 'Names of the statuses used on HR Review. HR Review 使用的狀態名稱。' },
 ]
 
-const { ensureAccess } = useAttendanceAdminGate()
+const { authStore, ensureAccess } = useAttendanceAdminGate()
 const toast = useToast()
 
 const tab = ref<JobListKey>('category')
@@ -48,8 +49,34 @@ function categoryLabel(id: string | null) {
 onMounted(async () => {
   if (!(await ensureAccess()))
     return
-  await loadAll()
+  await Promise.all([loadAll(), loadFirmName()])
 })
+
+const firmName = ref('')
+const savingFirm = ref(false)
+
+async function loadFirmName() {
+  try {
+    firmName.value = (await getJobSettings()).firm_name
+  }
+  catch (e) {
+    loadError.value = formatApiError(e, 'Failed to load the firm name.')
+  }
+}
+
+async function saveFirmName() {
+  savingFirm.value = true
+  try {
+    firmName.value = (await saveJobSettings({ firm_name: firmName.value.trim() })).firm_name
+    toast.show('Firm name saved')
+  }
+  catch (e) {
+    loadError.value = formatApiError(e, 'Could not save the firm name.')
+  }
+  finally {
+    savingFirm.value = false
+  }
+}
 
 async function loadAll() {
   loading.value = true
@@ -213,6 +240,28 @@ async function confirmDelete() {
       {{ loadError }}
     </VAlert>
 
+    <VCard class="pa-4 mb-4">
+      <div class="d-flex flex-wrap align-start gap-3">
+        <VTextField
+          v-model="firmName"
+          label="Firm name"
+          maxlength="255"
+          density="compact"
+          :readonly="!authStore.isSuperAdmin"
+          :hint="authStore.isSuperAdmin ? 'Printed in the declaration on the Summary Dashboard.' : 'Printed in the declaration on the Summary Dashboard. Only a superadmin can change it.'"
+          persistent-hint
+          style="max-width: 480px;"
+        />
+        <VBtn
+          v-if="authStore.isSuperAdmin"
+          :loading="savingFirm"
+          @click="saveFirmName"
+        >
+          Save
+        </VBtn>
+      </div>
+    </VCard>
+
     <VCard>
       <VTabs
         v-model="tab"
@@ -240,6 +289,7 @@ async function confirmDelete() {
           </div>
           <VSpacer />
           <VBtn
+            v-if="tab !== 'hr_status'"
             color="primary"
             size="small"
             prepend-icon="ri-add-line"

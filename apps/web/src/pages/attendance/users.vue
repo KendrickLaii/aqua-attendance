@@ -47,11 +47,29 @@ const form = reactive({
   is_active: true,
   location_ids: [] as string[],
   staff_unit_id: null as string | null,
+  is_hr_reviewer: false,
+  hr_can_review_own: false,
 })
 
 const { featureFlags } = useFeatureFlags()
 const showStaffLink = computed(() => brand.value.key === 'cpa' && featureFlags.value.jobManagement)
 const staffOptions = ref<{ title: string; value: string }[]>([])
+const staffNames = computed(() => new Map(staffOptions.value.map(option => [option.value, option.title])))
+const showHrSwitches = computed(() => showStaffLink.value && authStore.isSuperAdmin && form.role !== 'superadmin')
+
+function linkedStaffLabel(u: AttendanceUser) {
+  if (!u.staff_unit_id)
+    return 'Not linked'
+
+  return staffNames.value.get(u.staff_unit_id) ?? 'Linked (other team)'
+}
+
+function hrPayload() {
+  if (!showHrSwitches.value)
+    return {}
+
+  return { is_hr_reviewer: form.is_hr_reviewer, hr_can_review_own: form.is_hr_reviewer && form.hr_can_review_own }
+}
 
 async function loadStaffOptions() {
   if (!showStaffLink.value)
@@ -130,6 +148,7 @@ const roleSelectItems = computed(() => {
 onMounted(async () => {
   if (!(await ensureAccess()))
     return
+  watch(showStaffLink, () => loadStaffOptions())
   await Promise.all([loadUsers(), loadStaffOptions(), listLocations().then(rows => { teamOptions.value = rows }).catch(() => { teamOptions.value = [] })])
 })
 
@@ -192,6 +211,8 @@ function openCreate() {
     is_active: true,
     location_ids: [],
     staff_unit_id: null,
+    is_hr_reviewer: false,
+    hr_can_review_own: false,
   })
   dialogOpen.value = true
   nextTick(() => userFormRef.value?.resetValidation())
@@ -212,6 +233,8 @@ function openEdit(u: AttendanceUser) {
       ? [...(u.location_ids ?? [])]
       : (u.location_ids ?? []).filter(id => teamOptions.value.some(team => team.id === id)),
     staff_unit_id: u.staff_unit_id ?? null,
+    is_hr_reviewer: u.is_hr_reviewer ?? false,
+    hr_can_review_own: u.hr_can_review_own ?? false,
   })
   dialogOpen.value = true
   nextTick(() => userFormRef.value?.resetValidation())
@@ -235,6 +258,8 @@ async function handleSave() {
         location_ids: string[]
         password?: string
         staff_unit_id?: string | null
+        is_hr_reviewer?: boolean
+        hr_can_review_own?: boolean
       } = {
         email: form.email.trim(),
         full_name: form.full_name.trim(),
@@ -242,6 +267,7 @@ async function handleSave() {
         is_active: form.is_active,
         location_ids: form.role === 'superadmin' ? [] : [...form.location_ids],
         ...(showStaffLink.value ? { staff_unit_id: form.staff_unit_id || null } : {}),
+        ...hrPayload(),
       }
 
       if (form.password.trim())
@@ -257,6 +283,7 @@ async function handleSave() {
         role: form.role,
         location_ids: form.role === 'superadmin' ? [] : [...form.location_ids],
         ...(showStaffLink.value ? { staff_unit_id: form.staff_unit_id || null } : {}),
+        ...hrPayload(),
       })
     }
     closeEditDialog()
@@ -328,7 +355,7 @@ function canManageUser(u: AttendanceUser) {
   if (authStore.isSuperAdmin)
     return true
 
-  return authStore.user?.role === 'admin' && u.role === 'user'
+  return authStore.user?.role === 'admin' && u.role === 'user' && !u.is_hr_reviewer
 }
 
 function canDeleteUser(u: AttendanceUser) {
@@ -351,6 +378,13 @@ function canDeleteUser(u: AttendanceUser) {
         </div>
         <div class="text-body-2 text-medium-emphasis">
           {{ pageSubtitle }}
+        </div>
+        <div
+          v-if="showStaffLink"
+          class="text-body-2 text-medium-emphasis"
+        >
+          Login accounts control who can sign in. Each person's details are kept in
+          <RouterLink :to="{ name: 'attendance-staff' }">Staff Management</RouterLink>.
         </div>
       </VCol>
       <VCol
@@ -461,6 +495,9 @@ function canDeleteUser(u: AttendanceUser) {
               <th>Full Name</th>
               <th>Email</th>
               <th>Role</th>
+              <th v-if="showStaffLink">
+                Linked staff
+              </th>
               <th>Active</th>
               <th>Actions</th>
             </tr>
@@ -484,6 +521,21 @@ function canDeleteUser(u: AttendanceUser) {
                 >
                   {{ roleLabel(u.role) }}
                 </VChip>
+                <VChip
+                  v-if="showStaffLink && u.is_hr_reviewer"
+                  color="info"
+                  size="small"
+                  label
+                  class="ms-1"
+                >
+                  HR
+                </VChip>
+              </td>
+              <td
+                v-if="showStaffLink"
+                :class="{ 'text-medium-emphasis': !u.staff_unit_id }"
+              >
+                {{ linkedStaffLabel(u) }}
               </td>
               <td>
                 <VIcon
@@ -519,7 +571,7 @@ function canDeleteUser(u: AttendanceUser) {
             </tr>
             <tr v-if="users.length === 0 && !loading && !loadError">
               <td
-                colspan="6"
+                :colspan="showStaffLink ? 7 : 6"
                 class="text-center text-medium-emphasis py-6"
               >
                 <template v-if="showEmptyCreateCta">
@@ -655,14 +707,35 @@ function canDeleteUser(u: AttendanceUser) {
           v-if="showStaffLink"
           v-model="form.staff_unit_id"
           :items="staffOptions"
-          label="Staff / Partner"
-          hint="Links this login to the person who fills the Daily Timesheet"
+          label="Linked staff"
+          hint="The person in Staff Management who uses this login to fill in and approve timesheets"
           persistent-hint
           clearable
           density="compact"
           variant="outlined"
           class="mb-3"
         />
+        <template v-if="showHrSwitches">
+          <VSwitch
+            v-model="form.is_hr_reviewer"
+            label="HR reviewer"
+            hint="Can view and do HR review for every team's timesheets. Other pages stay limited to the teams above."
+            persistent-hint
+            color="info"
+            inset
+            class="mb-2"
+          />
+          <VSwitch
+            v-if="form.is_hr_reviewer"
+            v-model="form.hr_can_review_own"
+            label="Allow reviewing own timesheet"
+            hint="Self-reviews are marked in the timesheet history."
+            persistent-hint
+            color="warning"
+            inset
+            class="mb-2"
+          />
+        </template>
         <VSwitch
           v-if="editingUser"
           v-model="form.is_active"

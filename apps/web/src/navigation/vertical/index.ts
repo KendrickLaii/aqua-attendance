@@ -86,6 +86,22 @@ export function filterNavByFeatures(
   return result
 }
 
+export const HR_REVIEW_ROUTE = 'attendance-job-management-hr-review'
+
+/** drop the HR Review link for logins that do not do the HR review */
+export function filterNavForHr(items: VerticalNavItems, canHrReview: boolean): VerticalNavItems {
+  if (canHrReview)
+    return items
+
+  return items.map(item => {
+    const children = (item as { children?: { to?: unknown }[] }).children
+    if (!children?.some(child => child.to === HR_REVIEW_ROUTE))
+      return item
+
+    return { ...item, children: children.filter(child => child.to !== HR_REVIEW_ROUTE) } as VerticalNavItems[number]
+  })
+}
+
 /** return the set of route names that are allowed in the prod navigation, pages not in the set should be redirected to 404 */
 export function getAllowedRouteNames(): Set<string> {
   const set = new Set<string>()

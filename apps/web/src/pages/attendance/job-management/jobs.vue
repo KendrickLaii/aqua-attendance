@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { type Job, type JobStatus, deleteJob, listJobsWithTotal } from '@/api/attendance/jobs'
 import { type LocationItem, listLocations } from '@/api/attendance/locations'
+import { type StaffDirectoryEntry, getStaffDirectory } from '@/api/attendance/timesheets'
 import { listAllUnits } from '@/api/attendance/units'
 import JobFormDialog from '@/components/attendance/jobManagement/JobFormDialog.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
@@ -26,7 +27,7 @@ useAutoClearAlerts(loadError)
 
 const locations = ref<LocationItem[]>([])
 const clientOptions = ref<{ title: string; value: string; entity_category: 'pie' | 'non_pie' | null; stock_code: string | null }[]>([])
-const staffOptions = ref<{ title: string; value: string }[]>([])
+const staffOptions = ref<StaffDirectoryEntry[]>([])
 
 const searchQuery = ref('')
 const filterTeam = ref('')
@@ -77,7 +78,7 @@ async function loadOptions() {
     const [locs, clients, staff] = await Promise.all([
       listLocations({ is_active: true, page_size: 200 }),
       listAllUnits({ unit_type: 'student', is_active: true }),
-      listAllUnits({ unit_type: 'staff', is_active: true }),
+      canEdit.value ? getStaffDirectory() : Promise.resolve([]),
     ])
 
     locations.value = locs
@@ -87,7 +88,7 @@ async function loadOptions() {
       entity_category: c.student_profile?.entity_category ?? null,
       stock_code: c.student_profile?.stock_code ?? null,
     }))
-    staffOptions.value = staff.map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
+    staffOptions.value = staff
   }
   catch (e) {
     loadError.value = formatApiError(e, 'Could not load teams, clients and staff.')

@@ -5,7 +5,7 @@ from app.models.attendance import AttendanceEvent
 from app.models.location import Location
 from app.models.refresh_token import RefreshToken
 from app.models.student_profile import StudentProfile
-from app.models.staff_profile import StaffProfile
+from app.models.staff_profile import StaffApprover, StaffProfile
 from app.models.notification import Notification
 from app.models.attendance_summary import AttendanceSummary
 from app.models.payroll_record import PayrollRecord
@@ -23,7 +23,7 @@ from app.models.shift_request import ShiftRequest
 from app.models.location_attachment import LocationAttachment
 from app.models.job_list_item import JobListItem
 from app.models.job import Job
-from app.models.timesheet_entry import TimesheetEntry
+from app.models.timesheet_entry import JobSetting, TimesheetEntry, TimesheetEntryApprover, TimesheetEvent
 from app.models.inventory import (
     InventoryBrand,
     InventoryCategory,
@@ -66,6 +66,7 @@ __all__ = [
     "CourseSpu", "CourseSku", "CourseEnrollment", "EnrollmentPurchase", "TuitionInvoice", "InvoiceCounter",
     "CreditNoteCounter", "TuitionReceipt", "Shift", "ShiftTemplate", "ShiftRequest",
     "LocationAttachment", "JobListItem", "Job", "TimesheetEntry",
+    "StaffApprover", "TimesheetEntryApprover", "TimesheetEvent", "JobSetting",
     "InventoryWarehouse", "InventoryBrand", "InventoryCategory", "InventoryProduct", "InventoryItem", "InventoryStock", "InventoryMovement",
     "InventoryStocktake", "InventoryStocktakeLine",
     "InventoryCounter", "Supplier", "PurchaseOrder", "PurchaseOrderLine",

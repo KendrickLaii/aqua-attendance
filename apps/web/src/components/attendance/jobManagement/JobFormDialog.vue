@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { type Job, type JobPayload, createJob, updateJob } from '@/api/attendance/jobs'
+import type { StaffDirectoryEntry } from '@/api/attendance/timesheets'
+import StaffPicker from '@/components/attendance/jobManagement/StaffPicker.vue'
 import { formatApiError } from '@/utils/formatApiDetail'
 
 interface Option { title: string; value: string }
@@ -14,7 +16,7 @@ const props = defineProps<{
   editingJob: Job | null
   teamOptions: Option[]
   clientOptions: ClientOption[]
-  staffOptions: Option[]
+  staffOptions: StaffDirectoryEntry[]
   defaultTeamId: string
 }>()
 
@@ -38,6 +40,12 @@ const statusOptions = [
   { title: 'Active', value: 'active' },
   { title: 'Closed', value: 'closed' },
 ]
+
+const peopleRoles = [
+  { field: 'partner_id', label: 'Engagement Partner (EP)', note: 'They will see only the timesheet lines assigned to them.' },
+  { field: 'eqr_id', label: 'EQR / EQCR Partner', note: '' },
+  { field: 'manager_id', label: 'Engagement Manager', note: 'They will see only the timesheet lines assigned to them.' },
+] as const
 
 const form = reactive({
   location_id: '',
@@ -257,36 +265,19 @@ async function save() {
         People
       </h3>
       <div class="grid">
-        <div class="span-4">
-          <label class="field-label">Engagement Partner (EP)</label>
-          <VAutocomplete
-            v-model="form.partner_id"
-            :items="staffOptions"
-            placeholder="Search staff"
-            clearable
-            hide-details
-          />
-        </div>
-        <div class="span-4">
-          <label class="field-label">EQR / EQCR Partner</label>
-          <VAutocomplete
-            v-model="form.eqr_id"
-            :items="staffOptions"
-            placeholder="Search staff"
-            clearable
-            hide-details
-          />
-        </div>
-        <div class="span-4">
-          <label class="field-label">Engagement Manager</label>
-          <VAutocomplete
-            v-model="form.manager_id"
-            :items="staffOptions"
-            placeholder="Search staff"
-            clearable
-            hide-details
-          />
-        </div>
+        <StaffPicker
+          v-for="role in peopleRoles"
+          :key="role.field"
+          class="span-4"
+          :model-value="form[role.field]"
+          :people="staffOptions"
+          :label="role.label"
+          :team-id="form.location_id"
+          :cross-team-note="role.note"
+          stacked
+          allow-no-login
+          @update:model-value="form[role.field] = typeof $event === 'string' ? $event : null"
+        />
       </div>
     </section>
 

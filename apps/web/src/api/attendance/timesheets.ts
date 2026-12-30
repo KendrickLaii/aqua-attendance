@@ -18,6 +18,7 @@ export interface TimesheetPersonRef {
   id: string
   code: string
   full_name: string
+  english_name?: string | null
 }
 
 export interface TimesheetUserRef {
@@ -51,6 +52,15 @@ export interface TimesheetEntry {
   hr_status_id: string | null
   staff: TimesheetPersonRef | null
   approver: TimesheetPersonRef | null
+  approvers: TimesheetPersonRef[]
+  first_submitted_at: string | null
+  reviewed_by_name: string | null
+  hr_reviewed_by_name: string | null
+  hr_reviewed_at: string | null
+  hr_note: string | null
+  entered_by_name: string | null
+  edited_by_name: string | null
+  submitted_by_name: string | null
   job: {
     id: string
     code: string
@@ -89,23 +99,32 @@ export interface TimesheetStaffHeader {
   id: string
   code: string
   full_name: string
+  english_name: string | null
   audit_grade_id: string | null
   audit_grade: string | null
   default_approver_id: string | null
   default_approver: string | null
+  approvers: TimesheetPersonRef[]
 }
 
 export interface MyTimesheet {
   staff: TimesheetStaffHeader
   standard_day_hours: number
   entries: TimesheetEntry[]
+  queried_elsewhere: string[]
 }
 
 export interface TimesheetAccess {
   own_staff_id: string | null
   can_view_team: boolean
   can_review_team: boolean
+  can_hr_review: boolean
+  hr_can_review_own: boolean
+  sees_assigned_only: boolean
+  firm_name: string
   staff: TimesheetStaffHeader[]
+  report_staff: TimesheetPersonRef[]
+  teams: { id: string; name: string }[]
 }
 
 export function getTimesheetAccess() {
@@ -144,15 +163,52 @@ export function deleteMyEntry(id: string, staffUnitId?: string | null) {
 }
 
 export interface ReviewQueueParams {
-  scope: 'mine' | 'all'
+  scope: 'mine' | 'team' | 'all'
   status?: TimesheetStatus | 'any'
   date_from?: string
   date_to?: string
   staff_unit_id?: string
 }
 
-export function getReviewQueue(params: ReviewQueueParams) {
-  return $attendanceApi<TimesheetEntry[]>('/timesheets/review', { params: { ...params } })
+export interface TimesheetReportSummary {
+  line_count: number
+  total_hours: number
+  ot_hours: number
+  pie_hours: number
+  ep_hours: number
+  eqr_hours: number
+  manager_hours: number
+  staff_hours: number
+  alert_count: number
+  alert_line_count: number
+}
+
+export interface TimesheetReport {
+  entries: TimesheetEntry[]
+  summary: TimesheetReportSummary
+  page: number
+  page_size: number
+}
+
+export function getTimesheetReport(params: ReviewQueueParams & { page?: number; page_size?: number }) {
+  return $attendanceApi<TimesheetReport>('/timesheets/report', { params: { ...params } })
+}
+
+export async function exportTimesheetReport(params: ReviewQueueParams) {
+  const blob = await $attendanceApi<Blob>('/timesheets/report/export', { params: { ...params }, responseType: 'blob' })
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+
+  link.href = objectUrl
+  link.download = `timesheets_${params.date_from || 'all'}_${params.date_to || 'all'}.xlsx`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}
+
+export function reopenEntries(ids: string[], note: string) {
+  return $attendanceApi<TimesheetEntry[]>('/timesheets/review/reopen', { method: 'POST', body: { ids, note } })
 }
 
 export function approveEntries(ids: string[], note: string | null) {
@@ -163,11 +219,97 @@ export function queryEntries(ids: string[], note: string) {
   return $attendanceApi<TimesheetEntry[]>('/timesheets/review/query', { method: 'POST', body: { ids, note } })
 }
 
-export function setEntryHrStatus(id: string, hrStatusId: string | null) {
-  return $attendanceApi<TimesheetEntry>(`/timesheets/review/${id}/hr`, {
-    method: 'PATCH',
-    body: { hr_status_id: hrStatusId },
+export type HrDecision = 'verified' | 'queried' | 'pending'
+export type HrWeekState = 'missing' | 'waiting' | 'ready' | 'returned' | 'verified'
+
+export interface HrWeek {
+  staff: TimesheetPersonRef
+  team: string
+  week_start: string
+  state: HrWeekState
+  total_hours: number
+  draft_count: number
+  waiting_count: number
+  returned_count: number
+  ready_count: number
+  verified_count: number
+  ready_ids: string[]
+  can_review: boolean
+}
+
+export async function getHrWeeks(params: { date_from: string; date_to: string; location_id?: string; staff_unit_id?: string }) {
+  return (await $attendanceApi<{ weeks: HrWeek[] }>('/timesheets/hr/weeks', { params: { ...params } })).weeks
+}
+
+export async function hrReview(ids: string[], decision: HrDecision, note: string | null) {
+  // The API takes at most 500 lines per call.
+  for (let i = 0; i < ids.length; i += 500)
+    await $attendanceApi<TimesheetEntry[]>('/timesheets/hr/review', { method: 'POST', body: { ids: ids.slice(i, i + 500), decision, note } })
+}
+
+export interface TimesheetEvent {
+  id: string
+  entry_id: string
+  work_date: string
+  action: string
+  actor_name: string
+  on_behalf: boolean
+  self_review: boolean
+  note: string | null
+  summary: string | null
+  changes: Record<string, [string | null, string | null]> | null
+  created_at: string
+}
+
+/** What the history dialog shows: one line, or one person's period. */
+export type TimesheetHistoryTarget
+  = | { title: string; entryId: string }
+  | { title: string; dateFrom: string; dateTo: string; staffUnitId?: string | null }
+
+export function getEntryHistory(id: string) {
+  return $attendanceApi<TimesheetEvent[]>(`/timesheets/entries/${id}/history`)
+}
+
+export function getPeriodHistory(dateFrom: string, dateTo: string, staffUnitId?: string | null) {
+  return $attendanceApi<TimesheetEvent[]>('/timesheets/history', {
+    params: { date_from: dateFrom, date_to: dateTo, ...staffParams(staffUnitId) },
   })
+}
+
+export interface StaffDirectoryEntry extends TimesheetPersonRef {
+  team_id: string
+  team: string
+  grade: string | null
+  is_active: boolean
+  has_login: boolean
+}
+
+export function getStaffDirectory() {
+  return $attendanceApi<StaffDirectoryEntry[]>('/timesheets/directory')
+}
+
+export interface StaffLoginLink {
+  staff_unit_id: string
+  username: string
+  role: string
+  is_active: boolean
+  is_hr_reviewer: boolean
+}
+
+export function getStaffLoginLinks() {
+  return $attendanceApi<StaffLoginLink[]>('/timesheets/login-links')
+}
+
+export interface JobSettings {
+  firm_name: string
+}
+
+export function getJobSettings() {
+  return $attendanceApi<JobSettings>('/timesheets/settings')
+}
+
+export function saveJobSettings(body: JobSettings) {
+  return $attendanceApi<JobSettings>('/timesheets/settings', { method: 'PUT', body })
 }
 
 export interface TimesheetDashboardParams {

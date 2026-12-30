@@ -11,11 +11,12 @@ import {
   listCourseSkus,
 } from '@/api/attendance/courses'
 import { listJobListItems } from '@/api/attendance/jobLists'
+import { type StaffDirectoryEntry, getStaffDirectory } from '@/api/attendance/timesheets'
 import JobListField from '@/components/attendance/jobManagement/JobListField.vue'
+import StaffPicker from '@/components/attendance/jobManagement/StaffPicker.vue'
 import {
   type Unit,
   createUnit,
-  listAllUnits,
   resetStaffShiftPin,
   updateStaffProfile,
   updateStudentProfile,
@@ -130,22 +131,35 @@ const contactPhoneLabel = computed(() => (isCpa.value ? 'Contact person phone' :
 const { featureFlags } = useFeatureFlags()
 const showJobFields = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'staff')
 const showClientListing = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'student')
+const recordNoun = computed(() => (showJobFields.value ? 'Staff' : 'Unit'))
 const gradeOptions = ref<{ title: string; value: string }[]>([])
-const approverOptions = ref<{ title: string; value: string }[]>([])
+const supervisingGrades = ref(new Set<string>())
+const directory = ref<StaffDirectoryEntry[]>([])
 const jobOptionsError = ref('')
+
+const gradeHint = computed(() => {
+  const id = form.staff_profile.audit_grade_id
+  if (!id)
+    return 'Decides whether this person can manage their team\'s timesheets.'
+
+  return supervisingGrades.value.has(id)
+    ? 'This grade can view and fill in timesheets for their team.'
+    : 'This grade cannot manage their team\'s timesheets.'
+})
 
 async function loadJobOptions() {
   jobOptionsError.value = ''
   try {
     const [grades, staff] = await Promise.all([
       listJobListItems({ list_key: 'grade' }),
-      listAllUnits({ unit_type: 'staff', is_active: true }),
+      getStaffDirectory(),
     ])
 
-    gradeOptions.value = grades.map(g => ({ title: g.label, value: g.id }))
-    approverOptions.value = staff
-      .filter(s => s.id !== props.editingUnit?.id)
-      .map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
+    gradeOptions.value = grades
+      .filter(g => g.is_active || g.id === props.editingUnit?.staff_profile?.audit_grade_id)
+      .map(g => ({ title: g.label, value: g.id }))
+    supervisingGrades.value = new Set(grades.filter(g => g.can_supervise).map(g => g.id))
+    directory.value = staff
   }
   catch (e) {
     jobOptionsError.value = formatApiError(e, 'Could not load audit grades and approvers.')
@@ -219,7 +233,8 @@ watch(() => form.unit_type, type => {
     form.staff_profile.work_schedule = ''
     form.staff_profile.supervisor_id = ''
     form.staff_profile.audit_grade_id = ''
-    form.staff_profile.default_approver_id = ''
+    form.staff_profile.approver_ids = []
+    form.staff_profile.requires_timesheet = true
     form.staff_profile.employment_notes = ''
   }
   if (type !== 'student') {
@@ -313,7 +328,8 @@ function fillForm(unit: Unit) {
       work_schedule: stp?.work_schedule ?? '',
       supervisor_id: stp?.supervisor_id ?? '',
       audit_grade_id: stp?.audit_grade_id ?? '',
-      default_approver_id: stp?.default_approver_id ?? '',
+      approver_ids: [...(stp?.approver_ids ?? (stp?.default_approver_id ? [stp.default_approver_id] : []))],
+      requires_timesheet: stp?.requires_timesheet ?? true,
       employment_notes: stp?.employment_notes ?? '',
       can_take_attendance: stp?.can_take_attendance ?? true,
     },
@@ -394,7 +410,7 @@ async function handleSave() {
 
     open.value = false
     emit('saved')
-    showToast(props.editingUnit ? 'Unit updated successfully.' : 'Unit created successfully.', 'success')
+    showToast(`${recordNoun.value} ${props.editingUnit ? 'updated' : 'created'} successfully.`, 'success')
   }
   catch (e: unknown) {
     saveError.value = formatApiError(e, 'Could not save unit')
@@ -409,7 +425,7 @@ async function handleSave() {
 <template>
   <AttendanceFormDialog
     v-model="open"
-    :title="editingUnit ? 'Edit Unit' : 'Create Unit'"
+    :title="`${editingUnit ? 'Edit' : 'Create'} ${recordNoun}`"
     icon="ri-group-line"
     :max-width="900"
     :saving="saving"
@@ -502,7 +518,7 @@ async function handleSave() {
       </VRow>
 
       <h4 class="text-subtitle-2 text-medium-emphasis mb-2 mt-4">
-        Locations
+        {{ showJobFields ? 'Team' : 'Locations' }}
       </h4>
       <VRow class="dense-form-row">
         <VCol
@@ -514,7 +530,7 @@ async function handleSave() {
             :items="locationOptions"
             item-title="title"
             item-value="value"
-            label="Registered location *"
+            :label="showJobFields ? 'Team *' : 'Registered location *'"
             :rules="[v => !!v || 'Required']"
             :disabled="locationOptions.length === 0"
           />
@@ -528,8 +544,8 @@ async function handleSave() {
             :items="locationOptions"
             item-title="title"
             item-value="value"
-            label="Scan locations *"
-            hint="Check-in and check-out at these locations"
+            :label="showJobFields ? 'Attendance teams *' : 'Scan locations *'"
+            :hint="showJobFields ? 'Check-in and check-out at these teams' : 'Check-in and check-out at these locations'"
             multiple
             chips
             closable-chips
@@ -992,23 +1008,39 @@ async function handleSave() {
                 :model-value="form.staff_profile.audit_grade_id || null"
                 :items="gradeOptions"
                 list-key="grade"
-                label="Firm Grade / Position"
+                label="Firm Grade"
                 clearable
                 @update:model-value="form.staff_profile.audit_grade_id = $event ?? ''"
                 @created="item => gradeOptions.push({ title: item.label, value: item.id })"
               />
+              <div class="text-caption text-medium-emphasis mt-1 px-4">
+                {{ gradeHint }}
+              </div>
             </VCol>
             <VCol
               cols="12"
               sm="6"
             >
-              <VAutocomplete
-                v-model="form.staff_profile.default_approver_id"
-                :items="approverOptions"
+              <StaffPicker
+                :model-value="form.staff_profile.approver_ids"
+                :people="directory"
+                :team-id="form.registered_location_id"
+                :exclude-id="editingUnit?.id"
                 label="Primary Approver"
-                hint="Approves this staff's non-chargeable and leave time"
+                hint="Approves non-chargeable and leave time. Pick one or more; any one of them can approve."
+                cross-team-note="They will see the timesheet lines sent to them for approval."
+                multiple
+                @update:model-value="form.staff_profile.approver_ids = Array.isArray($event) ? $event : []"
+              />
+            </VCol>
+            <VCol cols="12">
+              <VSwitch
+                v-model="form.staff_profile.requires_timesheet"
+                label="Must submit a weekly timesheet"
+                hint="Turn off for people HR should not chase for missing timesheets."
                 persistent-hint
-                clearable
+                hide-details="auto"
+                color="primary"
               />
             </VCol>
           </VRow>

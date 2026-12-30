@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app.auth_cookies import REFRESH_COOKIE, clear_auth_cookies, set_auth_cookies
 from app.config import settings
 from app.deps import DB, CurrentUser
-from app.limiter import limiter
+from app.limiter import hit_account_limit, limiter
 from app.models.user import User
 from app.schemas.auth import ChangePassword, TokenPair, TokenRefresh
 from app.schemas.user import UserLogin, UserOut
@@ -36,8 +36,9 @@ async def register() -> None:
 
 
 @router.post("/login", response_model=TokenPair)
-@limiter.limit(settings.LOGIN_RATE_LIMIT)
+@limiter.limit(settings.LOGIN_SHARED_RATE_LIMIT)
 async def login(request: Request, response: Response, body: UserLogin, db: DB) -> dict:
+    hit_account_limit("login", body.username, settings.LOGIN_RATE_LIMIT)
     result = await db.execute(
         select(User).where(func.lower(User.username) == body.username.lower())
     )
@@ -54,7 +55,6 @@ async def login(request: Request, response: Response, body: UserLogin, db: DB) -
 
 
 @router.post("/refresh", response_model=TokenPair)
-@limiter.limit("10/minute")
 async def refresh(request: Request, response: Response, db: DB, body: TokenRefresh | None = None) -> dict:
     raw = (body.refresh_token if body else None) or request.cookies.get(REFRESH_COOKIE)
     if not raw:
@@ -68,6 +68,7 @@ async def refresh(request: Request, response: Response, db: DB, body: TokenRefre
         user_id = uuid.UUID(payload["sub"])
     except (KeyError, ValueError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+    hit_account_limit("refresh", str(user_id), "10/minute")
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
@@ -105,8 +106,8 @@ async def logout(request: Request, response: Response, db: DB, body: TokenRefres
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("5/minute")
 async def change_password(request: Request, body: ChangePassword, user: CurrentUser, db: DB) -> None:
+    hit_account_limit("change-password", str(user.id), "5/minute")
     if not verify_password(body.current_password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is wrong")
     user.hashed_password = hash_password(body.new_password)

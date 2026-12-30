@@ -3,6 +3,7 @@ import { deleteUnit, listUnitsWithTotal } from '@/api/attendance/units'
 import type { Unit } from '@/api/attendance/units'
 import { listLocations } from '@/api/attendance/locations'
 import type { LocationItem } from '@/api/attendance/locations'
+import { type StaffLoginLink, getStaffLoginLinks } from '@/api/attendance/timesheets'
 import UnitQrDialogs from '@/components/attendance/UnitQrDialogs.vue'
 import ClientImportDialog from '@/components/attendance/units/ClientImportDialog.vue'
 import UnitFormDialog from '@/components/attendance/units/UnitFormDialog.vue'
@@ -19,6 +20,18 @@ const props = defineProps<{
 const { brand, t } = useBranding()
 const { featureFlags } = useFeatureFlags()
 const showClientListing = computed(() => props.fixedType === 'student' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
+
+const showLoginLinks = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
+const loginLinks = ref<Map<string, StaffLoginLink> | null>(null)
+
+async function loadLoginLinks() {
+  try {
+    loginLinks.value = new Map((await getStaffLoginLinks()).map(link => [link.staff_unit_id, link]))
+  }
+  catch {
+    loginLinks.value = null
+  }
+}
 
 function listingLabel(unit: Unit) {
   const profile = unit.student_profile
@@ -173,9 +186,19 @@ const showEmptyCreateCta = computed(() =>
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: props.fixedType === 'staff' })))
     return
+  watch(showLoginLinks, show => {
+    if (show)
+      loadLoginLinks()
+  }, { immediate: true })
   await loadLocations()
   await loadUnits()
 })
+
+function refreshList() {
+  if (showLoginLinks.value)
+    loadLoginLinks()
+  loadUnits(true)
+}
 
 async function loadLocations() {
   try {
@@ -394,6 +417,13 @@ function rowStatusChip(p: Unit) {
         <div class="text-body-2 text-medium-emphasis">
           {{ pageSubtitle }}
         </div>
+        <div
+          v-if="showLoginLinks"
+          class="text-body-2 text-medium-emphasis"
+        >
+          Staff records hold each person's details. To let them sign in, link a login account in
+          <RouterLink :to="{ name: 'attendance-users' }">User Management</RouterLink>.
+        </div>
       </VCol>
       <VCol
         cols="12"
@@ -413,7 +443,7 @@ function rowStatusChip(p: Unit) {
           color="primary"
           prepend-icon="ri-refresh-line"
           :loading="refreshing"
-          @click="loadUnits(true)"
+          @click="refreshList"
         >
           Refresh
         </VBtn>
@@ -564,14 +594,20 @@ function rowStatusChip(p: Unit) {
               <th width="130">
                 Full Name
               </th>
+              <th
+                v-if="showLoginLinks"
+                width="160"
+              >
+                Login account
+              </th>
               <th width="80">
                 Type
               </th>
               <th width="120">
-                Registered location
+                {{ showLoginLinks ? 'Team' : 'Registered location' }}
               </th>
               <th width="120">
-                Scan locations
+                {{ showLoginLinks ? 'Attendance teams' : 'Scan locations' }}
               </th>
               <th width="100">
                 Employment
@@ -609,6 +645,23 @@ function rowStatusChip(p: Unit) {
                 {{ p.code }}
               </td>
               <td>{{ p.full_name }}</td>
+              <td v-if="showLoginLinks">
+                <template v-if="!loginLinks">
+                  —
+                </template>
+                <template v-else-if="loginLinks.get(p.id)">
+                  <div class="text-body-2 text-break">
+                    {{ loginLinks.get(p.id)?.username }}
+                  </div>
+                  <div class="text-caption text-medium-emphasis">
+                    {{ loginLinks.get(p.id)?.role }}{{ loginLinks.get(p.id)?.is_hr_reviewer ? ' · HR' : '' }}{{ loginLinks.get(p.id)?.is_active ? '' : ' · disabled' }}
+                  </div>
+                </template>
+                <span
+                  v-else
+                  class="text-medium-emphasis"
+                >No login</span>
+              </td>
               <td>
                 <VChip
                   :color="typeColor(p.unit_type)"
@@ -704,7 +757,7 @@ function rowStatusChip(p: Unit) {
             </tr>
             <tr v-if="units.length === 0 && !loading">
               <td
-                colspan="8"
+                :colspan="showLoginLinks ? 11 : 8"
                 class="text-center text-medium-emphasis py-6"
               >
                 <div class="mb-3">

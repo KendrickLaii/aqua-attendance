@@ -70,14 +70,16 @@ async def test_admin_queue_and_hr_status(client: AsyncClient):
     assert line["id"] in {row["id"] for row in queue.json()}
 
     statuses = await _list(client, gm, "hr_status")
-    resp = await client.patch(
-        f"/api/timesheets/review/{line['id']}/hr", json={"hr_status_id": statuses["verified"]["id"]}, headers=_h(gm)
-    )
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["hr_status_id"] == statuses["verified"]["id"]
+    verify = {"ids": [line["id"]], "decision": "verified"}
+    early = await client.post("/api/timesheets/hr/review", json=verify, headers=_h(gm))
+    assert early.status_code == 409
 
     approved = await client.post("/api/timesheets/review/approve", json={"ids": [line["id"]]}, headers=_h(gm))
     assert approved.status_code == 200
+
+    resp = await client.post("/api/timesheets/hr/review", json=verify, headers=_h(gm))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()[0]["hr_status_id"] == statuses["verified"]["id"]
 
     other_admin = await _login(client, "admin")
     blocked = await client.get("/api/timesheets/review", params={"scope": "all", "status": "approved"}, headers=_h(other_admin))

@@ -45,6 +45,8 @@ export interface StaffProfileOut {
   supervisor_id: string | null
   audit_grade_id: string | null
   default_approver_id: string | null
+  approver_ids?: string[]
+  requires_timesheet?: boolean
   employment_notes: string | null
   can_take_attendance: boolean
   shift_pin_set: boolean
@@ -112,6 +114,8 @@ export interface StaffProfileInput {
   supervisor_id?: string | null
   audit_grade_id?: string | null
   default_approver_id?: string | null
+  approver_ids?: string[]
+  requires_timesheet?: boolean
   employment_notes?: string | null
   can_take_attendance?: boolean
 }

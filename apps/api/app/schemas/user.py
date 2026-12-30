@@ -63,6 +63,8 @@ class UserCreate(BaseModel):
     role: Role = Role.admin
     location_ids: list[uuid.UUID] = Field(default_factory=list)
     staff_unit_id: uuid.UUID | None = None
+    is_hr_reviewer: bool = False
+    hr_can_review_own: bool = False
 
     @field_validator('password')
     @classmethod
@@ -88,6 +90,8 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     location_ids: list[uuid.UUID] | None = None
     staff_unit_id: uuid.UUID | None = None
+    is_hr_reviewer: bool | None = None
+    hr_can_review_own: bool | None = None
 
     @field_validator('password')
     @classmethod
@@ -105,6 +109,8 @@ class UserOut(BaseModel):
     location_ids: list[uuid.UUID] = Field(default_factory=list)
     sees_all_teams: bool = False
     staff_unit_id: uuid.UUID | None = None
+    is_hr_reviewer: bool = False
+    hr_can_review_own: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -155,6 +155,8 @@ async def test_alerts_listed_together(client: AsyncClient):
 async def test_submit_locks_lines_and_picks_approver(client: AsyncClient):
     ctx = await _setup(client)
     token = ctx["token"]
+    for who in ("manager", "partner", "approver"):
+        await _login_as_staff(client, ctx["gm"], ctx["team"], ctx[who])
     assistant = (await client.post("/api/timesheets/mine", json=_chargeable(ctx, "2026-03-09"), headers=_h(token))).json()
     as_manager = (await client.post(
         "/api/timesheets/mine",

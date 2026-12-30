@@ -32,8 +32,13 @@ class TimesheetReviewAction(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
-class TimesheetHrStatus(BaseModel):
-    hr_status_id: uuid.UUID | None = None
+HrDecision = Literal["verified", "queried", "pending"]
+
+
+class TimesheetHrAction(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    decision: HrDecision
+    note: str | None = Field(default=None, max_length=2000)
 
 
 class TimesheetAlert(BaseModel):
@@ -54,6 +59,7 @@ class TimesheetPersonRef(BaseModel):
     id: uuid.UUID
     code: str
     full_name: str
+    english_name: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -99,9 +105,18 @@ class TimesheetEntryOut(BaseModel):
     approver_unit_id: uuid.UUID | None = None
     reviewed_at: datetime | None = None
     review_note: str | None = None
+    first_submitted_at: datetime | None = None
+    reviewed_by_name: str | None = None
     hr_status_id: uuid.UUID | None = None
+    hr_reviewed_by_name: str | None = None
+    hr_reviewed_at: datetime | None = None
+    hr_note: str | None = None
+    entered_by_name: str | None = None
+    edited_by_name: str | None = None
+    submitted_by_name: str | None = None
     staff: TimesheetPersonRef | None = None
     approver: TimesheetPersonRef | None = None
+    approvers: list[TimesheetPersonRef] = Field(default_factory=list)
     job: TimesheetJobRef | None = None
     category: TimesheetRef | None = None
     activity: TimesheetRef | None = None
@@ -122,10 +137,17 @@ class MyTimesheetStaff(BaseModel):
     id: uuid.UUID
     code: str
     full_name: str
+    english_name: str | None = None
     audit_grade_id: uuid.UUID | None = None
     audit_grade: str | None = None
     default_approver_id: uuid.UUID | None = None
     default_approver: str | None = None
+    approvers: list[TimesheetPersonRef] = Field(default_factory=list)
+
+
+class TimesheetTeamRef(BaseModel):
+    id: uuid.UUID
+    name: str
 
 
 class TimesheetAccessOut(BaseModel):
@@ -134,13 +156,107 @@ class TimesheetAccessOut(BaseModel):
     own_staff_id: uuid.UUID | None = None
     can_view_team: bool = False
     can_review_team: bool = False
+    can_hr_review: bool = False
+    hr_can_review_own: bool = False
+    # True when some visible lines belong to staff outside the login's own teams.
+    sees_assigned_only: bool = False
+    firm_name: str = ""
     staff: list[MyTimesheetStaff] = Field(default_factory=list)
+    # People offered in report filters; wider than `staff`, which is who may be filled in for.
+    report_staff: list[TimesheetPersonRef] = Field(default_factory=list)
+    teams: list[TimesheetTeamRef] = Field(default_factory=list)
 
 
 class MyTimesheetOut(BaseModel):
     staff: MyTimesheetStaff
     standard_day_hours: float
     entries: list[TimesheetEntryOut]
+    # Work dates of queried lines outside the requested range.
+    queried_elsewhere: list[date] = Field(default_factory=list)
+
+
+class TimesheetReportSummary(BaseModel):
+    line_count: int = 0
+    total_hours: float = 0
+    ot_hours: float = 0
+    pie_hours: float = 0
+    ep_hours: float = 0
+    eqr_hours: float = 0
+    manager_hours: float = 0
+    staff_hours: float = 0
+    alert_count: int = 0
+    alert_line_count: int = 0
+
+
+class TimesheetReportOut(BaseModel):
+    entries: list[TimesheetEntryOut]
+    summary: TimesheetReportSummary
+    page: int
+    page_size: int
+
+
+class TimesheetEventOut(BaseModel):
+    id: uuid.UUID
+    entry_id: uuid.UUID
+    work_date: date
+    action: str
+    actor_name: str
+    on_behalf: bool
+    self_review: bool
+    note: str | None = None
+    summary: str | None = None
+    changes: dict[str, list[str | None]] | None = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+HrWeekState = Literal["missing", "waiting", "ready", "returned", "verified"]
+
+
+class HrWeekOut(BaseModel):
+    staff: TimesheetPersonRef
+    team: str
+    week_start: date
+    state: HrWeekState
+    total_hours: float = 0
+    draft_count: int = 0
+    waiting_count: int = 0
+    returned_count: int = 0
+    ready_count: int = 0
+    verified_count: int = 0
+    ready_ids: list[uuid.UUID] = Field(default_factory=list)
+    can_review: bool = True
+
+
+class HrReviewOut(BaseModel):
+    weeks: list[HrWeekOut]
+
+
+class StaffDirectoryEntry(BaseModel):
+    """Firm-wide picker entry. No pay or contact details."""
+
+    id: uuid.UUID
+    code: str
+    full_name: str
+    english_name: str | None = None
+    team_id: uuid.UUID
+    team: str
+    grade: str | None = None
+    is_active: bool
+    has_login: bool
+
+
+class StaffLoginLink(BaseModel):
+    staff_unit_id: uuid.UUID
+    username: str
+    role: str
+    is_active: bool
+    is_hr_reviewer: bool
+
+
+class JobSettings(BaseModel):
+    firm_name: str = Field(default="", max_length=255)
 
 
 class TimesheetDashboardTotals(BaseModel):

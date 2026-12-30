@@ -21,6 +21,8 @@ export interface AttendanceUser {
   location_ids?: string[]
   sees_all_teams?: boolean
   staff_unit_id?: string | null
+  is_hr_reviewer?: boolean
+  hr_can_review_own?: boolean
   created_at: string
   updated_at: string
 }

@@ -77,9 +77,11 @@ declare global {
   const addDetailPhotoRow: typeof import('./src/utils/locationPhotos')['addDetailPhotoRow']
   const alphaDashValidator: typeof import('./src/@core/utils/validators')['alphaDashValidator']
   const alphaValidator: typeof import('./src/@core/utils/validators')['alphaValidator']
+  const apiStatus: typeof import('./src/utils/timesheetDisplay')['apiStatus']
   const applyBrandPrimaryColor: typeof import('./src/composables/useBranding')['applyBrandPrimaryColor']
   const applyHoursPreset: typeof import('./src/utils/locationHours')['applyHoursPreset']
   const approvedByLabel: typeof import('./src/utils/timesheetDisplay')['approvedByLabel']
+  const approverNames: typeof import('./src/utils/timesheetDisplay')['approverNames']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const attendanceCreatePasswordValidator: typeof import('./src/@core/utils/validators')['attendanceCreatePasswordValidator']
   const attendanceRoleToCaslRules: typeof import('./src/utils/attendanceCasl')['attendanceRoleToCaslRules']
@@ -100,6 +102,7 @@ declare global {
   const buildRowsFromObject: typeof import('./src/utils/review-format')['buildRowsFromObject']
   const buildShiftCsv: typeof import('./src/utils/shiftDisplay')['buildShiftCsv']
   const buildShiftPrintHtml: typeof import('./src/utils/printShiftWeek')['buildShiftPrintHtml']
+  const buildTimesheetDashboardHtml: typeof import('./src/utils/printTimesheetDashboard')['buildTimesheetDashboardHtml']
   const buildTuitionCreditNotePrintHtml: typeof import('./src/utils/printTuitionCreditNote')['buildTuitionCreditNotePrintHtml']
   const buildTuitionInvoicePrintHtml: typeof import('./src/utils/printTuitionInvoice')['buildTuitionInvoicePrintHtml']
   const buildUnitEnrollmentRows: typeof import('./src/utils/courseEnrollmentDisplay')['buildUnitEnrollmentRows']
@@ -145,6 +148,7 @@ declare global {
   const customRef: typeof import('vue')['customRef']
   const cycleSort: typeof import('./src/utils/tableSort')['cycleSort']
   const dateOnly: typeof import('./src/utils/timesheetDisplay')['dateOnly']
+  const dateTimeLabel: typeof import('./src/utils/timesheetDisplay')['dateTimeLabel']
   const dateTimeLocalToIso: typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']
   const debitNoteAttn: typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']
   const debitNoteFirmLocation: typeof import('./src/utils/printTuitionDebitNote')['debitNoteFirmLocation']
@@ -244,6 +248,9 @@ declare global {
   const hhmm: typeof import('./src/utils/shiftDisplay')['hhmm']
   const hoursScheduleToBusinessHours: typeof import('./src/utils/locationHours')['hoursScheduleToBusinessHours']
   const hoursScheduleToPayload: typeof import('./src/utils/locationHours')['hoursScheduleToPayload']
+  const hrReviewLabel: typeof import('./src/utils/timesheetDisplay')['hrReviewLabel']
+  const hrStatusColor: typeof import('./src/utils/timesheetDisplay')['hrStatusColor']
+  const hrStatusLabel: typeof import('./src/utils/timesheetDisplay')['hrStatusLabel']
   const ignorableWatch: typeof import('@vueuse/core')['ignorableWatch']
   const inject: typeof import('vue')['inject']
   const injectLocal: typeof import('@vueuse/core')['injectLocal']
@@ -291,6 +298,7 @@ declare global {
   const isTableContent: typeof import('./src/composables/useTaxComputationReview')['isTableContent']
   const isTaxScheduleEntry: typeof import('./src/composables/useTaxComputationReview')['isTaxScheduleEntry']
   const isToday: typeof import('./src/@core/utils/helpers')['isToday']
+  const isTransientApiError: typeof import('./src/utils/attendanceApi')['isTransientApiError']
   const isWeekend: typeof import('./src/utils/shiftDisplay')['isWeekend']
   const kFormatter: typeof import('./src/@core/utils/formatters')['kFormatter']
   const lastDayOfMonth: typeof import('./src/utils/courseRosterDisplay')['lastDayOfMonth']
@@ -335,6 +343,7 @@ declare global {
   const onBeforeRouteUpdate: typeof import('vue-router/auto')['onBeforeRouteUpdate']
   const onBeforeUnmount: typeof import('vue')['onBeforeUnmount']
   const onBeforeUpdate: typeof import('vue')['onBeforeUpdate']
+  const onBehalfLabels: typeof import('./src/utils/timesheetDisplay')['onBehalfLabels']
   const onClickOutside: typeof import('@vueuse/core')['onClickOutside']
   const onDeactivated: typeof import('vue')['onDeactivated']
   const onErrorCaptured: typeof import('vue')['onErrorCaptured']
@@ -372,12 +381,15 @@ declare global {
   const payrollSummaryStatusIcon: typeof import('./src/utils/payrollDisplay')['payrollSummaryStatusIcon']
   const payrollSummaryStatusLabel: typeof import('./src/utils/payrollDisplay')['payrollSummaryStatusLabel']
   const periodFromMonthLabels: typeof import('./src/utils/invoiceDisplay')['periodFromMonthLabels']
+  const personName: typeof import('./src/utils/timesheetDisplay')['personName']
+  const personOption: typeof import('./src/utils/timesheetDisplay')['personOption']
   const pickCourseSelectionForSku: typeof import('./src/utils/courseEnrollmentDisplay')['pickCourseSelectionForSku']
   const prefixWithPlus: typeof import('./src/@core/utils/formatters')['prefixWithPlus']
   const printAttendanceSummaries: typeof import('./src/utils/printAttendanceSummaries')['printAttendanceSummaries']
   const printFromWindow: typeof import('./src/utils/printWindow')['printFromWindow']
   const printPayrollSlip: typeof import('./src/utils/printPayrollSlip')['printPayrollSlip']
   const printShiftWeek: typeof import('./src/utils/printShiftWeek')['printShiftWeek']
+  const printTimesheetDashboard: typeof import('./src/utils/printTimesheetDashboard')['printTimesheetDashboard']
   const printTuitionInvoice: typeof import('./src/utils/printTuitionInvoice')['printTuitionInvoice']
   const printTuitionReceipt: typeof import('./src/utils/printTuitionReceipt')['printTuitionReceipt']
   const printUnitQrs: typeof import('./src/utils/printUnitQrs')['printUnitQrs']
@@ -393,6 +405,7 @@ declare global {
   const reactiveOmit: typeof import('@vueuse/core')['reactiveOmit']
   const reactivePick: typeof import('@vueuse/core')['reactivePick']
   const readAsDataUrl: typeof import('./src/utils/printWindow')['readAsDataUrl']
+  const readPrintSections: typeof import('./src/utils/printTimesheetDashboard')['readPrintSections']
   const readableTextColor: typeof import('./src/utils/shiftDisplay')['readableTextColor']
   const readonly: typeof import('vue')['readonly']
   const ref: typeof import('vue')['ref']
@@ -454,6 +467,7 @@ declare global {
   const throttledRef: typeof import('@vueuse/core')['throttledRef']
   const throttledWatch: typeof import('@vueuse/core')['throttledWatch']
   const timeToMinutes: typeof import('./src/utils/shiftDisplay')['timeToMinutes']
+  const timesheetEventLabel: typeof import('./src/utils/timesheetDisplay')['timesheetEventLabel']
   const timesheetStatusColor: typeof import('./src/utils/timesheetDisplay')['timesheetStatusColor']
   const timesheetStatusLabel: typeof import('./src/utils/timesheetDisplay')['timesheetStatusLabel']
   const timesheetWorkLabel: typeof import('./src/utils/timesheetDisplay')['timesheetWorkLabel']
@@ -788,9 +802,11 @@ declare module 'vue' {
     readonly addDetailPhotoRow: UnwrapRef<typeof import('./src/utils/locationPhotos')['addDetailPhotoRow']>
     readonly alphaDashValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['alphaDashValidator']>
     readonly alphaValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['alphaValidator']>
+    readonly apiStatus: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['apiStatus']>
     readonly applyBrandPrimaryColor: UnwrapRef<typeof import('./src/composables/useBranding')['applyBrandPrimaryColor']>
     readonly applyHoursPreset: UnwrapRef<typeof import('./src/utils/locationHours')['applyHoursPreset']>
     readonly approvedByLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['approvedByLabel']>
+    readonly approverNames: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['approverNames']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly attendanceCreatePasswordValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['attendanceCreatePasswordValidator']>
     readonly attendanceRoleToCaslRules: UnwrapRef<typeof import('./src/utils/attendanceCasl')['attendanceRoleToCaslRules']>
@@ -811,6 +827,7 @@ declare module 'vue' {
     readonly buildRowsFromObject: UnwrapRef<typeof import('./src/utils/review-format')['buildRowsFromObject']>
     readonly buildShiftCsv: UnwrapRef<typeof import('./src/utils/shiftDisplay')['buildShiftCsv']>
     readonly buildShiftPrintHtml: UnwrapRef<typeof import('./src/utils/printShiftWeek')['buildShiftPrintHtml']>
+    readonly buildTimesheetDashboardHtml: UnwrapRef<typeof import('./src/utils/printTimesheetDashboard')['buildTimesheetDashboardHtml']>
     readonly buildTuitionCreditNotePrintHtml: UnwrapRef<typeof import('./src/utils/printTuitionCreditNote')['buildTuitionCreditNotePrintHtml']>
     readonly buildTuitionInvoicePrintHtml: UnwrapRef<typeof import('./src/utils/printTuitionInvoice')['buildTuitionInvoicePrintHtml']>
     readonly buildUnitEnrollmentRows: UnwrapRef<typeof import('./src/utils/courseEnrollmentDisplay')['buildUnitEnrollmentRows']>
@@ -856,6 +873,7 @@ declare module 'vue' {
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly cycleSort: UnwrapRef<typeof import('./src/utils/tableSort')['cycleSort']>
     readonly dateOnly: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['dateOnly']>
+    readonly dateTimeLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['dateTimeLabel']>
     readonly dateTimeLocalToIso: UnwrapRef<typeof import('./src/utils/attendanceDisplay')['dateTimeLocalToIso']>
     readonly debitNoteAttn: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteAttn']>
     readonly debitNoteFirmLocation: UnwrapRef<typeof import('./src/utils/printTuitionDebitNote')['debitNoteFirmLocation']>
@@ -954,6 +972,9 @@ declare module 'vue' {
     readonly hhmm: UnwrapRef<typeof import('./src/utils/shiftDisplay')['hhmm']>
     readonly hoursScheduleToBusinessHours: UnwrapRef<typeof import('./src/utils/locationHours')['hoursScheduleToBusinessHours']>
     readonly hoursScheduleToPayload: UnwrapRef<typeof import('./src/utils/locationHours')['hoursScheduleToPayload']>
+    readonly hrReviewLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['hrReviewLabel']>
+    readonly hrStatusColor: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['hrStatusColor']>
+    readonly hrStatusLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['hrStatusLabel']>
     readonly ignorableWatch: UnwrapRef<typeof import('@vueuse/core')['ignorableWatch']>
     readonly inject: UnwrapRef<typeof import('vue')['inject']>
     readonly injectLocal: UnwrapRef<typeof import('@vueuse/core')['injectLocal']>
@@ -1001,6 +1022,7 @@ declare module 'vue' {
     readonly isTableContent: UnwrapRef<typeof import('./src/composables/useTaxComputationReview')['isTableContent']>
     readonly isTaxScheduleEntry: UnwrapRef<typeof import('./src/composables/useTaxComputationReview')['isTaxScheduleEntry']>
     readonly isToday: UnwrapRef<typeof import('./src/@core/utils/helpers')['isToday']>
+    readonly isTransientApiError: UnwrapRef<typeof import('./src/utils/attendanceApi')['isTransientApiError']>
     readonly isWeekend: UnwrapRef<typeof import('./src/utils/shiftDisplay')['isWeekend']>
     readonly kFormatter: UnwrapRef<typeof import('./src/@core/utils/formatters')['kFormatter']>
     readonly lastDayOfMonth: UnwrapRef<typeof import('./src/utils/courseRosterDisplay')['lastDayOfMonth']>
@@ -1045,6 +1067,7 @@ declare module 'vue' {
     readonly onBeforeRouteUpdate: UnwrapRef<typeof import('vue-router/auto')['onBeforeRouteUpdate']>
     readonly onBeforeUnmount: UnwrapRef<typeof import('vue')['onBeforeUnmount']>
     readonly onBeforeUpdate: UnwrapRef<typeof import('vue')['onBeforeUpdate']>
+    readonly onBehalfLabels: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['onBehalfLabels']>
     readonly onClickOutside: UnwrapRef<typeof import('@vueuse/core')['onClickOutside']>
     readonly onDeactivated: UnwrapRef<typeof import('vue')['onDeactivated']>
     readonly onErrorCaptured: UnwrapRef<typeof import('vue')['onErrorCaptured']>
@@ -1082,12 +1105,15 @@ declare module 'vue' {
     readonly payrollSummaryStatusIcon: UnwrapRef<typeof import('./src/utils/payrollDisplay')['payrollSummaryStatusIcon']>
     readonly payrollSummaryStatusLabel: UnwrapRef<typeof import('./src/utils/payrollDisplay')['payrollSummaryStatusLabel']>
     readonly periodFromMonthLabels: UnwrapRef<typeof import('./src/utils/invoiceDisplay')['periodFromMonthLabels']>
+    readonly personName: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['personName']>
+    readonly personOption: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['personOption']>
     readonly pickCourseSelectionForSku: UnwrapRef<typeof import('./src/utils/courseEnrollmentDisplay')['pickCourseSelectionForSku']>
     readonly prefixWithPlus: UnwrapRef<typeof import('./src/@core/utils/formatters')['prefixWithPlus']>
     readonly printAttendanceSummaries: UnwrapRef<typeof import('./src/utils/printAttendanceSummaries')['printAttendanceSummaries']>
     readonly printFromWindow: UnwrapRef<typeof import('./src/utils/printWindow')['printFromWindow']>
     readonly printPayrollSlip: UnwrapRef<typeof import('./src/utils/printPayrollSlip')['printPayrollSlip']>
     readonly printShiftWeek: UnwrapRef<typeof import('./src/utils/printShiftWeek')['printShiftWeek']>
+    readonly printTimesheetDashboard: UnwrapRef<typeof import('./src/utils/printTimesheetDashboard')['printTimesheetDashboard']>
     readonly printTuitionInvoice: UnwrapRef<typeof import('./src/utils/printTuitionInvoice')['printTuitionInvoice']>
     readonly printTuitionReceipt: UnwrapRef<typeof import('./src/utils/printTuitionReceipt')['printTuitionReceipt']>
     readonly printUnitQrs: UnwrapRef<typeof import('./src/utils/printUnitQrs')['printUnitQrs']>
@@ -1101,6 +1127,7 @@ declare module 'vue' {
     readonly reactiveOmit: UnwrapRef<typeof import('@vueuse/core')['reactiveOmit']>
     readonly reactivePick: UnwrapRef<typeof import('@vueuse/core')['reactivePick']>
     readonly readAsDataUrl: UnwrapRef<typeof import('./src/utils/printWindow')['readAsDataUrl']>
+    readonly readPrintSections: UnwrapRef<typeof import('./src/utils/printTimesheetDashboard')['readPrintSections']>
     readonly readableTextColor: UnwrapRef<typeof import('./src/utils/shiftDisplay')['readableTextColor']>
     readonly readonly: UnwrapRef<typeof import('vue')['readonly']>
     readonly ref: UnwrapRef<typeof import('vue')['ref']>
@@ -1162,6 +1189,7 @@ declare module 'vue' {
     readonly throttledRef: UnwrapRef<typeof import('@vueuse/core')['throttledRef']>
     readonly throttledWatch: UnwrapRef<typeof import('@vueuse/core')['throttledWatch']>
     readonly timeToMinutes: UnwrapRef<typeof import('./src/utils/shiftDisplay')['timeToMinutes']>
+    readonly timesheetEventLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetEventLabel']>
     readonly timesheetStatusColor: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetStatusColor']>
     readonly timesheetStatusLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetStatusLabel']>
     readonly timesheetWorkLabel: UnwrapRef<typeof import('./src/utils/timesheetDisplay')['timesheetWorkLabel']>

@@ -143,6 +143,35 @@ async def check_staff_job_fields(
             raise HTTPException(status_code=422, detail="The default approver must be a staff member.")
 
 
+async def take_approvers(
+    db: AsyncSession, staff_id: uuid.UUID, data: dict, current: list[uuid.UUID] | None = None
+) -> list[uuid.UUID] | None:
+    """Pop the requested approvers from profile data and check them. None = unchanged.
+
+    `approver_ids` wins over the older single `default_approver_id`. Newly added
+    approvers must be active; ones already saved may stay so other edits still save.
+    """
+    current = current or []
+    requested = data.pop("approver_ids", None)
+    has_single = "default_approver_id" in data
+    single = data.pop("default_approver_id", None)
+    if requested is None:
+        if not has_single:
+            return None
+        if current and single == current[0]:
+            return None
+        requested = [single] if single else []
+    requested = list(dict.fromkeys(requested))
+    for approver_id in requested:
+        await check_staff_job_fields(db, staff_id, None, approver_id)
+        if approver_id in current:
+            continue
+        approver = await db.get(Unit, approver_id)
+        if not approver.is_active or approver.status != "active":
+            raise HTTPException(status_code=422, detail=f"{approver.full_name} is not active and cannot approve.")
+    return requested
+
+
 async def ensure_job_lists_seeded(db: AsyncSession) -> None:
     """Write the starting lists once, when the table is still empty."""
     if await db.scalar(select(func.count()).select_from(JobListItem)):

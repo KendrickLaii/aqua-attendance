@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { type Job, listAllJobs } from '@/api/attendance/jobs'
-import { type LocationItem, listLocations } from '@/api/attendance/locations'
-import { type TimesheetDashboard, getTimesheetAccess, getTimesheetDashboard } from '@/api/attendance/timesheets'
+import { type TimesheetAccess, type TimesheetDashboard, getTimesheetAccess, getTimesheetDashboard } from '@/api/attendance/timesheets'
 import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { formatApiError } from '@/utils/formatApiDetail'
+import { printTimesheetDashboard, readPrintSections } from '@/utils/printTimesheetDashboard'
 import { toIsoDate } from '@/utils/shiftDisplay'
-import { timesheetStatusColor, timesheetStatusLabel } from '@/utils/timesheetDisplay'
+import { dateTimeLabel, personName, personOption, timesheetStatusColor, timesheetStatusLabel } from '@/utils/timesheetDisplay'
 
 definePage({ meta: {} })
 
-const { authStore, ensureAccess } = useAttendanceAdminGate()
-const isAdmin = computed(() => authStore.isAdmin)
-const canViewTeam = ref(false)
+const { ensureAccess } = useAttendanceAdminGate()
+const access = ref<TimesheetAccess | null>(null)
+const canViewTeam = computed(() => !!access.value?.can_view_team)
+const sectionsRef = ref<HTMLElement | null>(null)
 
 const CPD_TARGET_HOURS = 20
 
@@ -25,8 +26,6 @@ const filterJob = ref('')
 const includeDrafts = ref(false)
 
 const data = ref<TimesheetDashboard | null>(null)
-const locations = ref<LocationItem[]>([])
-const staffOptions = ref<{ title: string; value: string }[]>([])
 const jobs = ref<Job[]>([])
 const loading = ref(true)
 const loadError = ref('')
@@ -36,10 +35,21 @@ useAutoClearAlerts(loadError)
 
 const teamOptions = computed(() => [
   { title: 'All Teams', value: '' },
-  ...locations.value.map(loc => ({ title: loc.name_en || loc.name_zh || loc.code || loc.id, value: loc.id })),
+  ...(access.value?.teams ?? []).map(team => ({ title: team.name, value: team.id })),
 ])
 
-const staffFilterOptions = computed(() => [{ title: 'All staff', value: '' }, ...staffOptions.value])
+const staffFilterOptions = computed(() => [{ title: 'All staff', value: '' }, ...(access.value?.report_staff ?? []).map(personOption)])
+
+const scopeText = computed(() => {
+  if (!canViewTeam.value)
+    return 'Your own time'
+  if (access.value?.sees_assigned_only)
+    return 'Your own time and lines assigned to you'
+  if (access.value?.can_hr_review)
+    return 'Staff across the firm'
+
+  return 'Staff in your team'
+})
 
 const jobOptions = computed(() => [
   { title: 'All jobs', value: '' },
@@ -124,30 +134,28 @@ onMounted(async () => {
 
 async function loadOptions() {
   try {
-    const [allJobs, locs, access] = await Promise.all([
-      listAllJobs({}),
-      isAdmin.value ? listLocations({ is_active: true, page_size: 200 }) : Promise.resolve([]),
-      getTimesheetAccess(),
-    ])
+    const [allJobs, granted] = await Promise.all([listAllJobs({}), getTimesheetAccess()])
 
     jobs.value = allJobs
-    locations.value = locs
-    canViewTeam.value = access.can_view_team
-    staffOptions.value = access.staff.map(s => ({ title: `${s.full_name} (${s.code})`, value: s.id }))
+    access.value = granted
   }
   catch (e) {
     loadError.value = formatApiError(e, 'Could not load filters.')
   }
 }
 
+let requestId = 0
+
 async function loadDashboard() {
   if (!dateFrom.value || !dateTo.value)
     return
+  const current = ++requestId
+
   loading.value = true
   loadError.value = ''
   notLinked.value = ''
   try {
-    data.value = await getTimesheetDashboard({
+    const result = await getTimesheetDashboard({
       date_from: dateFrom.value,
       date_to: dateTo.value,
       location_id: filterTeam.value || undefined,
@@ -155,8 +163,13 @@ async function loadDashboard() {
       job_id: filterJob.value || undefined,
       include_drafts: includeDrafts.value,
     })
+
+    if (current === requestId)
+      data.value = result
   }
   catch (e) {
+    if (current !== requestId)
+      return
     data.value = null
 
     const message = formatApiError(e, 'Failed to load the dashboard.')
@@ -167,7 +180,38 @@ async function loadDashboard() {
       loadError.value = message
   }
   finally {
-    loading.value = false
+    if (current === requestId)
+      loading.value = false
+  }
+}
+
+function printSummary() {
+  if (!data.value || !sectionsRef.value)
+    return
+  const titleOf = (options: { title: string; value: string }[], value: string) => options.find(o => o.value === value)?.title ?? ''
+  const own = access.value?.staff.find(person => person.id === access.value?.own_staff_id)
+
+  const scope = [
+    filterTeam.value ? `Team: ${titleOf(teamOptions.value, filterTeam.value)}` : '',
+    filterStaff.value
+      ? `Staff: ${titleOf(staffFilterOptions.value, filterStaff.value)}`
+      : !canViewTeam.value && own ? `Staff: ${personOption(own).title}` : `Scope: ${scopeText.value}`,
+    filterJob.value ? `Job: ${titleOf(jobOptions.value, filterJob.value)}` : '',
+    includeDrafts.value ? 'Includes drafts' : 'Submitted lines only',
+  ].filter(Boolean)
+
+  try {
+    printTimesheetDashboard({
+      firmName: access.value?.firm_name ?? '',
+      period: `${data.value.date_from} to ${data.value.date_to}`,
+      scope,
+      cards: cards.value,
+      sections: readPrintSections(sectionsRef.value),
+      printedAt: dateTimeLabel(new Date().toISOString()),
+    })
+  }
+  catch (e) {
+    loadError.value = e instanceof Error ? e.message : 'Could not print the summary.'
   }
 }
 
@@ -180,7 +224,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       Summary Dashboard
     </div>
     <div class="text-body-2 text-medium-emphasis mb-3">
-      {{ canViewTeam ? 'Staff in your team' : 'Your own time' }}
+      {{ scopeText }}
       · {{ data?.totals.line_count ?? 0 }} lines · laid out like the Excel AFRC Summary Dashboard
     </div>
     <div class="jm-toolbar mb-2">
@@ -201,7 +245,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         hide-details
       />
       <VSelect
-        v-if="isAdmin"
+        v-if="access?.teams.length"
         v-model="filterTeam"
         class="jm-field"
         :items="teamOptions"
@@ -232,6 +276,14 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         density="compact"
         hide-details
       />
+      <VBtn
+        variant="tonal"
+        prepend-icon="ri-printer-line"
+        :disabled="!data || !access || loading"
+        @click="printSummary"
+      >
+        Print / PDF
+      </VBtn>
     </div>
     <DateRangePresets
       v-model:from="dateFrom"
@@ -258,7 +310,10 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       {{ loadError }}
     </VAlert>
 
-    <template v-if="data">
+    <div
+      v-if="data"
+      ref="sectionsRef"
+    >
       <VRow class="mb-2">
         <VCol
           v-for="card in cards"
@@ -291,6 +346,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           <VCard
             class="h-100"
             :loading="loading"
+            data-print-section
           >
             <VCardTitle>A. Time Category &amp; Utilization Summary</VCardTitle>
             <VCardSubtitle>HKSQM 1 resource monitoring</VCardSubtitle>
@@ -368,6 +424,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           <VCard
             class="h-100"
             :loading="loading"
+            data-print-section
           >
             <VCardTitle>B. OTL &amp; HKICPA CPD Reconciliation</VCardTitle>
             <VCardSubtitle>HR &amp; HKSQM 1 compliance metrics</VCardSubtitle>
@@ -410,6 +467,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           <VCard
             class="h-100"
             :loading="loading"
+            data-print-section
           >
             <VCardTitle>C. AFRC Annex D Audit Phase Breakdown</VCardTitle>
             <VCardSubtitle>PIE vs. Non-PIE, chargeable engagement hours</VCardSubtitle>
@@ -485,6 +543,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           <VCard
             class="h-100"
             :loading="loading"
+            data-print-section
           >
             <VCardTitle>D. Engagement Role &amp; Supervision Ratio</VCardTitle>
             <VCardSubtitle>HKSA 220 audit quality indicator</VCardSubtitle>
@@ -561,6 +620,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       <VCard
         class="my-4"
         :loading="loading"
+        data-print-section
       >
         <VCardTitle>E. Engagement Budget vs. Actual &amp; AFRC Phase Summary</VCardTitle>
         <VCardSubtitle>Logged hours are for this period. Budget Used % counts every line on the engagement to date.</VCardSubtitle>
@@ -667,6 +727,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       <VCard
         class="mb-4"
         :loading="loading"
+        data-print-section
       >
         <VCardTitle>By Staff / Partner</VCardTitle>
         <VCardSubtitle>Net Overtime Balance = Overtime (OT) Hours minus OTL taken. CPD Hours = CPD &amp; Technical Audit Training.</VCardSubtitle>
@@ -707,7 +768,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
                 :key="row.staff.id"
               >
                 <td>
-                  {{ row.staff.full_name }}
+                  {{ personName(row.staff) }}
                   <span class="text-caption text-medium-emphasis">({{ row.staff.code }})</span>
                 </td>
                 <td class="text-end">
@@ -757,6 +818,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
       <VCard
         v-if="data.alert_lines.length"
         :loading="loading"
+        data-print-section
       >
         <VCardTitle>AFRC Alerts</VCardTitle>
         <div class="ts-table-scroll">
@@ -789,7 +851,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
                     {{ timesheetStatusLabel(entry.status) }}
                   </VChip>
                 </td>
-                <td>{{ entry.staff?.full_name ?? '—' }}</td>
+                <td>{{ personName(entry.staff) }}</td>
                 <td>{{ entry.work_date }}</td>
                 <td>{{ entry.job?.code ?? entry.activity?.code ?? '—' }}</td>
                 <td class="text-end">
@@ -809,7 +871,7 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
           </VTable>
         </div>
       </VCard>
-    </template>
+    </div>
   </VContainer>
 </template>
 

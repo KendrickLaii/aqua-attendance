@@ -32,6 +32,8 @@ export async function createUser(payload: {
   role?: string
   location_ids?: string[]
   staff_unit_id?: string | null
+  is_hr_reviewer?: boolean
+  hr_can_review_own?: boolean
 }): Promise<AttendanceUser> {
   return await $attendanceApi('/users', { method: 'POST', body: payload })
 }
@@ -44,6 +46,8 @@ export async function updateUser(userId: string, payload: {
   is_active?: boolean
   location_ids?: string[]
   staff_unit_id?: string | null
+  is_hr_reviewer?: boolean
+  hr_can_review_own?: boolean
 }): Promise<AttendanceUser> {
   return await $attendanceApi(`/users/${userId}`, { method: 'PATCH', body: payload })
 }

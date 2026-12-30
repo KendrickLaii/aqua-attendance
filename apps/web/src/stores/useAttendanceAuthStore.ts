@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { attendanceGetMe, attendanceLogin, attendanceLogout } from '@/api/attendance/auth'
 import type { AttendanceLoginPayload, AttendanceUser } from '@/api/attendance/auth'
+import { isTransientApiError } from '@/utils/attendanceApi'
 import { clearAttendanceSessionCookies } from '@/utils/attendanceSession'
 
 export const useAttendanceAuthStore = defineStore('attendanceAuth', {
@@ -12,6 +13,7 @@ export const useAttendanceAuthStore = defineStore('attendanceAuth', {
     role: state => state.user?.role ?? null,
     isAdmin: state => state.user?.role === 'admin' || state.user?.role === 'superadmin',
     isSuperAdmin: state => state.user?.role === 'superadmin',
+    canHrReview: state => state.user?.role === 'superadmin' || !!state.user?.is_hr_reviewer,
   },
   actions: {
     async login(payload: AttendanceLoginPayload) {
@@ -33,6 +35,7 @@ export const useAttendanceAuthStore = defineStore('attendanceAuth', {
         fullName: me.full_name,
         location_ids: me.location_ids ?? [],
         sees_all_teams: me.sees_all_teams ?? false,
+        is_hr_reviewer: me.is_hr_reviewer ?? false,
       })
     },
     async logout() {
@@ -89,11 +92,16 @@ export const useAttendanceAuthStore = defineStore('attendanceAuth', {
           fullName: me.full_name,
           location_ids: me.location_ids ?? [],
           sees_all_teams: me.sees_all_teams ?? false,
+          is_hr_reviewer: me.is_hr_reviewer ?? false,
         })
 
         return true
       }
-      catch {
+      catch (error) {
+        // A busy or unreachable server is not a sign-out; keep the restored session.
+        if (isTransientApiError(error))
+          return true
+
         await this.logout()
 
         return false
