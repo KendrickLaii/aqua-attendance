@@ -536,6 +536,21 @@ async def entry_history(entry_id: uuid.UUID, user: TimesheetActor, db: DB) -> li
     return list(rows.all())
 
 
+async def _role_clauses(db: DB, role_id: uuid.UUID | None, audit_grade_id: uuid.UUID | None) -> list:
+    """Filter by engagement role and by the Firm Grade saved on the line."""
+    clauses = []
+    if role_id is not None:
+        role = await db.get(JobListItem, role_id)
+        if role is not None and role.list_key == "role" and role.system_key == "na":
+            # Most non-chargeable lines leave the role empty.
+            clauses.append(or_(TimesheetEntry.role_id == role_id, TimesheetEntry.role_id.is_(None)))
+        else:
+            clauses.append(TimesheetEntry.role_id == role_id)
+    if audit_grade_id is not None:
+        clauses.append(TimesheetEntry.audit_grade_id == audit_grade_id)
+    return clauses
+
+
 async def _review_clauses(
     db: DB,
     user: User,
@@ -544,8 +559,10 @@ async def _review_clauses(
     date_from: date | None,
     date_to: date | None,
     staff_unit_id: uuid.UUID | None,
+    role_id: uuid.UUID | None = None,
+    audit_grade_id: uuid.UUID | None = None,
 ) -> list:
-    clauses = []
+    clauses = await _role_clauses(db, role_id, audit_grade_id)
     if scope == "mine":
         if user.staff_unit_id is None:
             raise HTTPException(status_code=409, detail=NOT_LINKED)
@@ -602,11 +619,15 @@ async def report(
     date_from: date | None = None,
     date_to: date | None = None,
     staff_unit_id: uuid.UUID | None = None,
+    role_id: uuid.UUID | None = None,
+    audit_grade_id: uuid.UUID | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=100, ge=1, le=500),
 ) -> TimesheetReportOut:
     """One page of lines, with totals over every matching line."""
-    clauses = await _review_clauses(db, user, scope, entry_status, date_from, date_to, staff_unit_id)
+    clauses = await _review_clauses(
+        db, user, scope, entry_status, date_from, date_to, staff_unit_id, role_id, audit_grade_id
+    )
     everything = await svc.load_entries(db, *clauses, light=True)
     daily = await svc.daily_normal_hours(db, everything)
     today = attendance_today()
@@ -627,8 +648,12 @@ async def export_report(
     date_from: date | None = None,
     date_to: date | None = None,
     staff_unit_id: uuid.UUID | None = None,
+    role_id: uuid.UUID | None = None,
+    audit_grade_id: uuid.UUID | None = None,
 ) -> Response:
-    clauses = await _review_clauses(db, user, scope, entry_status, date_from, date_to, staff_unit_id)
+    clauses = await _review_clauses(
+        db, user, scope, entry_status, date_from, date_to, staff_unit_id, role_id, audit_grade_id
+    )
     entries = await svc.load_entries(db, *clauses, limit=settings.CSV_EXPORT_MAX_ROWS + 1)
     if len(entries) > settings.CSV_EXPORT_MAX_ROWS:
         raise HTTPException(status_code=422, detail="Too many lines to export. Pick a shorter period.")
@@ -730,6 +755,7 @@ async def hr_weeks(
     date_to: date = Query(...),
     location_id: uuid.UUID | None = None,
     staff_unit_id: uuid.UUID | None = None,
+    audit_grade_id: uuid.UUID | None = None,
 ) -> HrReviewOut:
     """One row per staff member and week, including weeks with nothing submitted."""
     _require_hr(user)
@@ -748,9 +774,14 @@ async def hr_weeks(
         query = query.where(Unit.registered_location_id == location_id)
     if staff_unit_id is not None:
         query = query.where(Unit.id == staff_unit_id)
-    people = (await db.execute(query)).all()
-
     clauses = [TimesheetEntry.work_date.between(start, end)]
+    if audit_grade_id is not None:
+        # Whole weeks per person, so this uses the current grade.
+        query = query.where(StaffProfile.audit_grade_id == audit_grade_id)
+        clauses.append(TimesheetEntry.staff_unit_id.in_(
+            select(StaffProfile.id).where(StaffProfile.audit_grade_id == audit_grade_id)
+        ))
+    people = (await db.execute(query)).all()
     if location_id is not None:
         clauses.append(TimesheetEntry.staff_unit_id.in_(_staff_in({location_id})))
     if staff_unit_id is not None:
@@ -851,6 +882,8 @@ async def dashboard(
     location_id: uuid.UUID | None = None,
     staff_unit_id: uuid.UUID | None = None,
     job_id: uuid.UUID | None = None,
+    role_id: uuid.UUID | None = None,
+    audit_grade_id: uuid.UUID | None = None,
     include_drafts: bool = False,
 ) -> TimesheetDashboardOut:
     """Admins, HR and managers see staff in their teams; approvers also see lines
@@ -872,6 +905,7 @@ async def dashboard(
         clauses.append(TimesheetEntry.staff_unit_id == staff.id)
     if job_id is not None:
         clauses.append(TimesheetEntry.job_id == job_id)
+    clauses.extend(await _role_clauses(db, role_id, audit_grade_id))
     if not include_drafts:
         clauses.append(TimesheetEntry.status != "draft")
     entries = await svc.load_entries(db, *clauses)

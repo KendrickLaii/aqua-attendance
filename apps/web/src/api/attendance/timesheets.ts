@@ -168,6 +168,8 @@ export interface ReviewQueueParams {
   date_from?: string
   date_to?: string
   staff_unit_id?: string
+  role_id?: string
+  audit_grade_id?: string
 }
 
 export interface TimesheetReportSummary {
@@ -237,7 +239,7 @@ export interface HrWeek {
   can_review: boolean
 }
 
-export async function getHrWeeks(params: { date_from: string; date_to: string; location_id?: string; staff_unit_id?: string }) {
+export async function getHrWeeks(params: { date_from: string; date_to: string; location_id?: string; staff_unit_id?: string; audit_grade_id?: string }) {
   return (await $attendanceApi<{ weeks: HrWeek[] }>('/timesheets/hr/weeks', { params: { ...params } })).weeks
 }
 
@@ -318,6 +320,8 @@ export interface TimesheetDashboardParams {
   location_id?: string
   staff_unit_id?: string
   job_id?: string
+  role_id?: string
+  audit_grade_id?: string
   include_drafts?: boolean
 }
 

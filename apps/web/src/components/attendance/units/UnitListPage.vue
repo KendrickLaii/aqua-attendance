@@ -12,6 +12,7 @@ import { formatApiError } from '@/utils/formatApiDetail'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
 import { useBranding } from '@/composables/useBranding'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useJobFilterOptions } from '@/composables/useJobFilterOptions'
 
 const props = defineProps<{
   fixedType?: 'student' | 'staff'
@@ -85,6 +86,10 @@ const loadError = ref('')
 
 useAutoClearAlerts(loadError)
 
+const { gradeOptions, loadFilterOptions } = useJobFilterOptions(message => {
+  loadError.value = message
+})
+
 const dialogOpen = ref(false)
 const editingUnit = ref<Unit | null>(null)
 const correctionDialog = ref(false)
@@ -96,6 +101,7 @@ const filterActive = ref('')
 const filterAttendance = ref('')
 const filterEmployment = ref('')
 const filterLocation = ref('')
+const filterGrade = ref('')
 const qrDialogsRef = ref<InstanceType<typeof UnitQrDialogs> | null>(null)
 
 const deleteConfirmOpen = ref(false)
@@ -180,7 +186,7 @@ const listCaption = computed(() => {
 })
 
 const showEmptyCreateCta = computed(() =>
-  !searchQuery.value && !filterActive.value && !filterAttendance.value && !filterLocation.value
+  !searchQuery.value && !filterActive.value && !filterAttendance.value && !filterLocation.value && !filterGrade.value
   && (filterType.value === (props.fixedType ?? '')),
 )
 
@@ -188,8 +194,10 @@ onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: props.fixedType === 'staff' })))
     return
   watch(showLoginLinks, show => {
-    if (show)
+    if (show) {
       loadLoginLinks()
+      loadFilterOptions()
+    }
   }, { immediate: true })
   await loadLocations()
   await loadUnits()
@@ -233,6 +241,7 @@ async function loadUnits(isRefresh = false, resetPage = false) {
         ? filterEmployment.value
         : undefined,
       registered_location_id: filterLocation.value || undefined,
+      audit_grade_id: filterGrade.value || undefined,
       page: page.value,
       page_size: pageSize.value,
     })
@@ -274,7 +283,7 @@ watch(filterEmployment, () => {
   loadUnits(true, true)
 })
 
-watch(filterLocation, () => {
+watch([filterLocation, filterGrade], () => {
   loadUnits(true, true)
 })
 
@@ -553,6 +562,20 @@ function rowStatusChip(p: Unit) {
           :disabled="filterType === 'student'"
         />
       </VCol>
+      <VCol
+        v-if="showLoginLinks"
+        cols="12"
+        sm="4"
+        md="3"
+      >
+        <VSelect
+          v-model="filterGrade"
+          :items="gradeOptions"
+          label="Firm Grade"
+          density="compact"
+          hide-details
+        />
+      </VCol>
     </VRow>
 
     <VAlert
@@ -795,7 +818,7 @@ function rowStatusChip(p: Unit) {
                 class="text-center text-medium-emphasis py-6"
               >
                 <div class="mb-3">
-                  {{ searchQuery || filterActive || filterAttendance || (filterType && filterType !== fixedType) ? 'No units match your search or filters' : 'No units yet' }}
+                  {{ searchQuery || filterActive || filterAttendance || filterGrade || (filterType && filterType !== fixedType) ? 'No units match your search or filters' : 'No units yet' }}
                 </div>
                 <VBtn
                   v-if="showEmptyCreateCta"

@@ -12,6 +12,7 @@ import {
   reopenEntries,
 } from '@/api/attendance/timesheets'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
+import { useJobFilterOptions } from '@/composables/useJobFilterOptions'
 import { formatApiError } from '@/utils/formatApiDetail'
 import {
   apiStatus,
@@ -42,6 +43,8 @@ const view = ref<'mine' | 'team'>('mine')
 const statusFilter = ref<TimesheetStatus | 'any'>('submitted')
 const dateFrom = ref('')
 const dateTo = ref('')
+const filterRole = ref('')
+const filterGrade = ref('')
 
 const entries = ref<TimesheetEntry[]>([])
 const summary = ref<TimesheetReportSummary | null>(null)
@@ -54,6 +57,10 @@ const notLinked = ref('')
 const historyTarget = ref<TimesheetHistoryTarget | null>(null)
 
 useAutoClearAlerts(loadError)
+
+const { roleOptions, gradeOptions, loadFilterOptions } = useJobFilterOptions(message => {
+  loadError.value = message
+})
 
 type Action = 'approve' | 'query' | 'reopen'
 
@@ -91,6 +98,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil((summary.value?.line_cou
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
+  loadFilterOptions()
   if (isAdmin.value)
     view.value = 'team'
   else
@@ -112,6 +120,8 @@ async function loadQueue() {
       status: statusFilter.value,
       date_from: dateFrom.value || undefined,
       date_to: dateTo.value || undefined,
+      role_id: filterRole.value || undefined,
+      audit_grade_id: filterGrade.value || undefined,
       page: page.value,
       page_size: PAGE_SIZE,
     })
@@ -143,7 +153,7 @@ async function loadQueue() {
   }
 }
 
-watch([view, statusFilter, dateFrom, dateTo], () => {
+watch([view, statusFilter, dateFrom, dateTo, filterRole, filterGrade], () => {
   page.value = 1
   conflict.value = ''
   loadQueue()
@@ -237,6 +247,22 @@ function openHistory(entry: TimesheetEntry) {
         class="jm-field"
         :items="statusOptions"
         label="Status"
+        density="compact"
+        hide-details
+      />
+      <VSelect
+        v-model="filterRole"
+        class="jm-field"
+        :items="roleOptions"
+        label="Role on Engagement"
+        density="compact"
+        hide-details
+      />
+      <VSelect
+        v-model="filterGrade"
+        class="jm-field"
+        :items="gradeOptions"
+        label="Firm Grade"
         density="compact"
         hide-details
       />

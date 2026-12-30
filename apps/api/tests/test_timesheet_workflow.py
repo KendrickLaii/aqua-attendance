@@ -281,3 +281,42 @@ async def test_pin_login_only_reaches_own_timesheets(client: AsyncClient, monkey
 
     await client.patch(f"/api/users/{account['id']}", json={"is_active": False}, headers=_h(gm))
     await _get(client, "access", token, 403)
+
+
+async def test_role_and_grade_filters(client: AsyncClient):
+    ctx = await _setup(client)
+    gm, token = ctx["gm"], ctx["token"]
+    await _grade(client, gm, ctx["staff"], "Audit Senior")
+    charged = await _post(client, "mine", token, _chargeable(ctx, "2026-03-10"), 201)
+    activity = next(iter(ctx["activities"].values()))
+    other = await _post(client, "mine", token, {
+        "work_date": "2026-03-11", "category_id": activity["parent_id"], "activity_id": activity["id"],
+        "normal_hours": 2,
+    }, 201)
+    await _post(client, "mine/submit", token, WEEK)
+    grade, role, na = charged["audit_grade_id"], charged["role_id"], ctx["roles"]["na"]["id"]
+
+    async def found(**params):
+        result = await _get(client, "report", gm, scope="all", **WEEK, **params)
+        assert result["summary"]["line_count"] == len(result["entries"])
+        board = await _get(client, "dashboard", gm, **WEEK, **params)
+        assert board["totals"]["line_count"] == len(result["entries"])
+        return {e["id"] for e in result["entries"]}
+
+    assert await found(role_id=role) == {charged["id"]}
+    assert await found(role_id=na) == {other["id"]}
+    assert await found(audit_grade_id=grade) == {charged["id"], other["id"]}
+    assert await found(audit_grade_id=str(uuid.uuid4())) == set()
+
+    export = await client.get("/api/timesheets/report/export", params={**WEEK, "role_id": role}, headers=_h(gm))
+    assert len(list(load_workbook(BytesIO(export.content)).active.iter_rows())) == 2
+
+    weeks = (await _get(client, "hr/weeks", gm, audit_grade_id=grade, **WEEK))["weeks"]
+    assert [w["staff"]["id"] for w in weeks] == [ctx["staff"]["id"]]
+
+    units = await client.get("/api/units", params={"unit_type": "staff", "audit_grade_id": grade}, headers=_h(gm))
+    assert [u["id"] for u in units.json()] == [ctx["staff"]["id"]]
+
+    hr_user, _ = await _account(client, gm, ctx["team"], is_hr_reviewer=True)
+    users = await client.get("/api/users", params={"is_hr_reviewer": True}, headers=_h(gm))
+    assert [u["id"] for u in users.json()] == [hr_user["id"]]

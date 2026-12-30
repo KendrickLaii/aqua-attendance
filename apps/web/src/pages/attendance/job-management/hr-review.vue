@@ -13,6 +13,7 @@ import {
 } from '@/api/attendance/timesheets'
 import TimesheetHistoryDialog from '@/components/attendance/jobManagement/TimesheetHistoryDialog.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
+import { useJobFilterOptions } from '@/composables/useJobFilterOptions'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { addDays, mondayOf, parseIsoDate } from '@/utils/shiftDisplay'
 import {
@@ -41,6 +42,7 @@ const weekStart = ref(lastWeek)
 const weekCount = ref(1)
 const filterTeam = ref('')
 const filterStaff = ref('')
+const filterGrade = ref('')
 const filterState = ref<HrWeekState | ''>('')
 
 const access = ref<TimesheetAccess | null>(null)
@@ -63,6 +65,10 @@ const note = ref('')
 const actionError = ref('')
 
 useAutoClearAlerts(loadError)
+
+const { gradeOptions, loadFilterOptions } = useJobFilterOptions(message => {
+  loadError.value = message
+})
 
 const STATES: Record<HrWeekState, { label: string; color: string }> = {
   ready: { label: 'Ready for HR', color: 'info' },
@@ -117,6 +123,7 @@ function progress(w: HrWeek) {
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
+  loadFilterOptions()
   try {
     access.value = await getTimesheetAccess()
   }
@@ -145,6 +152,7 @@ async function loadWeeks() {
       date_to: addDays(weekStart.value, 6),
       location_id: filterTeam.value || undefined,
       staff_unit_id: filterStaff.value || undefined,
+      audit_grade_id: filterGrade.value || undefined,
     })
 
     if (current !== requestId)
@@ -190,7 +198,7 @@ async function loadLines(w: HrWeek) {
   }
 }
 
-watch([weekStart, weekCount, filterTeam, filterStaff], () => {
+watch([weekStart, weekCount, filterTeam, filterStaff, filterGrade], () => {
   openKey.value = ''
   conflict.value = ''
   loadWeeks()
@@ -332,6 +340,14 @@ async function save() {
           class="jm-field"
           :items="teamOptions"
           label="Team"
+          density="compact"
+          hide-details
+        />
+        <VSelect
+          v-model="filterGrade"
+          class="jm-field"
+          :items="gradeOptions"
+          label="Firm Grade"
           density="compact"
           hide-details
         />

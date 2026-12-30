@@ -131,7 +131,17 @@ const listCaption = computed(() => {
   return `${from}–${to} of ${totalCount.value}`
 })
 
-const showEmptyCreateCta = computed(() => !searchQuery.value.trim())
+const HR_FILTER = 'hr'
+const roleFilter = ref('')
+
+// Admins only manage `user` accounts, so they get just the HR choice.
+const roleFilterItems = computed(() => [
+  { title: 'All roles', value: '' },
+  ...(authStore.isSuperAdmin ? ['superadmin', 'admin', 'user'].map(role => ({ title: role, value: role })) : []),
+  ...(showStaffLink.value ? [{ title: 'HR reviewer', value: HR_FILTER }] : []),
+])
+
+const showEmptyCreateCta = computed(() => !searchQuery.value.trim() && !roleFilter.value)
 
 const roleSelectItems = computed(() => {
   if (authStore.isSuperAdmin) {
@@ -165,6 +175,8 @@ async function loadUsers(isRefresh = false, resetPage = false) {
   try {
     const result = await listUsersWithTotal({
       search: searchQuery.value.trim() || undefined,
+      role: roleFilter.value && roleFilter.value !== HR_FILTER ? roleFilter.value : undefined,
+      is_hr_reviewer: roleFilter.value === HR_FILTER || undefined,
       page: page.value,
       page_size: pageSize.value,
     })
@@ -186,6 +198,10 @@ const debouncedLoadUsers = useDebounceFn(() => loadUsers(true, true), SEARCH_DEB
 
 watch(searchQuery, () => {
   debouncedLoadUsers()
+})
+
+watch(roleFilter, () => {
+  loadUsers(true, true)
 })
 
 function onPageSizeChange() {
@@ -426,6 +442,20 @@ function canDeleteUser(u: AttendanceUser) {
           density="compact"
           hide-details
           clearable
+        />
+      </VCol>
+      <VCol
+        v-if="roleFilterItems.length > 1"
+        cols="12"
+        sm="6"
+        md="3"
+      >
+        <VSelect
+          v-model="roleFilter"
+          :items="roleFilterItems"
+          label="Role"
+          density="compact"
+          hide-details
         />
       </VCol>
       <VCol

@@ -101,6 +101,7 @@ async def list_users(
     db: DB,
     response: Response,
     role: str | None = None,
+    is_hr_reviewer: bool | None = None,
     is_active: bool | None = None,
     search: str | None = None,
     page: int = Query(default=1, ge=1),
@@ -120,6 +121,8 @@ async def list_users(
         )
     elif role:
         clauses.append(User.role == role)
+    if is_hr_reviewer is not None:
+        clauses.append(User.is_hr_reviewer.is_(is_hr_reviewer))
     if is_active is not None:
         clauses.append(User.is_active == is_active)
     if search:

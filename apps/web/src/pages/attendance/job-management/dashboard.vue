@@ -3,6 +3,7 @@ import { type Job, listAllJobs } from '@/api/attendance/jobs'
 import { type TimesheetAccess, type TimesheetDashboard, getTimesheetAccess, getTimesheetDashboard } from '@/api/attendance/timesheets'
 import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
+import { useJobFilterOptions } from '@/composables/useJobFilterOptions'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { printTimesheetDashboard, readPrintSections } from '@/utils/printTimesheetDashboard'
 import { toIsoDate } from '@/utils/shiftDisplay'
@@ -23,6 +24,8 @@ const dateTo = ref(toIsoDate(new Date(today.getFullYear(), today.getMonth() + 1,
 const filterTeam = ref('')
 const filterStaff = ref('')
 const filterJob = ref('')
+const filterRole = ref('')
+const filterGrade = ref('')
 const includeDrafts = ref(false)
 
 const data = ref<TimesheetDashboard | null>(null)
@@ -32,6 +35,10 @@ const loadError = ref('')
 const notLinked = ref('')
 
 useAutoClearAlerts(loadError)
+
+const { roleOptions, gradeOptions, loadFilterOptions } = useJobFilterOptions(message => {
+  loadError.value = message
+})
 
 const teamOptions = computed(() => [
   { title: 'All Teams', value: '' },
@@ -129,7 +136,7 @@ const roleTotal = computed(() => splitTotal(data.value?.by_role ?? []))
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
-  await Promise.all([loadOptions(), loadDashboard()])
+  await Promise.all([loadOptions(), loadFilterOptions(), loadDashboard()])
 })
 
 async function loadOptions() {
@@ -161,6 +168,8 @@ async function loadDashboard() {
       location_id: filterTeam.value || undefined,
       staff_unit_id: filterStaff.value || undefined,
       job_id: filterJob.value || undefined,
+      role_id: filterRole.value || undefined,
+      audit_grade_id: filterGrade.value || undefined,
       include_drafts: includeDrafts.value,
     })
 
@@ -197,6 +206,8 @@ function printSummary() {
       ? `Staff: ${titleOf(staffFilterOptions.value, filterStaff.value)}`
       : !canViewTeam.value && own ? `Staff: ${personOption(own).title}` : `Scope: ${scopeText.value}`,
     filterJob.value ? `Job: ${titleOf(jobOptions.value, filterJob.value)}` : '',
+    filterRole.value ? `Role: ${titleOf(roleOptions.value, filterRole.value)}` : '',
+    filterGrade.value ? `Firm Grade: ${titleOf(gradeOptions.value, filterGrade.value)}` : '',
     includeDrafts.value ? 'Includes drafts' : 'Submitted lines only',
   ].filter(Boolean)
 
@@ -215,7 +226,7 @@ function printSummary() {
   }
 }
 
-watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () => loadDashboard())
+watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, filterRole, filterGrade, includeDrafts], () => loadDashboard())
 </script>
 
 <template>
@@ -267,6 +278,23 @@ watch([dateFrom, dateTo, filterTeam, filterStaff, filterJob, includeDrafts], () 
         class="jm-field jm-field-wide"
         :items="jobOptions"
         label="Job"
+        density="compact"
+        hide-details
+      />
+      <VSelect
+        v-model="filterRole"
+        class="jm-field"
+        :items="roleOptions"
+        label="Role on Engagement"
+        density="compact"
+        hide-details
+      />
+      <VSelect
+        v-if="canViewTeam"
+        v-model="filterGrade"
+        class="jm-field"
+        :items="gradeOptions"
+        label="Firm Grade"
         density="compact"
         hide-details
       />

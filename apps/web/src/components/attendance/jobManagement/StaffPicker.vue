@@ -43,6 +43,25 @@ const blockedReason = (p: StaffDirectoryEntry) => {
 
 const teamName = computed(() => props.people.find(p => p.team_id === props.teamId)?.team ?? '')
 
+const filterTeam = ref('')
+const filterGrade = ref('')
+
+const candidates = computed(() => props.people.filter(p => p.is_active && p.id !== props.excludeId))
+
+const teamChoices = computed(() => [...new Map(candidates.value.map(p => [p.team_id, p.team]))]
+  .map(([value, title]) => ({ title, value }))
+  .sort((a, b) => Number(b.value === props.teamId) - Number(a.value === props.teamId) || a.title.localeCompare(b.title)))
+
+const gradeChoices = computed(() => [...new Set(candidates.value.map(p => p.grade).filter((g): g is string => !!g))]
+  .sort((a, b) => a.localeCompare(b)))
+
+watch(menuOpen, open => {
+  if (!open) {
+    filterTeam.value = ''
+    filterGrade.value = ''
+  }
+})
+
 const items = computed(() => {
   const chosen = new Set(selectedIds.value)
   const single = !props.multiple && selectedIds.value[0] ? byId.value.get(selectedIds.value[0]) : undefined
@@ -53,6 +72,8 @@ const items = computed(() => {
 
   const matches = props.people.filter(p => {
     if (!chosen.has(p.id) && (p.id === props.excludeId || !p.is_active))
+      return false
+    if ((filterTeam.value && p.team_id !== filterTeam.value) || (filterGrade.value && p.grade !== filterGrade.value))
       return false
 
     return !query || `${titleOf(p)} ${p.team} ${p.grade ?? ''}`.toLowerCase().includes(query)
@@ -136,6 +157,50 @@ function onPick(value: string | string[] | null) {
       clearable
       @update:model-value="onPick"
     >
+      <template
+        v-if="multiple"
+        #prepend-item
+      >
+        <div
+          class="picker-filters"
+          @keydown.stop
+        >
+          <select
+            v-model="filterTeam"
+            aria-label="Filter by Team"
+          >
+            <option value="">
+              All Teams
+            </option>
+            <option
+              v-for="team in teamChoices"
+              :key="team.value"
+              :value="team.value"
+            >
+              {{ team.title }}
+            </option>
+          </select>
+          <select
+            v-model="filterGrade"
+            aria-label="Filter by Firm Grade"
+          >
+            <option value="">
+              All grades
+            </option>
+            <option
+              v-for="grade in gradeChoices"
+              :key="grade"
+              :value="grade"
+            >
+              {{ grade }}
+            </option>
+          </select>
+        </div>
+        <VListItem
+          v-if="items.length && items.every(i => i.hidden)"
+          title="No matching staff"
+        />
+      </template>
       <template #chip="{ item }">
         <VChip
           size="small"
@@ -194,6 +259,30 @@ function onPick(value: string | string[] | null) {
 </template>
 
 <style scoped>
+.picker-filters {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgb(var(--v-theme-surface));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.picker-filters select {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 0.875rem;
+  color: inherit;
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-border-color), 0.3);
+  border-radius: 6px;
+  appearance: auto;
+  cursor: pointer;
+}
+
 .stack-label {
   display: block;
   margin-bottom: 6px;

@@ -13,6 +13,7 @@ import {
 import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import TimesheetHistoryDialog from '@/components/attendance/jobManagement/TimesheetHistoryDialog.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
+import { useJobFilterOptions } from '@/composables/useJobFilterOptions'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { toIsoDate } from '@/utils/shiftDisplay'
 import {
@@ -40,6 +41,8 @@ const dateFrom = ref(toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1
 const dateTo = ref(toIsoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0)))
 const statusFilter = ref<TimesheetStatus | 'any'>('any')
 const filterStaff = ref('')
+const filterRole = ref('')
+const filterGrade = ref('')
 
 const access = ref<TimesheetAccess | null>(null)
 const entries = ref<TimesheetEntry[]>([])
@@ -51,6 +54,10 @@ const loading = ref(true)
 const loadError = ref('')
 
 useAutoClearAlerts(loadError)
+
+const { roleOptions, gradeOptions, loadFilterOptions } = useJobFilterOptions(message => {
+  loadError.value = message
+})
 
 const statusOptions: { title: string; value: TimesheetStatus | 'any' }[] = [
   { title: 'All statuses', value: 'any' },
@@ -101,6 +108,7 @@ const cards = computed(() => {
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
+  loadFilterOptions()
   try {
     access.value = await getTimesheetAccess()
   }
@@ -117,6 +125,8 @@ function filters(): ReviewQueueParams {
     date_from: dateFrom.value || undefined,
     date_to: dateTo.value || undefined,
     staff_unit_id: filterStaff.value || undefined,
+    role_id: filterRole.value || undefined,
+    audit_grade_id: filterGrade.value || undefined,
   }
 }
 
@@ -166,7 +176,7 @@ async function exportExcel() {
   }
 }
 
-watch([statusFilter, dateFrom, dateTo, filterStaff], () => {
+watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade], () => {
   page.value = 1
   loadReport()
 })
@@ -215,6 +225,22 @@ watch([statusFilter, dateFrom, dateTo, filterStaff], () => {
           class="jm-field jm-field-wide"
           :items="staffOptions"
           label="Staff / Partner Name"
+          density="compact"
+          hide-details
+        />
+        <VSelect
+          v-model="filterRole"
+          class="jm-field"
+          :items="roleOptions"
+          label="Role on Engagement"
+          density="compact"
+          hide-details
+        />
+        <VSelect
+          v-model="filterGrade"
+          class="jm-field"
+          :items="gradeOptions"
+          label="Firm Grade"
           density="compact"
           hide-details
         />

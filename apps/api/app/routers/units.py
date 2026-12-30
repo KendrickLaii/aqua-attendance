@@ -113,6 +113,7 @@ async def list_units(
     employment_type: str | None = None,
     registered_location_id: uuid.UUID | None = None,
     scan_location_id: uuid.UUID | None = None,
+    audit_grade_id: uuid.UUID | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
 ) -> list[UnitOut]:
@@ -136,6 +137,8 @@ async def list_units(
         registered_location_id=registered_location_id,
         scan_location_id=scan_location_id,
     )
+    if audit_grade_id is not None:
+        clauses.append(Unit.id.in_(select(StaffProfile.id).where(StaffProfile.audit_grade_id == audit_grade_id)))
     if scan_location_id is not None:
         await require_team(db, _admin, scan_location_id)
     else:

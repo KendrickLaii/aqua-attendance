@@ -144,6 +144,7 @@ export async function listUnitsWithTotal(params?: {
   employment_type?: 'part_time' | 'full_time'
   registered_location_id?: string
   scan_location_id?: string
+  audit_grade_id?: string
   page?: number
   page_size?: number
 }): Promise<AttendanceListResult<Unit>> {
