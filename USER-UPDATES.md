@@ -10,6 +10,30 @@
 
 ---
 
+## 30/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+**CCTH** http://18.177.165.166/attendance/invoices
+
+- 列表欄名改為 Total / Status。上面是金額，下面是狀態。
+- Receipt no. 改在展開明細的右上角顯示，例如「Paid, Receipt no. R261217」。
+- 發票編號下面不再顯示 Receipt no.，要展開該行才看得到。仍然可以用 Receipt no. 搜尋。
+- 明細的 Period 只顯示月份和年份，例如 12/2026。
+- 明細的 Teacher 改叫 Staff，How billed 改叫 Billing，Per class 改為 One-off。
+- 列印不變。已儲存的發票和收條資料還在。
+
+### Credit Notes
+
+**CPA** http://35.73.36.116/attendance/credit-notes
+**CCTH** http://18.177.165.166/attendance/credit-notes
+
+- 列表和明細跟 Invoices 同一套：Total / Status、Staff、Billing、One-off，Period 只顯示月份和年份。
+- 列印不變。已儲存的資料還在。
+
 ## 29/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
@@ -56,7 +80,7 @@
 **補習社** http://57.180.114.85/attendance/invoices
 
 - 列表不再把發票編號和金額折成兩行。
-- Status 和金額同一欄：上面是狀態，下面是金額。
+- Status 和金額同一欄。補習社上面是狀態，下面是金額。
 - Manual 標在發票編號下面。長 Team 名稱留在 Client 欄，不會蓋住 Manual。
 - 右側操作改為一列兩個按鈕。
 - CPA 列表不再顯示 Staff 欄。補習社仍顯示 Tutor 欄。

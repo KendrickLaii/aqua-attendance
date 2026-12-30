@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 變更
+
+- **CPA Invoices 列表與明細**：欄名改為 Total / Status，金額在上、狀態在下。收條編號由發票編號下面移到明細右上角（`Paid, Receipt no. R261217`）。明細 Period 只顯示月/年（`12/2026`）。Teacher 改 Staff，How billed 改 Billing，Per class 改 One-off。Credit Notes 同一套。補習社不變。
+
 ### 新增
 
 - **E.CPA debit note**：Invoices 列印按單據 Team 只顯示該公司的 Version 1 和 Version 2。E.CPA 以 ABC 版面為底，信頭用 Eternity logo，信頭下不印灰色橫線，DEBIT NOTE 放在地址下面，匯款讀 Extra Details。對不到 Team 時用 DRJ。
