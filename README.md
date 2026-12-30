@@ -165,7 +165,8 @@ Change all seed passwords before any shared or production use.
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Refresh token TTL |
 | `CORS_ORIGINS` | localhost dev URLs | Comma-separated allowed origins |
 | `ENV` | `development` | `production` enforces key length validation; `development` enables SQL echo |
-| `LOGIN_RATE_LIMIT` | `5/minute` | Per-IP login attempts |
+| `LOGIN_RATE_LIMIT` | `5/minute` | Per-account login attempts |
+| `LOGIN_SHARED_RATE_LIMIT` | `300/minute` | Per-IP ceiling for all login attempts |
 | `SCAN_RATE_LIMIT` | `30/minute` | Per-IP QR scan attempts |
 | `REDIS_URL` | `redis://redis:6379/0` | Shared rate-limit store (multi-replica) |
 | `INVENTORY_ENABLED` | `false` | Runtime feature flag for the inventory module. `false` = all `/api/inventory/*` return 404 and `GET /api/features` reports `inventory: false`. Enable only on the testing server. Related: `INVENTORY_ALERTS_ENABLED` (default `true`), `INVENTORY_INVOICE_OVERDUE_DAYS` (30), `INVENTORY_ALERT_INTERVAL_HOURS` (24) — alerts run only when both flags are true |

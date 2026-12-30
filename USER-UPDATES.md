@@ -14,6 +14,107 @@
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
+### HR Review
+
+**CPA** http://35.73.36.116/attendance/job-management/hr-review
+**CCTH** http://18.177.165.166/attendance/job-management/hr-review
+
+- Job Management 新增 HR Review，每位 Staff 每週一行，可以一次過 Verify 多位 Staff，也可以展開逐行處理。
+- 可以按週、Team、Staff 和狀態篩選。Not submitted 列出該週未提交的人。
+- 只有已批准的工時可以覆核。同一週還有未批准的工時，畫面會顯示剩下多少行。
+- Query 要寫原因。該行會退回給 Staff 修改，修改後要重新審批。
+- 只有獲授權的 HR 和 superadmin 看得到這一頁。一般 Admin 不能再做 HR 覆核。
+- HR 預設不能覆核自己的工時。
+
+### Staff Management
+
+**CPA** http://35.73.36.116/attendance/staff
+**CCTH** http://18.177.165.166/attendance/staff
+
+- Primary Approver 現在可以選多位，也可以選其他 Team 的人。任何一位批准即可。
+- 選單分為 This team 和 Other teams，顯示 Team 和職級，可以按 Team 搜尋。沒有登入帳號的人不能選。
+- 之後更換審批人，不影響已經提交的工時。
+- 列表新增 Login account 欄，顯示每位 Staff 的登入帳號。
+- 新增 Must submit a weekly timesheet 開關。關閉後，HR Review 不會把這位 Staff 列為未提交。
+- Firm Grade / Position 改叫 Firm Grade，下面會說明這個職級能否管理 Team 的工時。Position 欄保留。
+- 表單和列表的 Unit、Location 字眼改為 Staff、Team。
+- 原有的審批人和 Staff 資料都還在。
+
+### User Management
+
+**CPA** http://35.73.36.116/attendance/users
+**CCTH** http://18.177.165.166/attendance/users
+
+- 列表新增 Linked staff 欄，顯示登入帳號連到哪位 Staff。表單裡的 Staff / Partner 也改叫 Linked staff。
+- superadmin 可以為帳號開啟 HR reviewer。HR 可以查看和覆核全公司的工時，其他頁面的範圍不變。
+- superadmin 可以另外開啟 Allow reviewing own timesheet，容許該 HR 覆核自己的工時。
+- 開啟了 HR reviewer 的帳號只有 superadmin 可以修改。
+- 已儲存的帳號和連結都還在。
+
+### Daily Timesheet
+
+**CPA** http://35.73.36.116/attendance/job-management/my-timesheet
+**CCTH** http://18.177.165.166/attendance/job-management/my-timesheet
+
+- 表格新增 Approver 和 HR Review 兩欄，可以看到由誰審批和 HR 覆核結果。
+- 被 HR 退回的行會顯示原因。其他週有被退回的行時，頁面上方會提示，按下即可前往。
+- 每行新增歷史按鈕，上方新增 Week history，可以查看誰在何時做過甚麼。更新前的操作沒有歷史紀錄。
+- 別人代為修改或提交時，會顯示 Edited by 或 Submitted by。
+- 已儲存的工時都還在。
+
+### Approvals
+
+**CPA** http://35.73.36.116/attendance/job-management/review
+**CCTH** http://18.177.165.166/attendance/job-management/review
+
+- 已批准的工時現在可以重開。把 Status 選為 Approved，勾選後按 Reopen 並寫明原因。
+- 重開的行會退回給 Staff，要重新審批，原有的 HR 覆核會清除。
+- HR / Admin Verified 欄改為只供查看，覆核改在 HR Review 進行。原有的 HR 狀態還在。
+- 兩位審批人同時處理同一行時，以先完成的為準，另一位會收到提示。
+- 每頁顯示 100 行。提交日期顯示第一次提交的日期，被退回後再交不會因此算作遲交。
+
+### All Timesheets
+
+**CPA** http://35.73.36.116/attendance/job-management/all-lines
+**CCTH** http://18.177.165.166/attendance/job-management/all-lines
+
+- 新增 Export Excel，匯出目前篩選的全部工時。
+- 每頁顯示 100 行，不再限於 1000 行。頂部合計包括所有頁。
+- HR 可以查看全公司。審批人可以查看自己的工時和交給自己審批的行。
+
+### Summary Dashboard
+
+**CPA** http://35.73.36.116/attendance/job-management/dashboard
+**CCTH** http://18.177.165.166/attendance/job-management/dashboard
+
+- 新增 Print / PDF，可以列印或存成 PDF。
+- 列印本最後附上聲明和四個簽署欄，供紙本簽署。
+
+### Reference Lists
+
+**CPA** http://35.73.36.116/attendance/job-management/lists
+**CCTH** http://18.177.165.166/attendance/job-management/lists
+
+- 新增 Firm name，用於 Summary Dashboard 列印本的聲明。只有 superadmin 可以修改。
+- HR / Admin Status 只可以改名，不能再新增。
+
+### Engagement Master
+
+**CPA** http://35.73.36.116/attendance/job-management/jobs
+**CCTH** http://18.177.165.166/attendance/job-management/jobs
+
+- 選 Engagement Partner、EQR 和 Engagement Manager 時，可以選其他 Team 的人。
+- 負責審批的 Engagement Manager 或 Engagement Partner 已停用、沒有登入帳號或未填時，工時會改交 Staff 的 Primary Approver。
+
+### 登入
+
+**CPA** http://35.73.36.116/attendance/login
+**CCTH** http://18.177.165.166/attendance/login
+**補習社** http://57.180.114.85/attendance/login
+
+- 登入次數改為按帳號計算，同一辦公室多人同時登入時較不容易被擋。
+- 網絡短暫中斷時，系統會自動重試，不會立即登出。
+
 ### Invoices
 
 **CPA** http://35.73.36.116/attendance/invoices
@@ -271,7 +372,7 @@
 - 列出等你審批的工時。可以 Approve，或者寫明原因後 Query 退回給員工修改
 - 自己的工時不可以自己審批
 - 表格欄位跟 All Timesheets 一樣。最前多一欄勾選，用來 Approve 或 Query
-- Admin 打開時先看到 My teams，也就是整個 Team 的工時，並可在 HR / Admin Verified 這一欄標記。Assigned to me 只看交給自己審的工時
+- Admin 打開時先看到 My teams，也就是整個 Team 的工時。Assigned to me 只看交給自己審的工時
 
 ### All Timesheets
 
@@ -279,7 +380,6 @@
 
 - 以 Excel 的格式列出整個 Team 的工時，只供查看，不能在這裡審批
 - 頂部顯示 EP、EQR、Manager 和 Senior & Staff 的時數，以及 Leadership %、OT、PIE 和 AFRC Alerts
-- Admin 和上面五個管理職級可以查看
 
 ### Summary Dashboard
 
