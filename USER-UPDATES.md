@@ -12,6 +12,64 @@
 
 # 未部署
 
+> 部署後把 30/12/2026 HR Review 的「可以按週、Team、Staff 和狀態篩選。」刪除，只留「Not submitted 列出該週未提交的人。」
+
+### Approvals
+
+**CPA** http://35.73.36.116/attendance/job-management/review
+**CCTH** http://18.177.165.166/attendance/job-management/review
+
+- 新增 Role on Engagement 和 Firm Grade 篩選。
+
+### All Timesheets
+
+**CPA** http://35.73.36.116/attendance/job-management/all-lines
+**CCTH** http://18.177.165.166/attendance/job-management/all-lines
+
+- 新增 Role on Engagement 和 Firm Grade 篩選，合計和 Export Excel 會跟著篩選結果。
+- Firm Grade 以記錄該行工時時的職級為準。
+- 選擇 N/A - Non-Chargeable 會包括沒有填角色的工時。
+
+### Summary Dashboard
+
+**CPA** http://35.73.36.116/attendance/job-management/dashboard
+**CCTH** http://18.177.165.166/attendance/job-management/dashboard
+
+- 新增 Role on Engagement 篩選。可以查看他人資料的人，另有 Firm Grade 篩選。
+- Print / PDF 會註明所選的篩選。
+
+### HR Review
+
+**CPA** http://35.73.36.116/attendance/job-management/hr-review
+**CCTH** http://18.177.165.166/attendance/job-management/hr-review
+
+- 可以按週、Team、Firm Grade、Staff 和狀態篩選。Firm Grade 以 Staff 目前的職級為準。
+
+### Staff Management
+
+**CPA** http://35.73.36.116/attendance/staff
+**CCTH** http://18.177.165.166/attendance/staff
+
+- 列表新增 Firm Grade 篩選。
+- 打開 Primary Approver 選單後，可以按 Team 和 Firm Grade 篩選。已選的審批人不受影響。
+
+### User Management
+
+**CPA** http://35.73.36.116/attendance/users
+**CCTH** http://18.177.165.166/attendance/users
+**補習社** http://57.180.114.85/attendance/users
+
+- superadmin 可以按 superadmin、admin 或 user 篩選帳號。
+- CPA 和 CCTH 另可篩選 HR reviewer。
+
+---
+
+# 已部署
+
+## 31/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
 ### Staff shift login
 
 **CPA** http://35.73.36.116/staff/shifts
@@ -37,10 +95,6 @@
 - 產生 PIN 時會一併顯示 Employee ID，方便交給 Staff。
 - 兩位 Staff 不能使用相同的 Employee ID，只差大小寫也不可以。
 - CCTH 未填 Employee ID 的 Staff，已補上電郵 @ 前面的部分。
-
----
-
-# 已部署
 
 ## 30/12/2026
 

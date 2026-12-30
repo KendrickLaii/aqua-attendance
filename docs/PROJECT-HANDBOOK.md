@@ -103,7 +103,7 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 | Reference Lists | `/attendance/job-management/lists` | `job-management/lists.vue` | 頁面本身 | `jobLists.ts`、`timesheets.ts` | `job_lists.py`、`timesheets.py`；`test_job_lists.py` |
 | Engagement Master | `/attendance/job-management/jobs` | `job-management/jobs.vue` | `jobManagement/JobFormDialog.vue`、`StaffPicker.vue` | `jobs.ts`、`units.ts`、`timesheets.ts` | `jobs.py`；`test_jobs.py`、`test_staff_job_links.py` |
 | Daily Timesheet | `/attendance/job-management/my-timesheet` | `job-management/my-timesheet.vue` | `jobManagement/TimesheetEntryDialog.vue`、`TimesheetHistoryDialog.vue` | `timesheets.ts`、`jobs.ts`、`jobLists.ts` | `timesheets.py`；`test_timesheets.py` |
-| Approvals | `/attendance/job-management/review` | `job-management/review.vue` | `jobManagement/TimesheetReviewBoard.vue`、`TimesheetHistoryDialog.vue` | 在元件內，`timesheets.ts` | `timesheets.py`；`test_timesheet_review.py`、`test_timesheet_workflow.py` |
+| Approvals | `/attendance/job-management/review` | `job-management/review.vue` | `jobManagement/TimesheetReviewBoard.vue`、`TimesheetHistoryDialog.vue` | 在元件內，`timesheets.ts`；篩選選項 `composables/useJobFilterOptions.ts`（其他工時報表及 Staff Management 共用） | `timesheets.py`；`test_timesheet_review.py`、`test_timesheet_workflow.py` |
 | HR Review | `/attendance/job-management/hr-review` | `job-management/hr-review.vue` | `jobManagement/TimesheetHistoryDialog.vue` | `timesheets.ts` | `timesheets.py`；`test_timesheet_workflow.py` |
 | All Timesheets | `/attendance/job-management/all-lines` | `job-management/all-lines.vue` | `jobManagement/DateRangePresets.vue`、`TimesheetHistoryDialog.vue` | `timesheets.ts` | `timesheets.py`；`test_timesheet_review.py`、`test_timesheet_workflow.py` |
 | Summary Dashboard | `/attendance/job-management/dashboard` | `job-management/dashboard.vue` | `jobManagement/DateRangePresets.vue`。列印在 `utils/printTimesheetDashboard.ts` | `timesheets.ts`、`jobs.ts` | `timesheets.py`；`test_timesheet_dashboard.py`；Web `printTimesheetDashboard.test.ts` |
@@ -227,9 +227,9 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `POST /api/auth/login`, `/refresh` | 無。HttpOnly `attendance_refresh` 只在真正的 HTTPS（或 `X-Forwarded-Proto: https`）先加 Secure。HTTP 正式機不會因為 30 分鐘 access token 過期而登出 |
 | `GET /api/auth/me` | Bearer |
 | `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。現在密碼不對回 400，畫面留在改密碼視窗，不會登出。任何登入角色都可以，不能改別人。新密碼 6–128 字、UTF-8 最多 72 bytes（bcrypt 上限），超過回 422；建立／修改帳號密碼同一規則 |
-| `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留；不能設定 `is_hr_reviewer`／`hr_can_review_own`，也不能修改 HR reviewer 帳號，**403**）；`superadmin` 管理全部帳號 |
+| `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留；不能設定 `is_hr_reviewer`／`hr_can_review_own`，也不能修改 HR reviewer 帳號，**403**）；`superadmin` 管理全部帳號。列表可按 `role`、`is_hr_reviewer` 篩選 |
 | `DELETE /api/users/:id` | **Superadmin** |
-| `GET/POST/PATCH/DELETE /api/units` | Admin |
+| `GET/POST/PATCH/DELETE /api/units` | Admin。列表可按 `audit_grade_id` 篩選 |
 | `POST /api/units/client-import/preview`、`POST /api/units/client-import` | 辦公室帳號；只限 `APP_BRAND=cpa`（否則 **404**）。上傳 DRJ 客戶名單 `.xlsx`（標題列要有 Customer ID、Customer Name、Contact、Telephone 1、Bill To Address 1、Bill To Address 2）。新客戶登記 Team 固定為名稱或 code 是 `DRJ` 的地點，掃描地點是 `DRJA` 和 `DRJ`；對不到、多過一個、或未啟用回 **422**。呼叫者必須有這兩個 Team。同一客戶編號已存在就更新名稱、電話、地址；聯絡人有字先覆寫備註。Type 和 Balance 不寫入。名稱剛好 39 字而且停在半個字，預覽標警告仍匯入。客戶編號不是一般編號、或電話是科學記號，標錯誤仍匯入。空白列略過。檔內重複編號、缺編號或名稱、超出欄位長度、編號屬於員工，該列不匯。檔案大於 10 MB 回 **422**。aqua 沒有這個按鈕 |
 | `GET/POST/PATCH/DELETE /api/locations` | Admin |
 | `GET/POST /api/qr/token/...` | Admin |
@@ -287,11 +287,11 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `GET /api/timesheets/history` | 同 `/mine` |
 | `GET /api/timesheets/entries/{id}/history` | 本人，或在報表範圍內看得到該行的人，否則 **404** |
 | `GET/POST /api/timesheets/mine`、`PATCH/DELETE /api/timesheets/mine/{id}`、`POST /api/timesheets/mine/submit` | 任何登入帳號。不帶 `staff_unit_id` 時是自己（未連 Staff **409**）；帶 `staff_unit_id` 時要是 Admin（自己 Team）或管 Team 職級（自己登記 Team 的員工），否則 **403**。Submitted／Approved 行修改或刪除 **409**；查詢期間最多 93 日。新增的行記 `entered_by_user_id`，代填、代改、代交另記姓名 |
-| `GET /api/timesheets/report`、`/report/export`、`/review` | `scope=mine`：已連 Staff 的帳號，只見交給自己的行；`scope=team`：Admin（自己 Team）；`scope=all`：HR 及 superadmin 全部，Admin 自己 Team，管 Team 職級自己登記 Team，並加上交給自己的行；其他審批人見自己的行及交給自己的行；其餘 **403**。`status` 可為 `any`。`/report` 分頁（每頁最多 500）；匯出上限 `CSV_EXPORT_MAX_ROWS`；`/review` 是舊端點，最多 1000 行 |
+| `GET /api/timesheets/report`、`/report/export`、`/review` | `scope=mine`：已連 Staff 的帳號，只見交給自己的行；`scope=team`：Admin（自己 Team）；`scope=all`：HR 及 superadmin 全部，Admin 自己 Team，管 Team 職級自己登記 Team，並加上交給自己的行；其他審批人見自己的行及交給自己的行；其餘 **403**。`status` 可為 `any`。`/report` 及匯出可加 `role_id`、`audit_grade_id`。`/report` 分頁（每頁最多 500）；匯出上限 `CSV_EXPORT_MAX_ROWS`；`/review` 是舊端點，最多 1000 行 |
 | `POST /api/timesheets/review/approve`、`/query` | 該行審批人或管該 Team 的 Admin；不可審自己的行（**403**）；只可審 Submitted 行（**409**）；Query 必須寫備註（**422**） |
 | `POST /api/timesheets/review/reopen` | 同上；只可重開 Approved 行（**409**），必須寫原因（**422**） |
-| `GET /api/timesheets/hr/weeks`、`POST /api/timesheets/hr/review` | HR reviewer 及 superadmin，全公司。只可覆核 Approved 行（**409**）；Query 必須寫原因（**422**）；覆核自己要開 `hr_can_review_own`（**403**） |
-| `GET /api/timesheets/dashboard` | 範圍同 `/report` 的 `scope=all`。`location_id` 給 Admin（要是自己 Team，否則 **403**）及 HR；其他帳號只見自己的行（未連 Staff **409**）。期間最多 366 日 |
+| `GET /api/timesheets/hr/weeks`、`POST /api/timesheets/hr/review` | HR reviewer 及 superadmin，全公司。`/hr/weeks` 可加 `audit_grade_id`。只可覆核 Approved 行（**409**）；Query 必須寫原因（**422**）；覆核自己要開 `hr_can_review_own`（**403**） |
+| `GET /api/timesheets/dashboard` | 範圍同 `/report` 的 `scope=all`。`location_id` 給 Admin（要是自己 Team，否則 **403**）及 HR；其他帳號只見自己的行（未連 Staff **409**）。可加 `role_id`、`audit_grade_id`。期間最多 366 日 |
 | `GET/POST /api/invoice-jobs`、`DELETE /api/invoice-jobs/{id}` | Admin。CPA 發票行 JOB 下拉。同名（不分大小寫）POST 回已有列；刪除只移走選項，已印發票的字保留 |
 | `GET/POST/PATCH/DELETE /api/inventory/...` | Admin（`admin`／`superadmin`，同其他 Admin 端點一致）；`INVENTORY_ENABLED=false` 時全部 **404** |
 | `GET/POST /api/inventory/warehouses`、`PATCH/DELETE /api/inventory/warehouses/{id}` | Admin；被引用時 DELETE **409**（改為停用）；code 重複 **409** |
@@ -670,6 +670,7 @@ CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_D
 - All Timesheets（`/attendance/job-management/all-lines`）：只是報表，沒有 Approve／Query／HR 操作。HR 看全公司，Admin 及管 Team 職級看自己 Team 加交給自己的行，其他審批人看自己的行加交給自己的行，其餘顯示提示。每頁 100 行，合計及 Export Excel 涵蓋全部符合的行。提交日是第一次提交日。篩選：狀態（預設全部）、Staff、期間（預設本月）。8 張卡：EP、EQR、Manager、Senior & Staff 時數、Leadership %、OT、PIE、警示行數。表格第一欄是 Status，其後照 Excel 多角色紀錄的 22 欄（姓名、職級、日期、星期、類別、Job／活動、Client Code、公司名、PIE、Engagement、角色、階段、工作內容、工作地點、正常／OT／合計時數、提交日、Approved By、批核日、HR / Admin Verified、合規檢查）。Approved By 已批時顯示批核人，未批時顯示審批人並註 pending。
 - Dashboard（`/attendance/job-management/dashboard`，側欄名 Summary Dashboard）：篩選期間（預設本月，有日期快捷）、Team（Admin 及 HR）、Staff（可看報表的人）、Job，及是否包括 Draft（預設不包括）。Team 按員工的登記 Team 篩選，所以非收費行亦計入。頂部 6 張卡同 My Timesheet。之後照 Excel Summary Dashboard：A 類別（正常、OT、合計、佔比、行數，連 TOTAL）；B OT／OTL／淨 OT、CPD（活動 `nc_cpd`，目標每年 20 小時）、年假（`lv_al`）、進修考試假（`lv_study`／`lv_exam`）、病假及其他假（`lv_sl`／`lv_bl`／`lv_npl`）；C 審計階段 PIE／Non-PIE，收費行；D 角色 PIE／Non-PIE 及 Leadership ratio（EP + EQR + Manager ÷ 合計）；E 每個 Job 的預算、期間時數、期間 OT、To date、Budget Used %（超過 100% 紅字）及各階段時數。By staff：總時數、收費、使用率、OT、OTL taken（活動 `lv_otl`）、OTL balance（期間 OT 減 OTL taken）、Training（類別 `nc_cpd`）、警示數；補假及培訓只按人計。E 的 To date 及 Budget Used % 用該 Job 所有行，不受期間及員工篩選。另列最多 200 行有警示的行（Status 第一欄）。範圍同 All Timesheets，其他帳號只看自己。Print / PDF 印出畫面上的表格，最後加 Excel F 部分聲明及四個簽署欄。
 - 合規檢查（My Timesheet、Review 及 Dashboard 都顯示，API 計算不儲存）：過了歸檔截止日、EQR 在報告日後、報告日後非第 6 階段、第一次提交（香港日期）比工作日遲超過 10 日或超過 10 日仍未提交、當日正常工時合計超過 8 小時。所有問題一次列出，只作提示，不擋提交。缺 Job、角色、階段、工作內容或 0 小時在存檔時已擋。
+- 角色與職級篩選（選項來自 `composables/useJobFilterOptions.ts`，已停用的項目排在後面）：Approvals、All Timesheets（含匯出）及 Summary Dashboard 用 `role_id` 和 `audit_grade_id`。`role_id` 選內置 N/A 時包括沒有角色的行；`audit_grade_id` 比對該行存檔時的職級。Summary Dashboard 的 Firm Grade 只給可看他人資料的人，列印會註明篩選。HR Review 及 Staff Management 的 `audit_grade_id` 比對員工目前的職級。User Management 可按 `role`（superadmin）或 `is_hr_reviewer` 篩選。Primary Approver 選單頂部可按 Team 及 Firm Grade 篩選，關閉選單即清除。
 - 員工頁（`/staff/shifts?view=guide|timesheet|dashboard`）：用 PIN 登入後內嵌 Policy Guide、Daily Timesheet 和 Summary Dashboard。`app/deps.py` 的 `get_timesheet_actor` 取已連結的有效帳號，在該次請求內降為 `user` 並關閉 HR 及管 Team 權限，所以即使 superadmin 也只看到自己的工時。Job 範圍是員工的登記 Team。歷史記在連結帳號名下。Web 在這頁只用 `staffShiftToken` 呼叫工時 API，不帶 cookie，401 時回到員工登入，不影響同一瀏覽器的辦公室登入。未連結帳號顯示提示。審批、HR 覆核及代填只在辦公室登入提供。
 
 **資料關係**：Client（沿用 Client Management）→ Job（屬於一位 Client 及一個 Team）→ 工時（一位 Staff 在某日為某 Job 或非收費活動記的時數）。登入帳號 `users` 可連一位 Staff（一對一），連了才可以填工時及審批。

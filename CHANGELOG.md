@@ -6,6 +6,7 @@
 
 ### 新增
 
+- **角色與職級篩選**：Approvals、All Timesheets、Summary Dashboard 可按 Role on Engagement 和 Firm Grade 篩選（`role_id`、`audit_grade_id`，匯出和列印一併套用）；N/A 角色包括沒有角色的行。HR Review 和 Staff Management 可按目前的 Firm Grade 篩選。User Management 可按角色或 HR reviewer 篩選（`GET /api/users?is_hr_reviewer=`）。Primary Approver 選單內可按 Team 和 Firm Grade 篩選。
 - **員工頁 Job Management 導覽**：CPA 品牌且開啟 Job Management 時，`/staff/shifts` 左側（窄螢幕在上方）有 Job Management 和 Shift。內嵌 Policy Guide、Daily Timesheet、Summary Dashboard（`?view=`）。`TimesheetActor` 接受 Bearer staff token，以已連結帳號的一般員工身分處理，只限自己的工時及登記 Team 的 Job；未連結帳號回 403。
 - **多位 Primary Approver，可跨 Team**（Migration **071**，§5 #M29）：Staff 可設多位審批人，任何一位批准即可。已停用或沒有有效登入的審批人在提交時略過；Job 的經理或合夥人不能審時改交 Primary Approver。跨 Team 審批人只看得到交給自己的行，不能代填。舊的單一審批人自動轉入。選人元件 `StaffPicker` 分 This team／Other teams，顯示 Team 和職級，Engagement 表單共用。
 - **HR Review 頁**：`/attendance/job-management/hr-review`，每人每週一行，可批次或逐行覆核，列出未提交的人。只有開了 HR reviewer 的帳號和 superadmin 可用，開關只由 superadmin 設定。HR Query 必須寫原因，該行退回員工並要重新審批。預設不能覆核自己的工時，可按帳號開放，並在歷史標明。
@@ -56,6 +57,7 @@
 
 ### 部署
 
+- CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-e2b3569`。CPA 和 CCTH 的員工登入改用 Employee ID，員工頁加入 Job Management；CCTH 81 位 Staff 的 Employee ID 補上電郵 @ 前面的部分。更新前備份 `attendance_20261230_163924.sql.gz`、`attendance_20261230_164028.sql.gz`、`attendance_20261230_164107.sql.gz`。
 - 補習社（`57.180.114.85`）更新到 `main-fa17f0e`，上線按帳號計算的登入限流。更新前備份 `attendance_20261230_154903.sql.gz`。
 - CCTH（`18.177.165.166`）匯入 HR 名單：14 個 Team、82 位 Staff、81 個 `user` 帳號及 6 個 Firm Grade，停用 11 個預設職級。匯入前備份 `attendance_20261230_154642.sql.gz`。
 - CPA（`35.73.36.116`）和 CCTH（`18.177.165.166`）更新到 `main-fa17f0e`，補習社暫不更新。上線多位審批人、HR Review 及工時歷史。更新前備份 `attendance_20261230_153725.sql.gz`、`attendance_20261230_153828.sql.gz`。
