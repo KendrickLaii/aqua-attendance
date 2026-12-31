@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from httpx import AsyncClient
@@ -394,20 +394,21 @@ async def test_enroll_with_term_dates_and_list_by_sku(
     spu = await _create_spu(client, admin_token, spu_payload)
     sku = await _create_sku(client, admin_token, spu["id"])
 
+    end_date = (date.today() + timedelta(days=30)).isoformat()
     resp = await client.post(
         "/api/course-enrollments",
         json={
             "unit_id": sample_unit["id"],
             "sku_id": sku["id"],
             "start_date": "2026-11-01",
-            "end_date": "2026-12-31",
+            "end_date": end_date,
         },
         headers=_auth(admin_token),
     )
     assert resp.status_code == 201, resp.text
     body = resp.json()
     assert body["start_date"] == "2026-11-01"
-    assert body["end_date"] == "2026-12-31"
+    assert body["end_date"] == end_date
     assert body["status"] == "active"
 
     listed = await client.get(f"/api/course-enrollments?sku_id={sku['id']}", headers=_auth(admin_token))
