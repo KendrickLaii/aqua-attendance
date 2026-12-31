@@ -25,6 +25,7 @@
 
 ### 修正
 
+- **E.CPA debit note**：右上角地址、電話和傳真改跟 Information for Remittance 同一字級。ABC 列印不變。
 - **PIN 只顯示一次**：關閉 Staff 表單後再打開同一位員工，不再顯示剛才產生的 PIN。
 - **員工 PIN 登入限流**：改按登入編號計算，同一來源用 `LOGIN_SHARED_RATE_LIMIT`，同一辦公室的同事不再互相卡住。
 - **登入限流**：登入、refresh 和改密碼改按帳號計算，同一來源另設 `LOGIN_SHARED_RATE_LIMIT`（預設 300/minute）。Web 的 refresh 遇到 429、5xx 或斷線會重試，不再直接登出。

@@ -12,6 +12,14 @@
 
 # 未部署
 
+### Invoices
+
+**CPA** http://35.73.36.116/attendance/invoices
+**CCTH** http://18.177.165.166/attendance/invoices
+
+- E.CPA 列印右上角的地址和電話，改跟左下角 Information for Remittance 同一字體大小。
+- ABC 和 DRJ 的列印不變。已儲存的發票資料還在。
+
 > 部署後把 30/12/2026 HR Review 的「可以按週、Team、Staff 和狀態篩選。」刪除，只留「Not submitted 列出該週未提交的人。」
 
 ### Approvals
