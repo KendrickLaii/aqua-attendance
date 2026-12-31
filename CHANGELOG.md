@@ -65,6 +65,7 @@
 
 ### 部署
 
+- CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-173238c`。上線 Login access、共用更表模板、AFRC Pass 規則，以及 CCTH 隱藏出勤與帳單頁。CCTH 辦公室登入改為 Manager List、David Yim、TL Kwong、Jenny Chan 和系統帳號；Director 改為 admin，Sarah Sze 改回 user。更新前備份 `attendance_20261231_102604.sql.gz`、`attendance_20261231_102718.sql.gz`、`attendance_20261231_102804.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-f377390`，上線角色與職級篩選。更新前備份 `attendance_20261230_171548.sql.gz`、`attendance_20261230_171640.sql.gz`、`attendance_20261230_171713.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-e2b3569`。CPA 和 CCTH 的員工登入改用 Employee ID，員工頁加入 Job Management；CCTH 81 位 Staff 的 Employee ID 補上電郵 @ 前面的部分。更新前備份 `attendance_20261230_163924.sql.gz`、`attendance_20261230_164028.sql.gz`、`attendance_20261230_164107.sql.gz`。
 - 補習社（`57.180.114.85`）更新到 `main-fa17f0e`，上線按帳號計算的登入限流。更新前備份 `attendance_20261230_154903.sql.gz`。

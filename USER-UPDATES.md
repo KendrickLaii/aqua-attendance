@@ -12,6 +12,16 @@
 
 # 未部署
 
+目前沒有待部署的更新。
+
+---
+
+# 已部署
+
+## 31/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
+
 ### Invoices
 
 **CPA** http://35.73.36.116/attendance/invoices
@@ -34,6 +44,7 @@
 **CPA** http://35.73.36.116/attendance/job-management/review
 **CCTH** http://18.177.165.166/attendance/job-management/review
 
+- 新增 Role on Engagement 和 Firm Grade 篩選。
 - AFRC Compliance Check 要等 Status 是 Approved，而且 HR 是 Verified，才會顯示 Pass。
 - 尚未完成審批或 HR 覆核時，顯示 Pending。
 - 有警示時，仍然顯示警示。
@@ -43,6 +54,9 @@
 **CPA** http://35.73.36.116/attendance/job-management/all-lines
 **CCTH** http://18.177.165.166/attendance/job-management/all-lines
 
+- 新增 Role on Engagement 和 Firm Grade 篩選，合計和 Export Excel 會跟著篩選結果。
+- Firm Grade 以記錄該行工時時的職級為準。
+- 選擇 N/A - Non-Chargeable 會包括沒有填角色的工時。
 - AFRC Compliance Check 要等 Status 是 Approved，而且 HR 是 Verified，才會顯示 Pass。
 - 尚未完成審批或 HR 覆核時，顯示 Pending。
 - 有警示時，仍然顯示警示。
@@ -54,6 +68,8 @@
 **CPA** http://35.73.36.116/attendance/job-management/dashboard
 **CCTH** http://18.177.165.166/attendance/job-management/dashboard
 
+- 新增 Role on Engagement 篩選。可以查看他人資料的人，另有 Firm Grade 篩選。
+- Print / PDF 會註明所選的篩選。
 - 有警示的工時仍然列在 AFRC Alerts。
 
 ### Shifts
@@ -80,18 +96,6 @@
 
 - 打開網站時，分頁圖示顯示 E。
 
-### User Management
-
-**CPA** http://35.73.36.116/attendance/users
-**CCTH** http://18.177.165.166/attendance/users
-**補習社** http://57.180.114.85/attendance/users
-
-- 關掉 Login access enabled 後，該帳號不能再用 Username 和 Password 登入辦公室頁面。
-- 已連結的員工仍可用 Employee ID 或 Staff code 加 PIN 登入員工頁，申請更表和填工時。
-- 要審批工時的人，仍須保持 Login access enabled 開啟。
-- 列表 Office login 欄顯示 On 或 Off。
-- 說明改為辦公室登入與員工 PIN 分開。
-
 ### 登入說明
 
 **CPA** http://35.73.36.116/attendance/login
@@ -101,58 +105,6 @@
 - 辦公室登入頁寫明這是 Username 和 Password。
 - 員工請用 Staff shift login，以 Employee ID 或 Staff code 加 PIN 登入。
 - 辦公室登入關掉後，該頁會提示改用員工 PIN 登入。
-
-### Staff shift login
-
-**CPA** http://35.73.36.116/staff/shifts
-**CCTH** http://18.177.165.166/staff/shifts
-**補習社** http://57.180.114.85/staff/shifts
-
-- 登入頁標題改為 Staff sign in。
-- 返回按鈕改為 Office sign in。
-- 說明改為員工 PIN 登入，辦公室登入關掉仍可使用。
-
-### Staff Management
-
-**CPA** http://35.73.36.116/attendance/staff
-**CCTH** http://18.177.165.166/attendance/staff
-**補習社** http://57.180.114.85/attendance/staff
-
-- 說明改為員工 PIN 在員工紀錄，辦公室登入在 User Management。
-- 辦公室登入關掉的帳號顯示 office login off。
-- Active 會寫明停用後不能用 PIN 登入。
-
----
-
-# 已部署
-
-## 31/12/2026
-
-更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
-
-### Approvals
-
-**CPA** http://35.73.36.116/attendance/job-management/review
-**CCTH** http://18.177.165.166/attendance/job-management/review
-
-- 新增 Role on Engagement 和 Firm Grade 篩選。
-
-### All Timesheets
-
-**CPA** http://35.73.36.116/attendance/job-management/all-lines
-**CCTH** http://18.177.165.166/attendance/job-management/all-lines
-
-- 新增 Role on Engagement 和 Firm Grade 篩選，合計和 Export Excel 會跟著篩選結果。
-- Firm Grade 以記錄該行工時時的職級為準。
-- 選擇 N/A - Non-Chargeable 會包括沒有填角色的工時。
-
-### Summary Dashboard
-
-**CPA** http://35.73.36.116/attendance/job-management/dashboard
-**CCTH** http://18.177.165.166/attendance/job-management/dashboard
-
-- 新增 Role on Engagement 篩選。可以查看他人資料的人，另有 Firm Grade 篩選。
-- Print / PDF 會註明所選的篩選。
 
 ### HR Review
 
@@ -174,6 +126,9 @@
 - 產生 PIN 時會一併顯示 Employee ID，方便交給 Staff。
 - 兩位 Staff 不能使用相同的 Employee ID，只差大小寫也不可以。
 - CCTH 未填 Employee ID 的 Staff，已補上電郵 @ 前面的部分。
+- 說明改為員工 PIN 在員工紀錄，辦公室登入在 User Management。
+- 辦公室登入關掉的帳號顯示 office login off。
+- Active 會寫明停用後不能用 PIN 登入。
 
 ### User Management
 
@@ -183,6 +138,11 @@
 
 - superadmin 可以按 superadmin、admin 或 user 篩選帳號。
 - CPA 和 CCTH 另可篩選 HR reviewer。
+- 關掉 Login access enabled 後，該帳號不能再用 Username 和 Password 登入辦公室頁面。
+- 已連結的員工仍可用 Employee ID 或 Staff code 加 PIN 登入員工頁，申請更表和填工時。
+- 要審批工時的人，仍須保持 Login access enabled 開啟。
+- 列表 Office login 欄顯示 On 或 Off。
+- 說明改為辦公室登入與員工 PIN 分開。
 
 ### Staff shift login
 
@@ -197,6 +157,9 @@
 - 沒有連結登入帳號的 Staff 暫時不能在這裡使用 Job Management，Shift 照常可用。
 - 同一辦公室多位 Staff 同時登入，不會再互相影響。
 - 手機 App 的 Staff 登入同樣改用 Employee ID。
+- 登入頁標題改為 Staff sign in。
+- 返回按鈕改為 Office sign in。
+- 說明改為員工 PIN 登入，辦公室登入關掉仍可使用。
 
 ## 30/12/2026
 
