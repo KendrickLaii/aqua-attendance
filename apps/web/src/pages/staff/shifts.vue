@@ -215,7 +215,11 @@ async function handleLogin() {
     await loadWeek()
   }
   catch (e) {
-    loginError.value = formatApiError(e, `Login failed. Check your ${usesEmployeeId.value ? 'Employee ID' : 'staff code'} and PIN.`)
+    const message = formatApiError(e, `Login failed. Check your ${usesEmployeeId.value ? 'Employee ID' : 'staff code'} and PIN.`)
+
+    loginError.value = message === 'Account disabled' || message === 'Staff record is inactive'
+      ? 'This staff record is inactive. Ask the office.'
+      : message
   }
   finally {
     loginBusy.value = false
@@ -425,7 +429,7 @@ async function cancelRequest(id: string) {
               icon="ri-calendar-schedule-line"
               class="me-2"
             />
-            {{ hasJobNav ? 'Staff sign in' : 'My shifts' }}
+            Staff sign in
           </VCardTitle>
           <VCardSubtitle class="text-center mb-1">
             Sign in with your {{ usesEmployeeId ? 'Employee ID' : 'staff code' }} and PIN
@@ -485,7 +489,7 @@ async function cancelRequest(id: string) {
               prepend-icon="ri-arrow-left-line"
               :to="{ name: 'attendance-login' }"
             >
-              Back to sign in
+              Office sign in
             </VBtn>
           </VForm>
         </VCard>

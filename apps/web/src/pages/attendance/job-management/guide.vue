@@ -17,6 +17,8 @@ function stepLink(path: string) {
   return view ? { path: STAFF_PORTAL_PATH, query: { view } } : null
 }
 
+const staffPortal = computed(() => isStaffPortal())
+
 onMounted(async () => {
   ready.value = await ensureAccess({ requireAdmin: false })
 })
@@ -79,8 +81,8 @@ const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
     title: 'Daily Timesheet',
     to: '/attendance/job-management/my-timesheet',
     detail: {
-      en: 'Each person records their own day. One row per engagement. Submit the week when it is complete. You do not choose who approves it.',
-      zh: '每人填自己的工時。每個專案一行。填完就提交該週。不用自己選審批人。',
+      en: 'Each person records their own day. Staff can open Daily Timesheet from the staff page after PIN sign-in. One row per engagement. Submit the week when it is complete. You do not choose who approves it.',
+      zh: '每人填自己的工時。員工用 PIN 登入員工頁後，可以打開 Daily Timesheet。每個專案一行。填完就提交該週。不用自己選審批人。',
     },
   },
   {
@@ -88,8 +90,8 @@ const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
     title: 'Approvals',
     to: '/attendance/job-management/review',
     detail: {
-      en: 'Open Approvals with the approver\'s login. Assistant and senior rows go to the Engagement Manager. Manager rows go to the Engagement Partner. Other rows go to the Primary Approvers, and any one of them can approve. Approve, send it back with a note, or reopen an approved row. HR reviewers then verify approved rows on HR Review.',
-      zh: '用審批人的帳號打開 Approvals。助理和高級的行會到 Engagement Manager。經理的行會到 Engagement Partner。其他行會到 Primary Approver，有多位時任何一位批准即可。可以批准、寫上原因退回，或重開已批准的行。之後由 HR 覆核人在 HR Review 核實。',
+      en: 'Open Approvals with the approver\'s office login. Assistant and senior rows go to the Engagement Manager. Manager rows go to the Engagement Partner. Other rows go to the Primary Approvers, and any one of them can approve. Approve, send it back with a note, or reopen an approved row. HR reviewers then verify approved rows on HR Review.',
+      zh: '用審批人的辦公室帳號打開 Approvals。助理和高級的行會到 Engagement Manager。經理的行會到 Engagement Partner。其他行會到 Primary Approver，有多位時任何一位批准即可。可以批准、寫上原因退回，或重開已批准的行。之後由 HR 覆核人在 HR Review 核實。',
     },
   },
   {
@@ -102,6 +104,8 @@ const walk: { icon: string; title: string; to: string; detail: Bi }[] = [
     },
   },
 ]
+
+const visibleWalk = computed(() => (staffPortal.value ? walk.filter(step => !!STAFF_PORTAL_VIEWS[step.to]) : walk))
 
 const excelSteps: ExcelStep[] = [
   {
@@ -116,8 +120,8 @@ const excelSteps: ExcelStep[] = [
     title: { en: 'Step 2: Pick the staff on Daily Timesheet', zh: '第 2 步：在工時表揀員工' },
     shot: 'header',
     detail: {
-      en: 'Pick the Staff / Partner Name at the top of Daily Timesheet. The ID, Firm Grade and Primary Approver fill in from Staff Management. Staff see only themselves; manager grades can pick anyone in their team and fill in for them.',
-      zh: '在 Daily Timesheet 頂部揀 Staff / Partner Name，編號、Firm Grade 及 Primary Approver 會從 Staff Management 帶出。員工只看到自己；經理職級可揀同 Team 的人並代填。',
+      en: 'On the office page, pick the Staff / Partner Name at the top of Daily Timesheet. On the staff page after PIN sign-in, you only see yourself. The ID, Firm Grade and Primary Approver fill in from Staff Management. Manager grades can pick anyone in their team and fill in for them.',
+      zh: '辦公室頁在 Daily Timesheet 頂部揀 Staff / Partner Name。員工用 PIN 登入員工頁後只看到自己。編號、Firm Grade 及 Primary Approver 會從 Staff Management 帶出。經理職級可揀同 Team 的人並代填。',
     },
   },
   {
@@ -336,7 +340,7 @@ const regulations: Regulation[] = [
           </h2>
           <ol class="walk">
             <li
-              v-for="(step, index) in walk"
+              v-for="(step, index) in visibleWalk"
               :key="step.title"
             >
               <span

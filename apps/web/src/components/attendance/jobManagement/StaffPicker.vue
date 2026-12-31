@@ -38,7 +38,7 @@ const blockedReason = (p: StaffDirectoryEntry) => {
   if (!p.is_active)
     return 'Inactive'
 
-  return !p.has_login ? 'No login account' : ''
+  return !p.has_login ? 'No office login' : ''
 }
 
 const teamName = computed(() => props.people.find(p => p.team_id === props.teamId)?.team ?? '')

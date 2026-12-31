@@ -111,7 +111,7 @@ const pageSubtitle = computed(() => {
     return 'Loading…'
 
   const total = totalCount.value
-  let label = `${total} user${total === 1 ? '' : 's'} · ${activeCount.value} login enabled on this page`
+  let label = `${total} user${total === 1 ? '' : 's'} · ${activeCount.value} office login enabled on this page`
   if (totalPages.value > 1)
     label += ` · page ${page.value} of ${totalPages.value}`
 
@@ -360,8 +360,14 @@ const roleHint = computed(() => {
   const places = t('locations')
   if (form.role === 'superadmin')
     return `Sees every ${place}. Can manage accounts, audit logs, and delete a ${place}. No ${place} assignment.`
-  if (form.role === 'admin')
+  if (form.role === 'admin') {
+    if (!featureFlags.value.officeScanBilling)
+      return `admin for the ${places} below. Can use the shift board, manage staff, and manage user accounts in these ${places}. Cannot edit admin accounts, delete accounts, delete a ${place}, or open audit logs.`
+
     return `admin for the ${places} below. Can run and delete payroll, use the shift board, and manage user accounts in these ${places}. Cannot edit admin accounts, delete accounts, delete a ${place}, or open audit logs.`
+  }
+  if (!featureFlags.value.officeScanBilling)
+    return `user for the ${places} below. Can fill timesheets and open job reports for these ${places}. Cannot manage staff, pay, or the shift board.`
 
   return `user for the ${places} below. Can handle ${t('students')}, attendance, QR, invoices, and receipts. Cannot see pay or the shift board.`
 })
@@ -399,7 +405,7 @@ function canDeleteUser(u: AttendanceUser) {
           v-if="showStaffLink"
           class="text-body-2 text-medium-emphasis"
         >
-          Login accounts control who can sign in. Each person's details are kept in
+          These accounts control office Username and Password sign-in. Staff PIN sign-in stays on the staff record. Each person's details are kept in
           <RouterLink :to="{ name: 'attendance-staff' }">Staff Management</RouterLink>.
         </div>
       </VCol>
@@ -528,7 +534,7 @@ function canDeleteUser(u: AttendanceUser) {
               <th v-if="showStaffLink">
                 Linked staff
               </th>
-              <th>Active</th>
+              <th>Office login</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -572,6 +578,7 @@ function canDeleteUser(u: AttendanceUser) {
                   :icon="u.is_active ? 'ri-checkbox-circle-fill' : 'ri-close-circle-fill'"
                   :color="u.is_active ? 'success' : 'error'"
                 />
+                <span class="ms-1 text-caption">{{ u.is_active ? 'On' : 'Off' }}</span>
               </td>
               <td>
                 <VBtn
@@ -738,7 +745,7 @@ function canDeleteUser(u: AttendanceUser) {
           v-model="form.staff_unit_id"
           :items="staffOptions"
           label="Linked staff"
-          hint="The person in Staff Management who uses this login to fill in and approve timesheets"
+          hint="The person in Staff Management linked to this account. They can fill timesheets with a staff PIN even if office login is off. Approving still needs office login."
           persistent-hint
           clearable
           density="compact"
@@ -749,22 +756,27 @@ function canDeleteUser(u: AttendanceUser) {
           <VSwitch
             v-model="form.is_hr_reviewer"
             label="HR reviewer"
-            hint="Can view and do HR review for every team's timesheets. Other pages stay limited to the teams above."
-            persistent-hint
             color="info"
             inset
-            class="mb-2"
+            class="mb-1"
           />
+          <div class="text-caption text-medium-emphasis mb-2">
+            Can view and do HR review for every team's timesheets. Other pages stay limited to the teams above.
+          </div>
           <VSwitch
             v-if="form.is_hr_reviewer"
             v-model="form.hr_can_review_own"
             label="Allow reviewing own timesheet"
-            hint="Self-reviews are marked in the timesheet history."
-            persistent-hint
             color="warning"
             inset
-            class="mb-2"
+            class="mb-1"
           />
+          <div
+            v-if="form.is_hr_reviewer"
+            class="text-caption text-medium-emphasis mb-2"
+          >
+            Self-reviews are marked in the timesheet history.
+          </div>
         </template>
         <VSwitch
           v-if="editingUser"
@@ -774,6 +786,12 @@ function canDeleteUser(u: AttendanceUser) {
           inset
           class="mb-1"
         />
+        <div
+          v-if="editingUser"
+          class="text-caption text-medium-emphasis mb-1"
+        >
+          Off stops office sign-in. Staff PIN, shifts, and staff-page timesheets still work.
+        </div>
       </VForm>
     </AttendanceFormDialog>
 

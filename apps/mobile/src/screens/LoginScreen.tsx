@@ -62,7 +62,8 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
         const session = await loginStaff(staffCode.trim(), pin);
         onLoginSuccess(session);
       } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : t('login.failed'));
+        const message = e instanceof Error ? e.message : t('login.failed');
+        setError(message === 'Account disabled' || message === 'Staff record is inactive' ? t('login.staffInactive') : message);
       } finally {
         setLoading(false);
       }
@@ -78,7 +79,8 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
       const me = await login(username.trim(), password);
       onLoginSuccess(me);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('login.failed'));
+      const message = e instanceof Error ? e.message : t('login.failed');
+      setError(message === 'Account disabled' ? t('login.officeDisabled') : message);
     } finally {
       setLoading(false);
     }
@@ -190,6 +192,7 @@ export default function LoginScreen({ onLoginSuccess }: Props) {
                 returnKeyType="go"
                 onSubmitEditing={handleLogin}
               />
+              <Text style={styles.staffHint}>{t('login.staffHint')}</Text>
             </>
           )}
           <Button label={t('login.signIn')} onPress={handleLogin} loading={loading} />
@@ -262,4 +265,5 @@ const styles = StyleSheet.create({
     borderColor: colors.errorSoft,
   },
   errorText: { color: colors.error, fontSize: 14, textAlign: 'center' },
+  staffHint: { color: colors.textSecondary, fontSize: 13, marginBottom: spacing.md },
 });

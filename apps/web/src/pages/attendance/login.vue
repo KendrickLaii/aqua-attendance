@@ -61,7 +61,16 @@ async function handleLogin() {
     await router.push(resolvePostLoginTarget())
   }
   catch (e: unknown) {
-    error.value = formatApiError(e, 'Login failed. Check credentials.')
+    const message = formatApiError(e, 'Login failed. Check credentials.')
+
+    if (message === 'Account disabled') {
+      error.value = brand.value.key === 'cpa'
+        ? 'Office login is disabled. Use Staff shift login with Employee ID and PIN.'
+        : 'Office login is disabled. Use Staff shift login with staff code and PIN.'
+    }
+    else {
+      error.value = message
+    }
   }
   finally {
     loading.value = false
@@ -89,7 +98,7 @@ async function handleLogin() {
         {{ brand.loginTitle }}
       </VCardTitle>
       <VCardSubtitle class="text-center mb-4">
-        Sign in to continue
+        Office sign in with Username and Password
       </VCardSubtitle>
 
       <VAlert
@@ -145,7 +154,7 @@ async function handleLogin() {
         >
           Staff shift login
         </RouterLink>
-        <HelpBubble :text="brand.key === 'cpa' ? '員工用 Employee ID 同 PIN 登入' : '員工用編號同 PIN 自己報更'" />
+        <HelpBubble :text="brand.key === 'cpa' ? '員工用 Employee ID 同 PIN 登入員工頁。辦公室登入關掉都用得。' : '員工用編號同 PIN 登入員工頁，自己申請更。'" />
       </div>
     </VCard>
   </div>
