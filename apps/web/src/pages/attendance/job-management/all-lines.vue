@@ -6,6 +6,7 @@ import {
   type TimesheetHistoryTarget,
   type TimesheetReportSummary,
   type TimesheetStatus,
+  deleteTimesheetLine,
   exportTimesheetReport,
   getTimesheetAccess,
   getTimesheetReport,
@@ -25,6 +26,7 @@ import {
   onBehalfLabels,
   personName,
   personOption,
+  timesheetCompliance,
   timesheetStatusColor,
   timesheetStatusLabel,
   weekdayLabel,
@@ -34,7 +36,7 @@ definePage({ meta: {} })
 
 const PAGE_SIZE = 100
 
-const { ensureAccess } = useAttendanceAdminGate()
+const { authStore, ensureAccess } = useAttendanceAdminGate()
 
 const today = new Date()
 const dateFrom = ref(toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1)))
@@ -52,6 +54,9 @@ const exporting = ref(false)
 const historyTarget = ref<TimesheetHistoryTarget | null>(null)
 const loading = ref(true)
 const loadError = ref('')
+const deleteTarget = ref<TimesheetEntry | null>(null)
+const deleting = ref(false)
+const deleteError = ref('')
 
 useAutoClearAlerts(loadError)
 
@@ -160,6 +165,24 @@ async function loadReport() {
   finally {
     if (current === requestId)
       loading.value = false
+  }
+}
+
+async function confirmDelete() {
+  if (!deleteTarget.value)
+    return
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    await deleteTimesheetLine(deleteTarget.value.id)
+    deleteTarget.value = null
+    await loadReport()
+  }
+  catch (e) {
+    deleteError.value = formatApiError(e, 'Could not delete this line.')
+  }
+  finally {
+    deleting.value = false
   }
 }
 
@@ -442,12 +465,19 @@ watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade], ()
                 </td>
                 <td>
                   <VChip
-                    v-if="!entry.alerts.length"
+                    v-if="timesheetCompliance(entry) === 'pass'"
                     size="small"
                     color="success"
                     variant="tonal"
                   >
                     Pass
+                  </VChip>
+                  <VChip
+                    v-else-if="timesheetCompliance(entry) === 'pending'"
+                    size="small"
+                    variant="tonal"
+                  >
+                    Pending
                   </VChip>
                   <div
                     v-for="alert in entry.alerts"
@@ -457,6 +487,16 @@ watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade], ()
                   >
                     {{ alert.message }}
                   </div>
+                  <VBtn
+                    v-if="authStore.isSuperAdmin"
+                    class="mt-1"
+                    size="x-small"
+                    color="error"
+                    variant="text"
+                    @click="deleteTarget = entry"
+                  >
+                    Delete
+                  </VBtn>
                 </td>
               </tr>
               <tr v-if="!entries.length && !loading">
@@ -494,6 +534,18 @@ watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade], ()
       :target="historyTarget"
       @close="historyTarget = null"
     />
+    <AttendanceConfirmDialog
+      :model-value="!!deleteTarget"
+      title="Delete this timesheet line?"
+      confirm-label="Delete"
+      :loading="deleting"
+      :error="deleteError"
+      @update:model-value="!$event && (deleteTarget = null)"
+      @confirm="confirmDelete"
+      @clear-error="deleteError = ''"
+    >
+      The line is removed. Its history stays.
+    </AttendanceConfirmDialog>
   </VContainer>
 </template>
 

@@ -639,6 +639,17 @@ async def report(
     return TimesheetReportOut(entries=svc.present(entries, today, daily), summary=summary, page=page, page_size=page_size)
 
 
+@router.delete("/report/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_report_entry(entry_id: uuid.UUID, user: SuperAdminOnly, db: DB) -> Response:
+    """Remove a line that was approved by mistake. History keeps the deletion."""
+    entry = await _load_one(db, entry_id)
+    changes = {k: [v, None] for k, v in svc.snapshot(entry).items() if v is not None}
+    svc.record(db, entry, user, "deleted", changes=changes)
+    await db.delete(entry)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/report/export")
 async def export_report(
     user: CurrentUser,

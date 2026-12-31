@@ -26,6 +26,7 @@ import {
   onBehalfLabels,
   personName,
   personOption,
+  timesheetCompliance,
   timesheetStatusColor,
   timesheetStatusLabel,
   timesheetWorkLabel,
@@ -165,7 +166,7 @@ async function loadSheet() {
   notLinked.value = ''
   if (!staffId.value) {
     sheet.value = null
-    notLinked.value = 'Ask an admin to link your login to your staff record first.'
+    notLinked.value = 'Ask an admin to link a login account to your staff record first.'
     loading.value = false
 
     return
@@ -263,9 +264,12 @@ async function submitWeek() {
         Staff details
       </div>
       <p class="text-caption text-medium-emphasis mb-3">
-        Pick the staff member. The other fields come from Staff Management; an admin changes Firm Grade and Primary Approver there.
         <template v-if="canPickStaff">
+          Pick the staff member. The other fields come from Staff Management; an admin changes Firm Grade and Primary Approver there.
           You can open and fill in timesheets for staff in your team.
+        </template>
+        <template v-else>
+          Your details come from Staff Management. An admin changes Firm Grade and Primary Approver there.
         </template>
       </p>
       <VRow class="dense-form-row">
@@ -584,12 +588,19 @@ async function submitWeek() {
                 </td>
                 <td>
                   <VChip
-                    v-if="!entry.alerts.length"
+                    v-if="timesheetCompliance(entry) === 'pass'"
                     size="small"
                     color="success"
                     variant="tonal"
                   >
                     Pass
+                  </VChip>
+                  <VChip
+                    v-else-if="timesheetCompliance(entry) === 'pending'"
+                    size="small"
+                    variant="tonal"
+                  >
+                    Pending
                   </VChip>
                   <div
                     v-for="alert in entry.alerts"

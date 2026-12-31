@@ -119,6 +119,16 @@ export function hrReviewLabel(entry: TimesheetEntry): string {
   return entry.hr_reviewed_at ? `${entry.hr_reviewed_by_name ?? ''} · ${dateOnly(entry.hr_reviewed_at)}` : ''
 }
 
+/** Pass only after approval and HR verification, and only when there is no AFRC alert. */
+export function timesheetCompliance(entry: TimesheetEntry): 'pass' | 'pending' | 'alerts' {
+  if (entry.alerts.length)
+    return 'alerts'
+  if (entry.status === 'approved' && entry.hr_status?.system_key === 'verified')
+    return 'pass'
+
+  return 'pending'
+}
+
 const EVENT_LABELS: Record<string, string> = {
   created: 'Added',
   edited: 'Edited',

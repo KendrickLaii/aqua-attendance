@@ -23,6 +23,7 @@ import {
   hrStatusLabel,
   onBehalfLabels,
   personName,
+  timesheetCompliance,
   timesheetStatusColor,
   timesheetStatusLabel,
   weekdayLabel,
@@ -531,12 +532,19 @@ function openHistory(entry: TimesheetEntry) {
               </td>
               <td>
                 <VChip
-                  v-if="!entry.alerts.length"
+                  v-if="timesheetCompliance(entry) === 'pass'"
                   size="small"
                   color="success"
                   variant="tonal"
                 >
                   Pass
+                </VChip>
+                <VChip
+                  v-else-if="timesheetCompliance(entry) === 'pending'"
+                  size="small"
+                  variant="tonal"
+                >
+                  Pending
                 </VChip>
                 <div
                   v-for="alert in entry.alerts"

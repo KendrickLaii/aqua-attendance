@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 
 import pytest
@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from httpx import AsyncClient
 from openpyxl import load_workbook
 
+from app.attendance_tz import attendance_today
 from app.config import settings
 from app.models.timesheet_entry import TimesheetEntry
 from app.services import timesheets as svc
@@ -280,7 +281,12 @@ async def test_pin_login_only_reaches_own_timesheets(client: AsyncClient, monkey
     assert (await client.get("/api/timesheets/access")).status_code == 401
 
     await client.patch(f"/api/users/{account['id']}", json={"is_active": False}, headers=_h(gm))
-    await _get(client, "access", token, 403)
+    office_login = await client.post("/api/auth/login", json={"username": account["username"], "password": "secret1"})
+    assert office_login.status_code == 403
+    pin_login = await client.post("/api/staff-shifts/login", json={"code": "boss", "pin": pin})
+    assert pin_login.status_code == 200, pin_login.text
+    assert pin_login.json()["unit"]["has_timesheet_access"] is True
+    await _get(client, "access", pin_login.json()["access_token"])
 
 
 async def test_role_and_grade_filters(client: AsyncClient):
@@ -320,3 +326,50 @@ async def test_role_and_grade_filters(client: AsyncClient):
     hr_user, _ = await _account(client, gm, ctx["team"], is_hr_reviewer=True)
     users = await client.get("/api/users", params={"is_hr_reviewer": True}, headers=_h(gm))
     assert [u["id"] for u in users.json()] == [hr_user["id"]]
+
+
+def _this_week() -> tuple[str, dict[str, str]]:
+    today = attendance_today()
+    monday = today - timedelta(days=today.weekday())
+    return today.isoformat(), {
+        "date_from": monday.isoformat(),
+        "date_to": (monday + timedelta(days=6)).isoformat(),
+    }
+
+
+async def test_compliance_pass_needs_approval_and_hr(client: AsyncClient):
+    work_date, week = _this_week()
+    ctx = await _setup(client, report_date=(attendance_today() + timedelta(days=90)).isoformat())
+    line = await _post(client, "mine", ctx["token"], _chargeable(ctx, work_date), 201)
+    await _post(client, "mine/submit", ctx["token"], week)
+
+    async def export_label() -> str:
+        export = await client.get("/api/timesheets/report/export", params=week, headers=_h(ctx["gm"]))
+        assert export.status_code == 200
+        rows = list(load_workbook(BytesIO(export.content)).active.iter_rows(values_only=True))
+        return rows[1][-1]
+
+    assert await export_label() == "Pending"
+    await _post(client, "review/approve", ctx["gm"], {"ids": [line["id"]]})
+    assert await export_label() == "Pending"
+    await _post(client, "hr/review", ctx["gm"], {"ids": [line["id"]], "decision": "verified"})
+    assert await export_label() == "Pass"
+
+
+async def test_superadmin_can_delete_a_report_line(client: AsyncClient):
+    work_date, week = _this_week()
+    ctx = await _setup(client, report_date=(attendance_today() + timedelta(days=90)).isoformat())
+    line = await _post(client, "mine", ctx["token"], _chargeable(ctx, work_date), 201)
+    await _post(client, "mine/submit", ctx["token"], week)
+    _, admin = await _account(client, ctx["gm"], ctx["team"], role="admin")
+
+    denied = await client.delete(f"/api/timesheets/report/{line['id']}", headers=_h(admin))
+    assert denied.status_code == 403
+
+    deleted = await client.delete(f"/api/timesheets/report/{line['id']}", headers=_h(ctx["gm"]))
+    assert deleted.status_code == 204
+
+    report = await _get(client, "report", ctx["gm"], scope="all", **week)
+    assert report["entries"] == []
+    history = await _get(client, "history", ctx["gm"], staff_unit_id=ctx["staff"]["id"], **week)
+    assert history[0]["action"] == "deleted"

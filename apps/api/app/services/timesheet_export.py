@@ -30,6 +30,14 @@ def _day(value: datetime | None):
     return attendance_date(value) if value else None
 
 
+def compliance_check_label(row: TimesheetEntryOut) -> str:
+    if row.alerts:
+        return "; ".join(a.message for a in row.alerts)
+    if row.status == "approved" and row.hr_status is not None and row.hr_status.system_key == "verified":
+        return "Pass"
+    return "Pending"
+
+
 def _approved_by(row: TimesheetEntryOut) -> str:
     if row.status == "approved":
         user = row.reviewed_by
@@ -79,7 +87,7 @@ def _row(row: TimesheetEntryOut) -> list:
         _day(row.hr_reviewed_at),
         row.hr_note or "",
         on_behalf,
-        "; ".join(a.message for a in row.alerts) or "Pass",
+        compliance_check_label(row),
     ]
 
 

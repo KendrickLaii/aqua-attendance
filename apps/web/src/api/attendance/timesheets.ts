@@ -209,6 +209,10 @@ export async function exportTimesheetReport(params: ReviewQueueParams) {
   URL.revokeObjectURL(objectUrl)
 }
 
+export function deleteTimesheetLine(id: string) {
+  return $attendanceApi(`/timesheets/report/${id}`, { method: 'DELETE' })
+}
+
 export function reopenEntries(ids: string[], note: string) {
   return $attendanceApi<TimesheetEntry[]>('/timesheets/review/reopen', { method: 'POST', body: { ids, note } })
 }
