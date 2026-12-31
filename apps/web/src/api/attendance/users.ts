@@ -18,6 +18,7 @@ export async function listUsersWithTotal(params?: {
   role?: string
   is_hr_reviewer?: boolean
   is_active?: boolean
+  location_id?: string
   search?: string
   page?: number
   page_size?: number

@@ -24,6 +24,7 @@ const showClientListing = computed(() => props.fixedType === 'student' && brand.
 
 const showEmployeeId = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa')
 const showLoginLinks = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
+const showEmployment = computed(() => props.fixedType !== 'student')
 const showAttendanceUi = computed(() => featureFlags.value.officeScanBilling)
 const loginLinks = ref<Map<string, StaffLoginLink> | null>(null)
 
@@ -103,6 +104,8 @@ const filterAttendance = ref('')
 const filterEmployment = ref('')
 const filterLocation = ref('')
 const filterGrade = ref('')
+const filterEntityCategory = ref('')
+const filterStaffStatus = ref('')
 const qrDialogsRef = ref<InstanceType<typeof UnitQrDialogs> | null>(null)
 
 const deleteConfirmOpen = ref(false)
@@ -138,6 +141,29 @@ const employmentFilterOptions = [
   { title: 'Full-time', value: 'full_time' },
   { title: 'Part-time', value: 'part_time' },
 ]
+
+const entityCategoryFilterOptions = [
+  { title: 'All categories', value: '' },
+  { title: 'PIE (Listed)', value: 'pie' },
+  { title: 'Non-PIE', value: 'non_pie' },
+]
+
+const staffStatusFilterOptions = [
+  { title: 'All staff', value: '' },
+  { title: 'Employee ID not set', value: 'missing_employee_id' },
+  { title: 'PIN not set', value: 'pin_not_set' },
+  { title: 'No login account', value: 'no_login' },
+  { title: 'Office login off', value: 'office_login_off' },
+]
+
+const searchPlaceholder = computed(() => {
+  if (props.fixedType === 'staff')
+    return showEmployeeId.value ? 'Search name, code or Employee ID...' : 'Search staff...'
+  if (props.fixedType === 'student')
+    return t('Search students...')
+
+  return t('Search units...')
+})
 
 const locationOptions = computed(() =>
   locations.value
@@ -188,6 +214,7 @@ const listCaption = computed(() => {
 
 const showEmptyCreateCta = computed(() =>
   !searchQuery.value && !filterActive.value && !filterAttendance.value && !filterLocation.value && !filterGrade.value
+  && !filterEntityCategory.value && !filterStaffStatus.value
   && (filterType.value === (props.fixedType ?? '')),
 )
 
@@ -243,6 +270,15 @@ async function loadUnits(isRefresh = false, resetPage = false) {
         : undefined,
       registered_location_id: filterLocation.value || undefined,
       audit_grade_id: filterGrade.value || undefined,
+      entity_category: filterEntityCategory.value === 'pie' || filterEntityCategory.value === 'non_pie'
+        ? filterEntityCategory.value
+        : undefined,
+      staff_status: filterStaffStatus.value === 'missing_employee_id'
+        || filterStaffStatus.value === 'pin_not_set'
+        || filterStaffStatus.value === 'no_login'
+        || filterStaffStatus.value === 'office_login_off'
+        ? filterStaffStatus.value
+        : undefined,
       page: page.value,
       page_size: pageSize.value,
     })
@@ -284,7 +320,7 @@ watch(filterEmployment, () => {
   loadUnits(true, true)
 })
 
-watch([filterLocation, filterGrade], () => {
+watch([filterLocation, filterGrade, filterEntityCategory, filterStaffStatus], () => {
   loadUnits(true, true)
 })
 
@@ -493,7 +529,7 @@ function rowStatusChip(p: Unit) {
       >
         <VTextField
           v-model="searchQuery"
-          :placeholder="t('Search units...')"
+          :placeholder="searchPlaceholder"
           prepend-inner-icon="ri-search-line"
           density="compact"
           hide-details
@@ -555,6 +591,7 @@ function rowStatusChip(p: Unit) {
         />
       </VCol>
       <VCol
+        v-if="showEmployment"
         cols="12"
         sm="4"
         md="3"
@@ -565,7 +602,34 @@ function rowStatusChip(p: Unit) {
           label="Employment"
           density="compact"
           hide-details
-          :disabled="filterType === 'student'"
+        />
+      </VCol>
+      <VCol
+        v-if="showClientListing"
+        cols="12"
+        sm="4"
+        md="3"
+      >
+        <VSelect
+          v-model="filterEntityCategory"
+          :items="entityCategoryFilterOptions"
+          label="Entity Category"
+          density="compact"
+          hide-details
+        />
+      </VCol>
+      <VCol
+        v-if="showEmployeeId"
+        cols="12"
+        sm="4"
+        md="3"
+      >
+        <VSelect
+          v-model="filterStaffStatus"
+          :items="staffStatusFilterOptions"
+          label="Staff status"
+          density="compact"
+          hide-details
         />
       </VCol>
       <VCol
@@ -645,7 +709,10 @@ function rowStatusChip(p: Unit) {
               <th width="120">
                 {{ showLoginLinks ? 'Attendance teams' : 'Scan locations' }}
               </th>
-              <th width="100">
+              <th
+                v-if="showEmployment"
+                width="100"
+              >
                 Employment
               </th>
               <th width="90">
@@ -741,7 +808,7 @@ function rowStatusChip(p: Unit) {
               <td class="col-school">
                 {{ scanLocationsLabel(p) }}
               </td>
-              <td>
+              <td v-if="showEmployment">
                 <span v-if="p.unit_type === 'staff'">{{ employmentTypeLabel(p.staff_profile?.employment_type) }}</span>
                 <span
                   v-else
@@ -825,7 +892,7 @@ function rowStatusChip(p: Unit) {
             </tr>
             <tr v-if="units.length === 0 && !loading">
               <td
-                :colspan="(showLoginLinks ? 11 : 8) + (showEmployeeId ? 1 : 0) - (showAttendanceUi ? 0 : 1)"
+                :colspan="(showLoginLinks ? 11 : 8) + (showEmployeeId ? 1 : 0) - (showAttendanceUi ? 0 : 1) - (showEmployment ? 0 : 1)"
                 class="text-center text-medium-emphasis py-6"
               >
                 <div class="mb-3">

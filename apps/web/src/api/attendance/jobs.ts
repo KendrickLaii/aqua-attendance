@@ -56,6 +56,7 @@ export interface JobPayload {
 export interface JobListParams {
   location_id?: string
   client_id?: string
+  entity_category?: JobEntityCategory
   status?: JobStatus
   search?: string
   page?: number

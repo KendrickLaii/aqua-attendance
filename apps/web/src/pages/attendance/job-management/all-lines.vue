@@ -45,6 +45,8 @@ const statusFilter = ref<TimesheetStatus | 'any'>('any')
 const filterStaff = ref('')
 const filterRole = ref('')
 const filterGrade = ref('')
+const filterTeam = ref('')
+const filterCompliance = ref('')
 
 const access = ref<TimesheetAccess | null>(null)
 const entries = ref<TimesheetEntry[]>([])
@@ -75,6 +77,18 @@ const staffOptions = computed(() => [
   { title: 'All staff', value: '' },
   ...(access.value?.report_staff ?? []).map(personOption),
 ])
+
+const teamOptions = computed(() => [
+  { title: 'All Teams', value: '' },
+  ...(access.value?.teams ?? []).map(team => ({ title: team.name, value: team.id })),
+])
+
+const complianceOptions = [
+  { title: 'All checks', value: '' },
+  { title: 'Pass', value: 'pass' },
+  { title: 'Pending', value: 'pending' },
+  { title: 'Alerts', value: 'alerts' },
+]
 
 const totalPages = computed(() => Math.max(1, Math.ceil((summary.value?.line_count ?? 0) / PAGE_SIZE)))
 
@@ -132,6 +146,10 @@ function filters(): ReviewQueueParams {
     staff_unit_id: filterStaff.value || undefined,
     role_id: filterRole.value || undefined,
     audit_grade_id: filterGrade.value || undefined,
+    location_id: filterTeam.value || undefined,
+    compliance: filterCompliance.value === 'pass' || filterCompliance.value === 'pending' || filterCompliance.value === 'alerts'
+      ? filterCompliance.value
+      : undefined,
   }
 }
 
@@ -199,7 +217,7 @@ async function exportExcel() {
   }
 }
 
-watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade], () => {
+watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade, filterTeam, filterCompliance], () => {
   page.value = 1
   loadReport()
 })
@@ -243,11 +261,28 @@ watch([statusFilter, dateFrom, dateTo, filterStaff, filterRole, filterGrade], ()
           density="compact"
           hide-details
         />
+        <VSelect
+          v-if="teamOptions.length > 1"
+          v-model="filterTeam"
+          class="jm-field"
+          :items="teamOptions"
+          label="Team"
+          density="compact"
+          hide-details
+        />
         <VAutocomplete
           v-model="filterStaff"
           class="jm-field jm-field-wide"
           :items="staffOptions"
           label="Staff / Partner Name"
+          density="compact"
+          hide-details
+        />
+        <VSelect
+          v-model="filterCompliance"
+          class="jm-field"
+          :items="complianceOptions"
+          label="AFRC Compliance Check"
           density="compact"
           hide-details
         />

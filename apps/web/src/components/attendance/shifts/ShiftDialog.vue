@@ -11,6 +11,7 @@ import type { LocationItem } from '@/api/attendance/locations'
 import { listUnits } from '@/api/attendance/units'
 import type { Unit } from '@/api/attendance/units'
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
+import ShiftTemplatePicker from '@/components/attendance/shifts/ShiftTemplatePicker.vue'
 import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { openCloseForLocationDate } from '@/utils/locationHours'
@@ -402,21 +403,12 @@ async function confirmDelete() {
           <div class="text-overline text-medium-emphasis mb-1">
             Quick pick
           </div>
-          <div class="template-tiles">
-            <button
-              v-for="t in templates"
-              :key="t.id"
-              type="button"
-              class="template-tile"
-              :class="{ active: form.template_id === t.id }"
-              :style="{ '--tile-color': t.color }"
-              :aria-pressed="form.template_id === t.id"
-              @click="applyTemplate(t)"
-            >
-              <span class="tile-name">{{ t.name }}</span>
-              <span class="tile-time">{{ hhmm(t.start_time) }}–{{ hhmm(t.end_time) }}</span>
-            </button>
-          </div>
+          <ShiftTemplatePicker
+            :templates="templates"
+            :selected-id="form.template_id"
+            :max-height="220"
+            @pick="applyTemplate"
+          />
         </div>
 
         <VRow>

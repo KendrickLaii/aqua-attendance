@@ -1,4 +1,3 @@
-import { $attendanceApi } from '@/utils/attendanceApi'
 import { type AttendanceListResult, fetchAttendanceListWithTotal } from '@/utils/attendanceListApi'
 
 export interface AuditLog {
@@ -27,6 +26,7 @@ export async function listAuditLogs(params?: {
   record_id?: string
   date_from?: string
   date_to?: string
+  search?: string
   page?: number
   page_size?: number
 }): Promise<AuditLog[]> {
@@ -42,6 +42,7 @@ export async function listAuditLogsWithTotal(params?: {
   record_id?: string
   date_from?: string
   date_to?: string
+  search?: string
   page?: number
   page_size?: number
 }): Promise<AttendanceListResult<AuditLog>> {

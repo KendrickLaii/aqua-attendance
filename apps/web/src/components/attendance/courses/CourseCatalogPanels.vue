@@ -20,13 +20,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:catalogPanel': [value: 'courses' | 'offerings' | undefined]
-  'select-course': [spuId: string]
-  'select-class': [skuId: string]
-  'create-sku': []
-  'edit-spu': [spu: CourseSpu]
-  'delete-spu': [spu: CourseSpu]
-  'edit-sku': [sku: CourseSku]
-  'delete-sku': [sku: CourseSku]
+  selectCourse: [spuId: string]
+  selectClass: [skuId: string]
+  createSku: []
+  editSpu: [spu: CourseSpu]
+  deleteSpu: [spu: CourseSpu]
+  editSku: [sku: CourseSku]
+  deleteSku: [sku: CourseSku]
 }>()
 
 const { brand, t } = useBranding()
@@ -34,6 +34,8 @@ const isCpa = computed(() => brand.value.key === 'cpa')
 
 const coursesScroll = ref<HTMLElement | null>(null)
 const offeringsScroll = ref<HTMLElement | null>(null)
+const courseSearch = ref('')
+const offeringSearch = ref('')
 
 type SpuSortKey = 'code' | 'name' | 'team' | 'subject'
 type SkuSortKey = 'code' | 'name' | 'billing' | 'price' | 'students'
@@ -59,7 +61,16 @@ const sortedSpus = computed(() => {
     subject: s => s.subject,
   }
 
-  return [...props.spus].sort((a, b) => compareSortValues(pick[spuSort.key](a), pick[spuSort.key](b)) * spuSort.dir)
+  const term = courseSearch.value.trim().toLowerCase()
+
+  const rows = term
+    ? props.spus.filter(spu =>
+      [spu.code, spu.name_zh, spu.name_en, spu.subject, locationName(spu.location_id)]
+        .some(value => value?.toLowerCase().includes(term)),
+    )
+    : props.spus
+
+  return [...rows].sort((a, b) => compareSortValues(pick[spuSort.key](a), pick[spuSort.key](b)) * spuSort.dir)
 })
 
 const skusForSelectedSpu = computed(() => {
@@ -71,8 +82,11 @@ const skusForSelectedSpu = computed(() => {
     students: k => props.inClassCounts[k.id] ?? 0,
   }
 
+  const term = offeringSearch.value.trim().toLowerCase()
+
   return props.skus
     .filter(k => k.spu_id === props.selectedSpuId)
+    .filter(k => !term || [k.code, k.name_zh, k.name_en].some(value => value?.toLowerCase().includes(term)))
     .sort((a, b) => compareSortValues(pick[skuSort.key](a), pick[skuSort.key](b)) * skuSort.dir)
 })
 
@@ -141,6 +155,15 @@ defineExpose({ scrollCatalogSelection })
         </div>
       </template>
       <template #text>
+        <VTextField
+          v-model="courseSearch"
+          :placeholder="`Search ${t('courses')}`"
+          prepend-inner-icon="ri-search-line"
+          density="compact"
+          hide-details
+          clearable
+          class="mb-3"
+        />
         <div
           ref="coursesScroll"
           class="catalog-scroll"
@@ -209,7 +232,7 @@ defineExpose({ scrollCatalogSelection })
                 :key="spu.id"
                 :class="{ 'bg-primary-lighten-5': spu.id === selectedSpuId }"
                 style="cursor: pointer;"
-                @click="emit('select-course', spu.id)"
+                @click="emit('selectCourse', spu.id)"
               >
                 <td class="col-code">{{ spu.code }}</td>
                 <td class="text-no-wrap">
@@ -230,7 +253,7 @@ defineExpose({ scrollCatalogSelection })
                     icon
                     size="x-small"
                     variant="text"
-                    @click.stop="emit('edit-spu', spu)"
+                    @click.stop="emit('editSpu', spu)"
                   >
                     <VIcon
                       icon="ri-edit-line"
@@ -242,7 +265,7 @@ defineExpose({ scrollCatalogSelection })
                     size="x-small"
                     variant="text"
                     color="error"
-                    @click.stop="emit('delete-spu', spu)"
+                    @click.stop="emit('deleteSpu', spu)"
                   >
                     <VIcon
                       icon="ri-delete-bin-line"
@@ -251,12 +274,17 @@ defineExpose({ scrollCatalogSelection })
                   </VBtn>
                 </td>
               </tr>
-              <tr v-if="spus.length === 0">
+              <tr v-if="sortedSpus.length === 0">
                 <td
                   colspan="5"
                   class="text-center text-medium-emphasis py-6"
                 >
-                  No {{ t('courses') }} yet. Click <strong>{{ t('Add Course') }}</strong> to create one.
+                  <template v-if="courseSearch.trim()">
+                    No matching {{ t('courses') }}.
+                  </template>
+                  <template v-else>
+                    No {{ t('courses') }} yet. Click <strong>{{ t('Add Course') }}</strong> to create one.
+                  </template>
                 </td>
               </tr>
             </tbody>
@@ -285,6 +313,16 @@ defineExpose({ scrollCatalogSelection })
         </div>
       </template>
       <template #text>
+        <VTextField
+          v-if="selectedSpuId"
+          v-model="offeringSearch"
+          :placeholder="`Search ${t('classes')}`"
+          prepend-inner-icon="ri-search-line"
+          density="compact"
+          hide-details
+          clearable
+          class="mb-3"
+        />
         <div class="catalog-toolbar">
           <span class="catalog-toolbar__label">
             <template v-if="selectedSpu">
@@ -299,7 +337,7 @@ defineExpose({ scrollCatalogSelection })
             color="primary"
             prepend-icon="ri-add-line"
             :disabled="!selectedSpuId"
-            @click="emit('create-sku')"
+            @click="emit('createSku')"
           >
             {{ t('Add Class') }}
           </VBtn>
@@ -387,7 +425,7 @@ defineExpose({ scrollCatalogSelection })
                 :key="sku.id"
                 :class="{ 'bg-primary-lighten-5': sku.id === rosterSkuId }"
                 style="cursor: pointer;"
-                @click="emit('select-class', sku.id)"
+                @click="emit('selectClass', sku.id)"
               >
                 <td class="col-code">{{ sku.code }}</td>
                 <td class="col-name">
@@ -447,7 +485,7 @@ defineExpose({ scrollCatalogSelection })
                     icon
                     size="x-small"
                     variant="text"
-                    @click.stop="emit('edit-sku', sku)"
+                    @click.stop="emit('editSku', sku)"
                   >
                     <VIcon
                       icon="ri-edit-line"
@@ -459,7 +497,7 @@ defineExpose({ scrollCatalogSelection })
                     size="x-small"
                     variant="text"
                     color="error"
-                    @click.stop="emit('delete-sku', sku)"
+                    @click.stop="emit('deleteSku', sku)"
                   >
                     <VIcon
                       icon="ri-delete-bin-line"

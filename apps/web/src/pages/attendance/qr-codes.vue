@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { listUnits } from '@/api/attendance/units'
+import { listUnitsWithTotal } from '@/api/attendance/units'
 import type { Unit } from '@/api/attendance/units'
 import { listLocations } from '@/api/attendance/locations'
 import type { LocationItem } from '@/api/attendance/locations'
+import AttendancePaginationBar from '@/components/attendance/AttendancePaginationBar.vue'
 import UnitQrDialogs from '@/components/attendance/UnitQrDialogs.vue'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
@@ -10,11 +11,13 @@ import { openUnitQrPrintPlaceholder, printUnitQrs } from '@/utils/printUnitQrs'
 
 definePage({ meta: {} })
 
-const UNIT_PAGE_SIZE = 200
 const SEARCH_DEBOUNCE_MS = 300
+const pageSize = ref(40)
+const pageSizeOptions = [10, 20, 40, 60, 100]
+const page = ref(1)
+const totalCount = ref(0)
 
-const { authStore, ensureAccess } = useAttendanceAdminGate()
-const router = useRouter()
+const { ensureAccess } = useAttendanceAdminGate()
 
 const units = ref<Unit[]>([])
 const loading = ref(true)
@@ -51,39 +54,40 @@ const hasFilters = computed(() =>
   Boolean(searchQuery.value || filterType.value || filterLocationId.value || showInactive.value),
 )
 
-const unitsCapped = computed(() => units.value.length >= UNIT_PAGE_SIZE)
 const checkedInCount = computed(() => units.value.filter(u => u.attendance_status === 'checked_in').length)
 const selectedCount = computed(() => selectedIds.value.size)
+const selectedById = ref<Map<string, Unit>>(new Map())
+const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize.value)))
 
 const allVisibleSelected = computed(() =>
   units.value.length > 0 && units.value.every(u => selectedIds.value.has(u.id)),
 )
 
 const selectedUnits = computed(() =>
-  units.value.filter(u => selectedIds.value.has(u.id)),
+  [...selectedIds.value].map(id => selectedById.value.get(id)).filter((unit): unit is Unit => !!unit),
 )
 
 const pageSubtitle = computed(() => {
   if (loading.value && !refreshing.value)
     return 'Loading…'
 
-  const total = units.value.length
-  const countLabel = unitsCapped.value ? `${UNIT_PAGE_SIZE}+` : String(total)
+  let label = `${totalCount.value} unit${totalCount.value === 1 ? '' : 's'} · ${checkedInCount.value} checked in on this page`
+  if (totalPages.value > 1)
+    label += ` · page ${page.value} of ${totalPages.value}`
 
-  return `${countLabel} active · ${checkedInCount.value} checked in`
+  return label
 })
 
 const listCaption = computed(() => {
-  if (loading.value || units.value.length === 0)
+  if (loading.value || totalCount.value === 0)
     return ''
 
-  const total = units.value.length
-  if (unitsCapped.value)
-    return `Showing ${total} of ${UNIT_PAGE_SIZE}+ active units`
-  if (hasFilters.value)
-    return `Showing ${total} matching active unit${total === 1 ? '' : 's'}`
+  const from = (page.value - 1) * pageSize.value + 1
+  const to = from + units.value.length - 1
+  if (totalCount.value <= pageSize.value)
+    return `${totalCount.value} unit${totalCount.value === 1 ? '' : 's'}`
 
-  return `${total} active unit${total === 1 ? '' : 's'}`
+  return `${from}–${to} of ${totalCount.value}`
 })
 
 const emptyStateMessage = computed(() =>
@@ -107,27 +111,36 @@ async function loadLocations() {
   }
 }
 
-async function loadUnits(isRefresh = false) {
+async function loadUnits(isRefresh = false, resetPage = false) {
   const softRefresh = isRefresh === true
 
+  if (resetPage)
+    page.value = 1
   if (softRefresh)
     refreshing.value = true
   else
     loading.value = true
   loadError.value = ''
   try {
-    units.value = await listUnits({
+    const result = await listUnitsWithTotal({
       search: searchQuery.value || undefined,
       unit_type: filterType.value || undefined,
       registered_location_id: filterLocationId.value || undefined,
       is_active: showInactive.value ? undefined : true,
-      page_size: UNIT_PAGE_SIZE,
+      page: page.value,
+      page_size: pageSize.value,
     })
-    const visible = new Set(units.value.map(unit => unit.id))
 
-    if ([...selectedIds.value].some(id => !visible.has(id))) {
-      selectedIds.value = new Set([...selectedIds.value].filter(id => visible.has(id)))
+    units.value = result.items
+    totalCount.value = result.total
+
+    const nextSelected = new Map(selectedById.value)
+
+    for (const unit of units.value) {
+      if (nextSelected.has(unit.id))
+        nextSelected.set(unit.id, unit)
     }
+    selectedById.value = nextSelected
   }
   catch (e) {
     console.error('Failed to load QR units', e)
@@ -139,22 +152,22 @@ async function loadUnits(isRefresh = false) {
   }
 }
 
-const debouncedLoadUnits = useDebounceFn(() => loadUnits(true), SEARCH_DEBOUNCE_MS)
+const debouncedLoadUnits = useDebounceFn(() => loadUnits(true, true), SEARCH_DEBOUNCE_MS)
 
 watch(searchQuery, () => {
   debouncedLoadUnits()
 })
 
 watch(filterType, () => {
-  loadUnits(true)
+  loadUnits(true, true)
 })
 
 watch(filterLocationId, () => {
-  loadUnits(true)
+  loadUnits(true, true)
 })
 
 watch(showInactive, () => {
-  loadUnits(true)
+  loadUnits(true, true)
 })
 
 function isSelected(id: string) {
@@ -163,24 +176,51 @@ function isSelected(id: string) {
 
 function setSelected(id: string, value: boolean) {
   const next = new Set(selectedIds.value)
-  if (value)
+  const nextUnits = new Map(selectedById.value)
+
+  if (value) {
     next.add(id)
-  else
+
+    const unit = units.value.find(row => row.id === id)
+
+    if (unit)
+      nextUnits.set(id, unit)
+  }
+  else {
     next.delete(id)
+    nextUnits.delete(id)
+  }
+
   selectedIds.value = next
+  selectedById.value = nextUnits
 }
 
 function toggleSelectAllVisible() {
   if (allVisibleSelected.value) {
-    selectedIds.value = new Set()
+    const next = new Set(selectedIds.value)
+    const nextUnits = new Map(selectedById.value)
+    for (const unit of units.value) {
+      next.delete(unit.id)
+      nextUnits.delete(unit.id)
+    }
+    selectedIds.value = next
+    selectedById.value = nextUnits
 
     return
   }
-  selectedIds.value = new Set(units.value.map(u => u.id))
+  const next = new Set(selectedIds.value)
+  const nextUnits = new Map(selectedById.value)
+  for (const unit of units.value) {
+    next.add(unit.id)
+    nextUnits.set(unit.id, unit)
+  }
+  selectedIds.value = next
+  selectedById.value = nextUnits
 }
 
 function clearSelection() {
   selectedIds.value = new Set()
+  selectedById.value = new Map()
 }
 
 function openQR(u: Unit) {
@@ -268,7 +308,7 @@ async function printSelected() {
       >
         <VTextField
           v-model="searchQuery"
-          placeholder="Search units..."
+          :placeholder="brand.key === 'cpa' ? 'Search name or code...' : 'Search units...'"
           prepend-inner-icon="ri-search-line"
           density="compact"
           hide-details
@@ -428,6 +468,16 @@ async function printSelected() {
         />
       </VCol>
     </VRow>
+
+    <AttendancePaginationBar
+      v-if="totalCount > 0"
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      :total-pages="totalPages"
+      :page-size-options="pageSizeOptions"
+      class="mt-4"
+      @change="loadUnits(true)"
+    />
 
     <UnitQrDialogs
       ref="qrDialogsRef"

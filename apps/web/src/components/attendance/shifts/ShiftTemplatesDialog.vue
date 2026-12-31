@@ -34,6 +34,18 @@ const deleteTarget = ref<ShiftTemplate | null>(null)
 const deleting = ref(false)
 const deleteError = ref('')
 const allTeams = ref(false)
+const templateSearch = ref('')
+
+const visibleTemplates = computed(() => {
+  const term = templateSearch.value.trim().toLowerCase()
+  if (!term)
+    return props.templates
+
+  return props.templates.filter(template =>
+    [template.name, hhmm(template.start_time), hhmm(template.end_time)]
+      .some(value => value.toLowerCase().includes(term)),
+  )
+})
 
 const emptyForm = () => ({ name: '', start_time: '09:00', end_time: '13:00', color: SHIFT_COLORS[0] as string })
 const form = reactive(emptyForm())
@@ -147,45 +159,55 @@ async function confirmDelete() {
         >
           Select a {{ t('location') }} on the shift board first. Templates belong to that {{ t('location') }} only.
         </p>
-        <VList
+        <VTextField
           v-if="templates.length"
+          v-model="templateSearch"
+          placeholder="Search templates"
+          prepend-inner-icon="ri-search-line"
           density="compact"
-          class="mb-4 border rounded"
+          hide-details
+          clearable
+          class="mb-3"
+        />
+        <VList
+          v-if="visibleTemplates.length"
+          density="compact"
+          class="mb-4 border rounded template-dialog-list"
         >
           <VListItem
-            v-for="t in templates"
-            :key="t.id"
-            :active="editingId === t.id"
+            v-for="template in visibleTemplates"
+            :key="template.id"
+            :active="editingId === template.id"
           >
             <template #prepend>
               <VAvatar
-                :color="t.color"
+                :color="template.color"
                 size="16"
                 class="me-3"
               />
             </template>
-            <VListItemTitle>{{ t.name }}</VListItemTitle>
+            <VListItemTitle>{{ template.name }}</VListItemTitle>
             <VListItemSubtitle>
-              {{ hhmm(t.start_time) }}–{{ hhmm(t.end_time) }}
-              <template v-if="!t.location_id">
+              {{ hhmm(template.start_time) }}–{{ hhmm(template.end_time) }}
+              <template v-if="!template.location_id">
                 · All teams
               </template>
             </VListItemSubtitle>
             <template
-              v-if="canManage(t)"
+              v-if="canManage(template)"
               #append
             >
               <IconBtn
                 size="small"
                 aria-label="Edit template"
-                @click="edit(t)"
+                @click="edit(template)"
               >
                 <VIcon icon="ri-pencil-line" />
               </IconBtn>
               <IconBtn
                 size="small"
                 aria-label="Delete template"
-                @click="deleteError = ''; deleteTarget = t"
+                @click="deleteError = ''; deleteTarget = template"
               >
                 <VIcon icon="ri-delete-bin-line" />
               </IconBtn>
@@ -196,7 +218,7 @@ async function confirmDelete() {
           v-else
           class="text-body-2 mb-4"
         >
-          No templates yet.
+          {{ templates.length ? 'No matching templates.' : 'No templates yet.' }}
         </p>
 
         <div class="text-subtitle-2 mb-2">
@@ -303,3 +325,10 @@ async function confirmDelete() {
     </AttendanceConfirmDialog>
   </VDialog>
 </template>
+
+<style scoped>
+.template-dialog-list {
+  max-height: 240px;
+  overflow: auto;
+}
+</style>

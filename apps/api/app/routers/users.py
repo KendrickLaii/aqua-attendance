@@ -103,6 +103,7 @@ async def list_users(
     role: str | None = None,
     is_hr_reviewer: bool | None = None,
     is_active: bool | None = None,
+    location_id: uuid.UUID | None = None,
     search: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
@@ -125,11 +126,18 @@ async def list_users(
         clauses.append(User.is_hr_reviewer.is_(is_hr_reviewer))
     if is_active is not None:
         clauses.append(User.is_active == is_active)
+    if location_id is not None:
+        if allowed is not None and location_id not in allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only manage user accounts in your teams")
+        clauses.append(
+            User.id.in_(select(UserLocation.user_id).where(UserLocation.location_id == location_id))
+        )
     if search:
         clauses.append(
             or_(
                 ilike_contains(User.username, search),
                 ilike_contains(User.full_name, search),
+                ilike_contains(User.email, search),
             )
         )
 

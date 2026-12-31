@@ -9,6 +9,8 @@ import type { AttendanceEvent } from '@/api/attendance/events'
 import { ATTENDANCE_TIMEZONE, formatAttendanceDateLabel, formatAttendanceDateTime, formatAttendanceTime, getTodayRangeIso } from '@/utils/attendanceDisplay'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
+import { loadFeatureFlags, useFeatureFlags } from '@/composables/useFeatureFlags'
+import OfficeOverviewDashboard from '@/components/attendance/OfficeOverviewDashboard.vue'
 
 definePage({ meta: {} })
 
@@ -16,7 +18,9 @@ const RECENT_EVENTS_LIMIT = 20
 
 const authStore = useAttendanceAuthStore()
 const router = useRouter()
-const { brand, t } = useBranding()
+const { t } = useBranding()
+const { featureFlags } = useFeatureFlags()
+const showAttendanceDashboard = computed(() => featureFlags.value.officeScanBilling)
 
 const recentEvents = ref<AttendanceEvent[]>([])
 const presentStudentCount = ref(0)
@@ -298,6 +302,12 @@ onMounted(async () => {
 
     return
   }
+  await loadFeatureFlags()
+  if (!showAttendanceDashboard.value) {
+    loading.value = false
+
+    return
+  }
   await loadDashboard()
 })
 
@@ -395,7 +405,8 @@ async function confirmAutoCheckout() {
 </script>
 
 <template>
-  <VContainer>
+  <OfficeOverviewDashboard v-if="!showAttendanceDashboard" />
+  <VContainer v-else>
     <VRow
       class="mb-3"
       align="center"

@@ -170,6 +170,8 @@ export interface ReviewQueueParams {
   staff_unit_id?: string
   role_id?: string
   audit_grade_id?: string
+  location_id?: string
+  compliance?: 'pass' | 'pending' | 'alerts'
 }
 
 export interface TimesheetReportSummary {

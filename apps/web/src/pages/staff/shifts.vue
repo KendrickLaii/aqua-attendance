@@ -2,6 +2,7 @@
 import type { Shift, ShiftTemplate } from '@/api/attendance/shifts'
 import { loadBranding, useBranding } from '@/composables/useBranding'
 import { loadFeatureFlags, useFeatureFlags } from '@/composables/useFeatureFlags'
+import ShiftTemplatePicker from '@/components/attendance/shifts/ShiftTemplatePicker.vue'
 import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import ShiftWeekGrid from '@/components/attendance/shifts/ShiftWeekGrid.vue'
 import {
@@ -150,6 +151,17 @@ const pendingCount = computed(() => requests.value.filter(r => r.status === 'pen
 const teamShiftsByCell = computed(() => groupShiftsByCell(teamShifts.value))
 const teamOverlapIds = computed(() => overlappingShiftIds(teamShifts.value))
 const teamLocationById = computed(() => new Map(locations.value.map(location => [location.id, location])))
+const teamSearch = ref('')
+
+const visibleTeamStaff = computed(() => {
+  const query = teamSearch.value.trim().toLowerCase()
+  if (!query)
+    return teamStaff.value
+
+  return teamStaff.value.filter(person =>
+    [person.full_name, person.code].some(value => value.toLowerCase().includes(query)),
+  )
+})
 
 function itemsOn(date: string) {
   return {
@@ -713,15 +725,26 @@ async function cancelRequest(id: string) {
           </VCard>
 
           <section class="team-schedule">
-            <div class="text-h6 mb-2">
-              Shift Schedule
+            <div class="d-flex flex-wrap align-center gap-3 mb-2">
+              <div class="text-h6">
+                Shift Schedule
+              </div>
+              <VTextField
+                v-model="teamSearch"
+                placeholder="Search staff"
+                prepend-inner-icon="ri-search-line"
+                density="compact"
+                hide-details
+                clearable
+                class="filter-field"
+              />
             </div>
             <VCard>
               <ShiftWeekGrid
-                v-if="teamStaff.length"
+                v-if="visibleTeamStaff.length"
                 readonly
                 :dates="dates"
-                :rows="teamStaff"
+                :rows="visibleTeamStaff"
                 :shifts-by-cell="teamShiftsByCell"
                 :overlap-ids="teamOverlapIds"
                 :location-by-id="teamLocationById"
@@ -733,7 +756,7 @@ async function cancelRequest(id: string) {
                 v-else
                 class="text-medium-emphasis pa-6"
               >
-                No staff on your team.
+                {{ teamSearch.trim() ? 'No staff match your search.' : 'No staff on your team.' }}
               </div>
             </VCard>
           </section>
@@ -743,7 +766,7 @@ async function cancelRequest(id: string) {
 
     <VDialog
       v-model="requestOpen"
-      max-width="520"
+      max-width="560"
     >
       <VCard>
         <VCardTitle>
@@ -764,21 +787,14 @@ async function cancelRequest(id: string) {
           >
             {{ requestError }}
           </VAlert>
-          <div class="d-flex flex-wrap gap-2 mb-3">
-            <VChip
-              v-for="template in templates"
-              :key="template.id"
-              :color="requestForm.template_id === template.id ? 'primary' : undefined"
-              :variant="requestForm.template_id === template.id ? 'flat' : 'tonal'"
-              @click="applyTemplate(template)"
-            >
-              <span
-                class="legend-dot me-2"
-                :style="{ background: template.color }"
-              />
-              {{ template.name }} {{ hhmm(template.start_time) }}–{{ hhmm(template.end_time) }}
-            </VChip>
-          </div>
+          <ShiftTemplatePicker
+            v-if="templates.length"
+            class="mb-3"
+            :templates="templates"
+            :selected-id="requestForm.template_id"
+            :max-height="220"
+            @pick="applyTemplate"
+          />
           <VSelect
             v-model="requestForm.location_id"
             :items="locations.map(l => ({ title: locationFull(l.id), value: l.id }))"
@@ -1022,6 +1038,10 @@ async function cancelRequest(id: string) {
 
 .team-schedule {
   margin-top: 28px;
+}
+
+.filter-field {
+  max-inline-size: 240px;
 }
 
 @media (max-width: 720px) {

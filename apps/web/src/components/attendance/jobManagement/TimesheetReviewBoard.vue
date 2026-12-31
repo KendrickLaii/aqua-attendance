@@ -2,11 +2,13 @@
 import DateRangePresets from '@/components/attendance/jobManagement/DateRangePresets.vue'
 import TimesheetHistoryDialog from '@/components/attendance/jobManagement/TimesheetHistoryDialog.vue'
 import {
+  type TimesheetAccess,
   type TimesheetEntry,
   type TimesheetHistoryTarget,
   type TimesheetReportSummary,
   type TimesheetStatus,
   approveEntries,
+  getTimesheetAccess,
   getTimesheetReport,
   queryEntries,
   reopenEntries,
@@ -23,6 +25,7 @@ import {
   hrStatusLabel,
   onBehalfLabels,
   personName,
+  personOption,
   timesheetCompliance,
   timesheetStatusColor,
   timesheetStatusLabel,
@@ -46,6 +49,9 @@ const dateFrom = ref('')
 const dateTo = ref('')
 const filterRole = ref('')
 const filterGrade = ref('')
+const filterStaff = ref('')
+const filterTeam = ref('')
+const access = ref<TimesheetAccess | null>(null)
 
 const entries = ref<TimesheetEntry[]>([])
 const summary = ref<TimesheetReportSummary | null>(null)
@@ -82,6 +88,16 @@ const viewOptions = [
   { title: 'Assigned to me', value: 'mine' as const },
 ]
 
+const staffOptions = computed(() => [
+  { title: 'All staff', value: '' },
+  ...(access.value?.report_staff ?? []).map(personOption),
+])
+
+const teamOptions = computed(() => [
+  { title: 'All Teams', value: '' },
+  ...(access.value?.teams ?? []).map(team => ({ title: team.name, value: team.id })),
+])
+
 const statusOptions: { title: string; value: TimesheetStatus | 'any' }[] = [
   { title: 'Waiting for review', value: 'submitted' },
   { title: 'Queried', value: 'queried' },
@@ -100,6 +116,12 @@ onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
     return
   loadFilterOptions()
+  try {
+    access.value = await getTimesheetAccess()
+  }
+  catch (e) {
+    loadError.value = formatApiError(e, 'Could not check your access.')
+  }
   if (isAdmin.value)
     view.value = 'team'
   else
@@ -123,6 +145,8 @@ async function loadQueue() {
       date_to: dateTo.value || undefined,
       role_id: filterRole.value || undefined,
       audit_grade_id: filterGrade.value || undefined,
+      staff_unit_id: filterStaff.value || undefined,
+      location_id: filterTeam.value || undefined,
       page: page.value,
       page_size: PAGE_SIZE,
     })
@@ -154,7 +178,7 @@ async function loadQueue() {
   }
 }
 
-watch([view, statusFilter, dateFrom, dateTo, filterRole, filterGrade], () => {
+watch([view, statusFilter, dateFrom, dateTo, filterRole, filterGrade, filterStaff, filterTeam], () => {
   page.value = 1
   conflict.value = ''
   loadQueue()
@@ -248,6 +272,24 @@ function openHistory(entry: TimesheetEntry) {
         class="jm-field"
         :items="statusOptions"
         label="Status"
+        density="compact"
+        hide-details
+      />
+      <VSelect
+        v-if="teamOptions.length > 1"
+        v-model="filterTeam"
+        class="jm-field"
+        :items="teamOptions"
+        label="Team"
+        density="compact"
+        hide-details
+      />
+      <VAutocomplete
+        v-if="staffOptions.length > 1"
+        v-model="filterStaff"
+        class="jm-field jm-field-wide"
+        :items="staffOptions"
+        label="Staff / Partner Name"
         density="compact"
         hide-details
       />

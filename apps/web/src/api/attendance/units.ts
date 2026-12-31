@@ -145,6 +145,8 @@ export async function listUnitsWithTotal(params?: {
   registered_location_id?: string
   scan_location_id?: string
   audit_grade_id?: string
+  entity_category?: 'pie' | 'non_pie'
+  staff_status?: 'missing_employee_id' | 'pin_not_set' | 'no_login' | 'office_login_off'
   page?: number
   page_size?: number
 }): Promise<AttendanceListResult<Unit>> {

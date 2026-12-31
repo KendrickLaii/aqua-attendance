@@ -32,6 +32,8 @@ const staffOptions = ref<StaffDirectoryEntry[]>([])
 const searchQuery = ref('')
 const filterTeam = ref('')
 const filterStatus = ref<JobStatus | ''>('active')
+const filterClient = ref('')
+const filterCategory = ref('')
 
 const dialogOpen = ref(false)
 const editingJob = ref<Job | null>(null)
@@ -65,7 +67,20 @@ const pageSubtitle = computed(() => {
   return label
 })
 
-const hasFilters = computed(() => !!searchQuery.value || !!filterTeam.value || filterStatus.value !== 'active')
+const hasFilters = computed(() =>
+  !!searchQuery.value || !!filterTeam.value || filterStatus.value !== 'active' || !!filterClient.value || !!filterCategory.value,
+)
+
+const categoryFilterOptions = [
+  { title: 'All categories', value: '' },
+  { title: 'PIE (Listed)', value: 'pie' },
+  { title: 'Non-PIE', value: 'non_pie' },
+]
+
+const clientFilterOptions = computed(() => [
+  { title: 'All clients', value: '' },
+  ...clientOptions.value,
+])
 
 onMounted(async () => {
   if (!(await ensureAccess({ requireAdmin: false })))
@@ -107,6 +122,10 @@ async function loadJobs(isRefresh = false, resetPage = false) {
     const result = await listJobsWithTotal({
       search: searchQuery.value || undefined,
       location_id: filterTeam.value || undefined,
+      client_id: filterClient.value || undefined,
+      entity_category: filterCategory.value === 'pie' || filterCategory.value === 'non_pie'
+        ? filterCategory.value
+        : undefined,
       status: filterStatus.value || undefined,
       page: page.value,
       page_size: pageSize.value,
@@ -127,7 +146,7 @@ async function loadJobs(isRefresh = false, resetPage = false) {
 const debouncedLoadJobs = useDebounceFn(() => loadJobs(true, true), SEARCH_DEBOUNCE_MS)
 
 watch(searchQuery, () => debouncedLoadJobs())
-watch([filterTeam, filterStatus], () => loadJobs(true, true))
+watch([filterTeam, filterStatus, filterClient, filterCategory], () => loadJobs(true, true))
 
 function onPageSizeChange() {
   page.value = 1
@@ -263,6 +282,32 @@ function deadlineClass(job: Job) {
           v-model="filterStatus"
           :items="statusFilterOptions"
           label="Status"
+          density="compact"
+          hide-details
+        />
+      </VCol>
+      <VCol
+        cols="12"
+        sm="4"
+        md="3"
+      >
+        <VAutocomplete
+          v-model="filterClient"
+          :items="clientFilterOptions"
+          label="Client"
+          density="compact"
+          hide-details
+        />
+      </VCol>
+      <VCol
+        cols="12"
+        sm="4"
+        md="3"
+      >
+        <VSelect
+          v-model="filterCategory"
+          :items="categoryFilterOptions"
+          label="Entity Category"
           density="compact"
           hide-details
         />

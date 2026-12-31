@@ -561,6 +561,7 @@ async def _review_clauses(
     staff_unit_id: uuid.UUID | None,
     role_id: uuid.UUID | None = None,
     audit_grade_id: uuid.UUID | None = None,
+    location_id: uuid.UUID | None = None,
 ) -> list:
     clauses = await _role_clauses(db, role_id, audit_grade_id)
     if scope == "mine":
@@ -589,7 +590,30 @@ async def _review_clauses(
         clauses.append(TimesheetEntry.work_date <= date_to)
     if staff_unit_id is not None:
         clauses.append(TimesheetEntry.staff_unit_id == staff_unit_id)
+    if location_id is not None:
+        clauses.append(
+            TimesheetEntry.staff_unit_id.in_(
+                select(Unit.id).where(Unit.registered_location_id == location_id)
+            )
+        )
     return clauses
+
+
+def _compliance_key(entry: TimesheetEntryOut) -> str:
+    if entry.alerts:
+        return "alerts"
+    if entry.status == "approved" and entry.hr_status is not None and entry.hr_status.system_key == "verified":
+        return "pass"
+    return "pending"
+
+
+def _entry_compliance(entry: TimesheetEntry, alerts: dict) -> str:
+    if alerts.get(entry.id):
+        return "alerts"
+    hr_key = entry.hr_status.system_key if entry.hr_status is not None else None
+    if entry.status == "approved" and hr_key == "verified":
+        return "pass"
+    return "pending"
 
 
 ReviewScope = Literal["mine", "team", "all"]
@@ -621,17 +645,26 @@ async def report(
     staff_unit_id: uuid.UUID | None = None,
     role_id: uuid.UUID | None = None,
     audit_grade_id: uuid.UUID | None = None,
+    location_id: uuid.UUID | None = None,
+    compliance: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=100, ge=1, le=500),
 ) -> TimesheetReportOut:
     """One page of lines, with totals over every matching line."""
+    if compliance and compliance not in {"pass", "pending", "alerts"}:
+        raise HTTPException(status_code=422, detail="compliance must be pass, pending or alerts")
     clauses = await _review_clauses(
-        db, user, scope, entry_status, date_from, date_to, staff_unit_id, role_id, audit_grade_id
+        db, user, scope, entry_status, date_from, date_to, staff_unit_id, role_id, audit_grade_id, location_id
     )
     everything = await svc.load_entries(db, *clauses, light=True)
     daily = await svc.daily_normal_hours(db, everything)
     today = attendance_today()
-    summary = svc.summarize(everything, svc.compute_alerts(everything, today, daily))
+    alerts = svc.compute_alerts(everything, today, daily)
+    if compliance:
+        everything = [entry for entry in everything if _entry_compliance(entry, alerts) == compliance]
+        keep = {entry.id for entry in everything}
+        alerts = {entry_id: rows for entry_id, rows in alerts.items() if entry_id in keep}
+    summary = svc.summarize(everything, alerts)
     last_page = max(1, -(-len(everything) // page_size))
     page = min(page, last_page)
     ids = [e.id for e in everything[(page - 1) * page_size: page * page_size]]
@@ -661,14 +694,21 @@ async def export_report(
     staff_unit_id: uuid.UUID | None = None,
     role_id: uuid.UUID | None = None,
     audit_grade_id: uuid.UUID | None = None,
+    location_id: uuid.UUID | None = None,
+    compliance: str | None = None,
 ) -> Response:
+    if compliance and compliance not in {"pass", "pending", "alerts"}:
+        raise HTTPException(status_code=422, detail="compliance must be pass, pending or alerts")
     clauses = await _review_clauses(
-        db, user, scope, entry_status, date_from, date_to, staff_unit_id, role_id, audit_grade_id
+        db, user, scope, entry_status, date_from, date_to, staff_unit_id, role_id, audit_grade_id, location_id
     )
     entries = await svc.load_entries(db, *clauses, limit=settings.CSV_EXPORT_MAX_ROWS + 1)
     if len(entries) > settings.CSV_EXPORT_MAX_ROWS:
         raise HTTPException(status_code=422, detail="Too many lines to export. Pick a shorter period.")
-    content = await run_in_threadpool(timesheet_export.build_workbook, await _present(db, entries))
+    presented = await _present(db, entries)
+    if compliance:
+        presented = [row for row in presented if _compliance_key(row) == compliance]
+    content = await run_in_threadpool(timesheet_export.build_workbook, presented)
     await audit_svc.log_audit(
         db, user_id=user.id, action="EXPORT", table_name="timesheet_entries",
         description=f"Exported {len(entries)} timesheet lines ({date_from or 'start'} to {date_to or 'end'})",

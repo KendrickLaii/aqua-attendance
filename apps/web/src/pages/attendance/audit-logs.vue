@@ -64,30 +64,7 @@ const tableOptions = [
   { title: 'Users', value: 'users' },
 ]
 
-const visibleLogs = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  if (!query)
-    return logs.value
-
-  return logs.value.filter(log => {
-    const haystack = [
-      log.action,
-      log.table_name,
-      log.description,
-      log.username,
-      log.user_full_name,
-      log.ip_address,
-      log.record_id,
-      log.session_id,
-      log.user_id,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-
-    return haystack.includes(query)
-  })
-})
+const visibleLogs = computed(() => logs.value)
 
 const activeFilterCount = computed(() => {
   let count = 0
@@ -148,6 +125,7 @@ async function loadLogs(isRefresh = false, resetPage = false) {
       action: filterAction.value || undefined,
       table_name: filterTable.value || undefined,
       ...getDateRangeIso(dateFrom.value, dateTo.value),
+      search: searchQuery.value.trim() || undefined,
       page: page.value,
       page_size: pageSize.value,
     })
@@ -172,6 +150,12 @@ function resetFilters() {
   dateTo.value = ''
   searchQuery.value = ''
 }
+
+const debouncedLoadLogs = useDebounceFn(() => loadLogs(true, true), 300)
+
+watch(searchQuery, () => {
+  debouncedLoadLogs()
+})
 
 watch([filterAction, filterTable, dateFrom, dateTo], () => {
   loadLogs(true, true)
@@ -267,7 +251,7 @@ function closeDetailDialog() {
               <!-- Keyword search -->
               <VTextField
                 v-model="searchQuery"
-                label="Filter this page"
+                label="Search"
                 placeholder="Description, user, IP, record ID…"
                 prepend-inner-icon="ri-search-line"
                 density="comfortable"

@@ -2,22 +2,23 @@
 import { type LocationItem, listLocations } from '@/api/attendance/locations'
 import {
   type Shift,
+  type ShiftRequest,
   type ShiftTemplate,
+  approveShiftRequest,
   copyShiftWeek,
   createShift,
-  approveShiftRequest,
   listShiftRequests,
   listShiftTemplates,
   listShifts,
   rejectShiftRequest,
   updateShift,
-  type ShiftRequest,
 } from '@/api/attendance/shifts'
 import { type Unit, listAllUnits } from '@/api/attendance/units'
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
 import { useBranding } from '@/composables/useBranding'
 import ShiftDialog from '@/components/attendance/shifts/ShiftDialog.vue'
 import ShiftPrintDialog from '@/components/attendance/shifts/ShiftPrintDialog.vue'
+import ShiftTemplatePicker from '@/components/attendance/shifts/ShiftTemplatePicker.vue'
 import ShiftTemplatesDialog from '@/components/attendance/shifts/ShiftTemplatesDialog.vue'
 import ShiftWeekGrid from '@/components/attendance/shifts/ShiftWeekGrid.vue'
 import { useAutoClearAlerts } from '@/composables/useAutoClearAlert'
@@ -69,6 +70,19 @@ const locations = ref<LocationItem[]>([])
 const templates = ref<ShiftTemplate[]>([])
 const shifts = ref<Shift[]>([])
 const pendingRequests = ref<ShiftRequest[]>([])
+const pendingSearch = ref('')
+
+const visiblePendingRequests = computed(() => {
+  const query = pendingSearch.value.trim().toLowerCase()
+  if (!query)
+    return pendingRequests.value
+
+  return pendingRequests.value.filter(request =>
+    [request.unit_name, request.unit_code, request.title, request.client_code, request.client_name, request.shift_date]
+      .some(value => value?.toLowerCase().includes(query)),
+  )
+})
+
 const rejectTarget = ref<ShiftRequest | null>(null)
 const rejectReason = ref('')
 const reviewBusy = ref(false)
@@ -252,7 +266,7 @@ function openCustomFromMenu() {
   openCreate(quickMenu.unit, quickMenu.date)
 }
 
-async function quickAdd(t: ShiftTemplate) {
+async function quickAdd(template: ShiftTemplate) {
   const unit = quickMenu.unit
   if (!unit)
     return
@@ -262,14 +276,14 @@ async function quickAdd(t: ShiftTemplate) {
       unit_id: unit.id,
       location_id: defaultLocationFor(unit),
       shift_date: quickMenu.date,
-      start_time: hhmm(t.start_time),
-      end_time: hhmm(t.end_time),
-      title: t.name,
-      color: t.color,
-      template_id: t.id,
+      start_time: hhmm(template.start_time),
+      end_time: hhmm(template.end_time),
+      title: template.name,
+      color: template.color,
+      template_id: template.id,
     })
     quickMenu.open = false
-    toast.show(`Added ${t.name} for ${unit.full_name}.`)
+    toast.show(`Added ${template.name} for ${unit.full_name}.`)
     await loadShifts()
   }
   catch (e) {
@@ -602,9 +616,18 @@ function exportCsv() {
         <strong>{{ pendingRequests.length }}</strong>
         <em>{{ ADMIN_PENDING_REQUESTS_HINT }}</em>
       </header>
+      <VTextField
+        v-model="pendingSearch"
+        placeholder="Search staff, date or client"
+        prepend-inner-icon="ri-search-line"
+        density="compact"
+        hide-details
+        clearable
+        class="mb-3"
+      />
       <ul>
         <li
-          v-for="request in pendingRequests"
+          v-for="request in visiblePendingRequests"
           :key="request.id"
         >
           <div
@@ -772,22 +795,16 @@ function exportCsv() {
           class="mx-2"
         />
 
-        <template v-if="templates.length">
-          <VChip
-            v-for="t in templates"
-            :key="t.id"
-            size="small"
-            variant="text"
-            class="legend-chip"
-            @click="templatesDialogOpen = true"
-          >
-            <span
-              class="legend-dot"
-              :style="{ background: t.color }"
-            />
-            {{ t.name }} {{ hhmm(t.start_time) }}–{{ hhmm(t.end_time) }}
-          </VChip>
-        </template>
+        <VBtn
+          v-if="templates.length"
+          size="small"
+          variant="text"
+          color="primary"
+          prepend-icon="ri-price-tag-3-line"
+          @click="templatesDialogOpen = true"
+        >
+          Templates ({{ templates.length }})
+        </VBtn>
         <VBtn
           v-else
           size="small"
@@ -801,7 +818,7 @@ function exportCsv() {
             activator="parent"
             location="bottom"
           >
-            整定時間同顏色，之後撳格仔一撳就排到更
+            Set a time and colour, then click a cell to add the shift.
           </VTooltip>
         </VBtn>
       </div>
@@ -822,7 +839,7 @@ function exportCsv() {
           :overlap-ids="overlapIds"
           :location-by-id="locationById"
           :show-location="!locationId"
-          :show-notes="true"
+          show-notes
           :today="today"
           @add="onCellAdd"
           @edit="openEdit"
@@ -848,7 +865,7 @@ function exportCsv() {
             {{ search ? 'No staff match your search' : 'No staff at this location' }}
           </div>
           <div class="text-body-2 text-medium-emphasis">
-            {{ search ? '試下其他名或者員工編號。' : '去員工管理加員工，或者揀第二間分店。' }}
+            {{ search ? 'Try another name or staff code.' : 'Add staff first, or pick another location.' }}
           </div>
         </div>
       </template>
@@ -866,27 +883,18 @@ function exportCsv() {
         <VCardSubtitle class="pt-3 pb-1">
           {{ quickMenuTitle }}
         </VCardSubtitle>
+        <div class="px-3 pb-2">
+          <ShiftTemplatePicker
+            :templates="templates"
+            :max-height="240"
+            @pick="quickAdd"
+          />
+        </div>
+        <VDivider class="my-1" />
         <VList
           density="compact"
           :disabled="quickAdding"
         >
-          <VListItem
-            v-for="t in templates"
-            :key="t.id"
-            @click="quickAdd(t)"
-          >
-            <template #prepend>
-              <span
-                class="legend-dot me-3"
-                :style="{ background: t.color }"
-              />
-            </template>
-            <VListItemTitle>{{ t.name }}</VListItemTitle>
-            <template #append>
-              <span class="text-caption text-medium-emphasis ms-4">{{ hhmm(t.start_time) }}–{{ hhmm(t.end_time) }}</span>
-            </template>
-          </VListItem>
-          <VDivider class="my-1" />
           <VListItem
             prepend-icon="ri-edit-2-line"
             title="Custom shift…"

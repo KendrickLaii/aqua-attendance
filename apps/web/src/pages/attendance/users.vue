@@ -133,6 +133,8 @@ const listCaption = computed(() => {
 
 const HR_FILTER = 'hr'
 const roleFilter = ref('')
+const officeLoginFilter = ref('')
+const teamFilter = ref('')
 
 // Admins only manage `user` accounts, so they get just the HR choice.
 const roleFilterItems = computed(() => [
@@ -141,7 +143,35 @@ const roleFilterItems = computed(() => [
   ...(showStaffLink.value ? [{ title: 'HR reviewer', value: HR_FILTER }] : []),
 ])
 
-const showEmptyCreateCta = computed(() => !searchQuery.value.trim() && !roleFilter.value)
+const showEmptyCreateCta = computed(() =>
+  !searchQuery.value.trim() && !roleFilter.value && !officeLoginFilter.value && !teamFilter.value,
+)
+
+const officeLoginFilterItems = [
+  { title: 'All office logins', value: '' },
+  { title: 'Office login on', value: 'on' },
+  { title: 'Office login off', value: 'off' },
+]
+
+const teamFilterItems = computed(() => [
+  { title: 'All Teams', value: '' },
+  ...teamOptions.value.map(team => ({
+    title: team.name_en || team.name_zh || team.code || team.id,
+    value: team.id,
+  })),
+])
+
+function teamLabel(user: AttendanceUser) {
+  if (user.role === 'superadmin')
+    return 'All Teams'
+
+  const names = (user.location_ids ?? [])
+    .map(id => teamOptions.value.find(team => team.id === id))
+    .map(team => team?.name_en || team?.name_zh || team?.code)
+    .filter(Boolean)
+
+  return names.join(', ') || '—'
+}
 
 const roleSelectItems = computed(() => {
   if (authStore.isSuperAdmin) {
@@ -159,7 +189,15 @@ onMounted(async () => {
   if (!(await ensureAccess()))
     return
   watch(showStaffLink, () => loadStaffOptions())
-  await Promise.all([loadUsers(), loadStaffOptions(), listLocations().then(rows => { teamOptions.value = rows }).catch(() => { teamOptions.value = [] })])
+  await Promise.all([
+    loadUsers(),
+    loadStaffOptions(),
+    listLocations({ page_size: 200 }).then(rows => {
+      teamOptions.value = rows
+    }).catch(() => {
+      teamOptions.value = []
+    }),
+  ])
 })
 
 async function loadUsers(isRefresh = false, resetPage = false) {
@@ -177,6 +215,8 @@ async function loadUsers(isRefresh = false, resetPage = false) {
       search: searchQuery.value.trim() || undefined,
       role: roleFilter.value && roleFilter.value !== HR_FILTER ? roleFilter.value : undefined,
       is_hr_reviewer: roleFilter.value === HR_FILTER || undefined,
+      is_active: officeLoginFilter.value === 'on' ? true : officeLoginFilter.value === 'off' ? false : undefined,
+      location_id: teamFilter.value || undefined,
       page: page.value,
       page_size: pageSize.value,
     })
@@ -200,7 +240,7 @@ watch(searchQuery, () => {
   debouncedLoadUsers()
 })
 
-watch(roleFilter, () => {
+watch([roleFilter, officeLoginFilter, teamFilter], () => {
   loadUsers(true, true)
 })
 
@@ -443,7 +483,7 @@ function canDeleteUser(u: AttendanceUser) {
       >
         <VTextField
           v-model="searchQuery"
-          placeholder="Search accounts..."
+          placeholder="Search username, name or email..."
           prepend-inner-icon="ri-search-line"
           density="compact"
           hide-details
@@ -460,6 +500,32 @@ function canDeleteUser(u: AttendanceUser) {
           v-model="roleFilter"
           :items="roleFilterItems"
           label="Role"
+          density="compact"
+          hide-details
+        />
+      </VCol>
+      <VCol
+        cols="12"
+        sm="6"
+        md="3"
+      >
+        <VSelect
+          v-model="officeLoginFilter"
+          :items="officeLoginFilterItems"
+          label="Office login"
+          density="compact"
+          hide-details
+        />
+      </VCol>
+      <VCol
+        cols="12"
+        sm="6"
+        md="3"
+      >
+        <VSelect
+          v-model="teamFilter"
+          :items="teamFilterItems"
+          :label="t('Location')"
           density="compact"
           hide-details
         />
@@ -531,6 +597,7 @@ function canDeleteUser(u: AttendanceUser) {
               <th>Full Name</th>
               <th>Email</th>
               <th>Role</th>
+              <th>{{ t('Location') }}</th>
               <th v-if="showStaffLink">
                 Linked staff
               </th>
@@ -567,6 +634,7 @@ function canDeleteUser(u: AttendanceUser) {
                   HR
                 </VChip>
               </td>
+              <td>{{ teamLabel(u) }}</td>
               <td
                 v-if="showStaffLink"
                 :class="{ 'text-medium-emphasis': !u.staff_unit_id }"
@@ -608,7 +676,7 @@ function canDeleteUser(u: AttendanceUser) {
             </tr>
             <tr v-if="users.length === 0 && !loading && !loadError">
               <td
-                :colspan="showStaffLink ? 7 : 6"
+                :colspan="showStaffLink ? 8 : 7"
                 class="text-center text-medium-emphasis py-6"
               >
                 <template v-if="showEmptyCreateCta">

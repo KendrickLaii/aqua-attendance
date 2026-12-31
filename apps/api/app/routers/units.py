@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.deps import DB, OfficeOnly
-from app.models.user import Role
+from app.models.user import Role, User
 from app.services.team_access import assigned_team_ids, require_team, team_filter
 from app.models.attendance import AttendanceEvent
 from app.models.course_enrollment import CourseEnrollment
@@ -82,6 +82,9 @@ def _unit_filters(
                 ilike_contains(Unit.code, search),
                 ilike_contains(Unit.full_name, search),
                 ilike_contains(Unit.english_name, search),
+                Unit.id.in_(
+                    select(StaffProfile.id).where(ilike_contains(StaffProfile.employee_id, search))
+                ),
             )
         )
     if attendance_status:
@@ -114,6 +117,8 @@ async def list_units(
     registered_location_id: uuid.UUID | None = None,
     scan_location_id: uuid.UUID | None = None,
     audit_grade_id: uuid.UUID | None = None,
+    entity_category: str | None = None,
+    staff_status: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
 ) -> list[UnitOut]:
@@ -127,6 +132,21 @@ async def list_units(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="employment_type must be part_time or full_time",
         )
+    if entity_category and entity_category not in {"pie", "non_pie"}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="entity_category must be pie or non_pie",
+        )
+    if staff_status and staff_status not in {
+        "missing_employee_id",
+        "pin_not_set",
+        "no_login",
+        "office_login_off",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="staff_status must be missing_employee_id, pin_not_set, no_login or office_login_off",
+        )
 
     clauses = _unit_filters(
         unit_type=unit_type,
@@ -139,6 +159,33 @@ async def list_units(
     )
     if audit_grade_id is not None:
         clauses.append(Unit.id.in_(select(StaffProfile.id).where(StaffProfile.audit_grade_id == audit_grade_id)))
+    if entity_category is not None:
+        clauses.append(
+            Unit.id.in_(select(StudentProfile.id).where(StudentProfile.entity_category == entity_category))
+        )
+    if staff_status == "missing_employee_id":
+        clauses.append(
+            Unit.id.in_(
+                select(StaffProfile.id).where(
+                    or_(StaffProfile.employee_id.is_(None), StaffProfile.employee_id == "")
+                )
+            )
+        )
+    elif staff_status == "pin_not_set":
+        clauses.append(Unit.id.in_(select(StaffProfile.id).where(StaffProfile.shift_pin_hash.is_(None))))
+    elif staff_status == "no_login":
+        clauses.append(
+            Unit.id.notin_(select(User.staff_unit_id).where(User.staff_unit_id.is_not(None)))
+        )
+    elif staff_status == "office_login_off":
+        clauses.append(
+            Unit.id.in_(
+                select(User.staff_unit_id).where(
+                    User.staff_unit_id.is_not(None),
+                    User.is_active.is_(False),
+                )
+            )
+        )
     if scan_location_id is not None:
         await require_team(db, _admin, scan_location_id)
     else:

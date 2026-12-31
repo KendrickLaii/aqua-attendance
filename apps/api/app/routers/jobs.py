@@ -74,6 +74,7 @@ async def list_jobs(
     response: Response,
     location_id: uuid.UUID | None = None,
     client_id: uuid.UUID | None = None,
+    entity_category: str | None = None,
     job_status: JobStatus | None = Query(default=None, alias="status"),
     search: str | None = None,
     page: int = Query(default=1, ge=1),
@@ -87,6 +88,10 @@ async def list_jobs(
         clauses.append(Job.location_id == location_id)
     if client_id is not None:
         clauses.append(Job.client_id == client_id)
+    if entity_category is not None:
+        if entity_category not in {"pie", "non_pie"}:
+            raise HTTPException(status_code=422, detail="entity_category must be pie or non_pie")
+        clauses.append(Job.entity_category == entity_category)
     if job_status is not None:
         clauses.append(Job.status == job_status)
     if search and search.strip():
