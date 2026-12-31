@@ -10,10 +10,11 @@
 | `CHANGELOG.md` | 版本歷史（Keep a Changelog，最新在上） |
 | `USER-UPDATES.md` | 用戶版更新公告（書面語、無技術細節，可直接貼 WhatsApp）。寫法見下面「用戶公告」 |
 | `docs/PROJECT-HANDBOOK.md` | 唯一詳細文件：架構、各功能規則、部署、運維、已知缺口（§5）、資料庫設計與 ER 圖（§10） |
+| `docs/DESIGN-GUIDE.md` | 設計提醒：下次加功能怎麼做、資料庫命名、模組怎麼組成 ERP。功能細節仍看手冊 |
 | `docs/archive/` | 舊工作紀錄，只讀，不再更新 |
 | `apps/*/README.md`、`deploy/README.md` | 只放該資料夾的常用指令，細節連去手冊 |
 
-不要在 `docs/` 新增其他文件；新內容寫進手冊對應章節。
+不要在 `docs/` 再新增其他文件。功能與運維寫進手冊；設計原則的教學提醒寫進 `docs/DESIGN-GUIDE.md`。
 
 ## 每次改動必須同步的文件
 

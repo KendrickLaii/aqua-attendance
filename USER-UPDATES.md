@@ -12,7 +12,116 @@
 
 # 未部署
 
-目前沒有待部署的更新。
+### Dashboard
+
+**CCTH** http://18.177.165.166/attendance/dashboard
+
+- 登入後不再顯示簽到人數、Full Log 和 Day-end checkout。
+- 改為顯示 Daily Timesheet、Approvals、Shifts 等待辦數量，並可直接進入相關頁面。
+- 右上角不再顯示不能用的搜尋和快捷鍵。
+
+### Shifts
+
+**CPA** http://35.73.36.116/attendance/shifts
+**CCTH** http://18.177.165.166/attendance/shifts
+**補習社** http://57.180.114.85/attendance/shifts
+
+- 頁頂不再一次列出全部更表模板，改為 Templates 數量，點進去可搜尋。
+- Add shift、格仔一撳選單和 Templates 都可搜尋模板。
+- Pending staff requests 可搜尋員工、日期或客戶。
+- 已排好的更表和已儲存的模板還在。
+
+### 員工更表
+
+**CPA** http://35.73.36.116/staff/shifts
+**CCTH** http://18.177.165.166/staff/shifts
+**補習社** http://57.180.114.85/staff/shifts
+
+- Request a shift 改為可搜尋的模板清單。
+- Shift Schedule 可搜尋同事姓名或編號。
+
+### User Management
+
+**CPA** http://35.73.36.116/attendance/users
+**CCTH** http://18.177.165.166/attendance/users
+**補習社** http://57.180.114.85/attendance/users
+
+- 可按 Office login 和 Team 篩選。
+- 搜尋可找到 email。
+- 列表多了 Team 欄。帳號資料還在。
+
+### Staff Management
+
+**CPA** http://35.73.36.116/attendance/staff
+**CCTH** http://18.177.165.166/attendance/staff
+
+- 可用 Employee ID 搜尋。
+- 可篩選未設 Employee ID、未設 PIN、沒有登入帳號、Office login 已關的人。
+
+### Client Management
+
+**CPA** http://35.73.36.116/attendance/clients
+**CCTH** http://18.177.165.166/attendance/clients
+
+- 可按 Entity Category 篩選。
+- 搜尋框改為搜尋客戶。已儲存的客戶資料還在。
+- 列表不再顯示 Employment 欄。
+
+### Approvals
+
+**CPA** http://35.73.36.116/attendance/job-management/review
+**CCTH** http://18.177.165.166/attendance/job-management/review
+
+- 可按 Team 和 Staff 篩選。
+
+### All Timesheets
+
+**CPA** http://35.73.36.116/attendance/job-management/all-lines
+**CCTH** http://18.177.165.166/attendance/job-management/all-lines
+
+- 可按 Team 和 AFRC Compliance Check 篩選。
+- Export Excel 會跟目前篩選一齊下載。
+
+### Engagement Master
+
+**CPA** http://35.73.36.116/attendance/job-management/jobs
+**CCTH** http://18.177.165.166/attendance/job-management/jobs
+
+- 可按 Client 和 Entity Category 篩選。
+
+### Audit Logs
+
+**CPA** http://35.73.36.116/attendance/audit-logs
+**CCTH** http://18.177.165.166/attendance/audit-logs
+**補習社** http://57.180.114.85/attendance/audit-logs
+
+- 搜尋會找全部紀錄，不再只找目前這一頁。
+
+### QR Codes
+
+**CPA** http://35.73.36.116/attendance/qr-codes
+**補習社** http://57.180.114.85/attendance/qr-codes
+
+- 改為分頁顯示。人數多時，其餘的人在下一頁。
+
+### Services
+
+**CPA** http://35.73.36.116/attendance/courses
+
+- 目錄可搜尋 Service 和 Line item。
+
+### Courses
+
+**補習社** http://57.180.114.85/attendance/courses
+
+- 目錄可搜尋 Course 和 Class。
+
+### Dashboard
+
+**CPA** http://35.73.36.116/attendance/dashboard
+**補習社** http://57.180.114.85/attendance/dashboard
+
+- 右上角不再顯示不能用的搜尋和快捷鍵。
 
 ---
 
@@ -80,6 +189,8 @@
 
 - 可以建立每個 Team 都用得到的 Shift template。
 - 各 Team 原有的 template 仍然只屬於該 Team。
+- CCTH 已加入 39 個共用請假 template。全日是 09:00–18:00，上午是 09:00–13:00，下午是 14:00–18:00。
+- Team JW 原有的 Sick Leave (Whole Day) 仍在。
 
 ### CCTH 側欄
 
@@ -88,6 +199,15 @@
 - 側欄不再顯示 QR Codes、Attendance Log、Summaries、Payroll、Services、Invoices、Credit Notes、Receipts。
 - 直接打開這些頁面會回到 Dashboard。
 - 已儲存的資料仍在。
+
+### Client Management
+
+**CCTH** http://18.177.165.166/attendance/clients
+
+- 已匯入 2069 個 Client，只寫入 Client Code 和 Client Name。
+- Registered location 和 Scan locations 都是 HR & Admin。Entity Category 是 Non-PIE。
+- 其他欄位留空，之後可以再補。
+- Excel 有一列沒有 Client Code，沒有匯入。
 
 ### 載入圖示
 
@@ -129,6 +249,10 @@
 - 說明改為員工 PIN 在員工紀錄，辦公室登入在 User Management。
 - 辦公室登入關掉的帳號顯示 office login off。
 - Active 會寫明停用後不能用 PIN 登入。
+- CCTH 已按 Manager List 重設 Primary Approver。同一 Team 的 Staff 會交給該 Team 名單上的其他人，不包括自己。
+- HR & Admin、Principal、ICD、Team Other 的 Primary Approver 已清空。
+- 已經提交的 Timesheet 審批人不變。
+- Kenneth Chan 不在 Staff 名單，Team D 的審批人只有 Conan Chan。
 
 ### User Management
 

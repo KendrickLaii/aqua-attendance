@@ -6,6 +6,12 @@
 
 ### 新增
 
+- **設計提醒**：新增 `docs/DESIGN-GUIDE.md`，整理下次加功能、資料庫命名、模組邊界和怎樣組成完整 ERP 的做法。
+
+- **列表篩選與搜尋**：User Management 可按辦公室登入和 Team 篩選，搜尋包括 email，列表顯示 Team。Staff Management 可搜 Employee ID，並篩選未設 Employee ID、未設 PIN、沒有登入帳號、辦公室登入已關。Client Management 可按 Entity Category 篩選。Approvals 可按 Team 和 Staff 篩選。All Timesheets 可按 Team 和 AFRC Compliance Check 篩選，匯出一併套用。Engagement Master 可按 Client 和 Entity Category 篩選。Audit Logs 搜尋改為全部分頁。QR Codes 改為分頁。Services 和 Courses 目錄可搜尋。
+- **更表模板清單**：管理員 Shifts、Add shift、格仔一撳選單、Templates 對話框和員工 Request a shift 改為可搜尋的單欄清單。員工頁 Shift Schedule 可搜尋員工。Pending staff requests 可搜尋。
+- **CCTH Dashboard**：關掉出勤頁時，Dashboard 改顯示工時和更表總覽，不再顯示簽到人數、Full Log 和 Day-end checkout。
+
 - **共用更表模板**（Migration **072**）：`shift_templates.location_id` 可空。空白模板每個 Team 都看得到。只有 superadmin 可以新增、修改或刪除共用模板。
 - **All Timesheets 刪除**：superadmin 可刪除一行工時。歷史仍保留。
 - **CCTH 隱藏出勤與帳單頁**：`OFFICE_SCAN_BILLING_ENABLED=false` 時，側欄不顯示 QR Codes、Attendance Log、Summaries、Payroll、Services、Invoices、Credit Notes、Receipts。直接開這些網址會回到 Dashboard。
@@ -32,6 +38,8 @@
 
 ### 修正
 
+- **導覽列**：拿走模板搜尋和快捷鍵，避免點進去被導回 Dashboard。
+- **列表分頁**：跨來源時瀏覽器可以讀到總筆數，QR Codes 和其他列表才能翻到下一頁。
 - **E.CPA debit note**：右上角地址、電話和傳真改跟 Information for Remittance 同一字級。ABC 列印不變。
 - **PIN 只顯示一次**：關閉 Staff 表單後再打開同一位員工，不再顯示剛才產生的 PIN。
 - **員工 PIN 登入限流**：改按登入編號計算，同一來源用 `LOGIN_SHARED_RATE_LIMIT`，同一辦公室的同事不再互相卡住。
@@ -65,6 +73,7 @@
 
 ### 部署
 
+- CCTH（`18.177.165.166`）匯入 2069 個 Client，登記 Team 和 Scan locations 都是 HR & Admin，Entity Category 為 Non-PIE；略過沒有 Client Code 的一列。同時建立 39 個共用請假 Shift template，並按 Manager List 重設 Primary Approver。Kenneth Chan 不在 Staff 名單，Team D 審批人只有 Conan Chan。更新前備份 `attendance_20261231_103916.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-173238c`。上線 Login access、共用更表模板、AFRC Pass 規則，以及 CCTH 隱藏出勤與帳單頁。CCTH 辦公室登入改為 Manager List、David Yim、TL Kwong、Jenny Chan 和系統帳號；Director 改為 admin，Sarah Sze 改回 user。更新前備份 `attendance_20261231_102604.sql.gz`、`attendance_20261231_102718.sql.gz`、`attendance_20261231_102804.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-f377390`，上線角色與職級篩選。更新前備份 `attendance_20261230_171548.sql.gz`、`attendance_20261230_171640.sql.gz`、`attendance_20261230_171713.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-e2b3569`。CPA 和 CCTH 的員工登入改用 Employee ID，員工頁加入 Job Management；CCTH 81 位 Staff 的 Employee ID 補上電郵 @ 前面的部分。更新前備份 `attendance_20261230_163924.sql.gz`、`attendance_20261230_164028.sql.gz`、`attendance_20261230_164107.sql.gz`。
