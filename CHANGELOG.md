@@ -74,6 +74,7 @@
 
 ### 部署
 
+- CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-bdc0d0b`，上線列表篩選與搜尋、可搜尋的更表模板清單，以及 CCTH 工時 Dashboard。更新前備份 `attendance_20261231_190250.sql.gz`、`attendance_20261231_190335.sql.gz`、`attendance_20261231_190404.sql.gz`。
 - CCTH（`18.177.165.166`）匯入 2069 個 Client，登記 Team 和 Scan locations 都是 HR & Admin，Entity Category 為 Non-PIE；略過沒有 Client Code 的一列。同時建立 39 個共用請假 Shift template，並按 Manager List 重設 Primary Approver。Kenneth Chan 不在 Staff 名單，Team D 審批人只有 Conan Chan。更新前備份 `attendance_20261231_103916.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-173238c`。上線 Login access、共用更表模板、AFRC Pass 規則，以及 CCTH 隱藏出勤與帳單頁。CCTH 辦公室登入改為 Manager List、David Yim、TL Kwong、Jenny Chan 和系統帳號；Director 改為 admin，Sarah Sze 改回 user。更新前備份 `attendance_20261231_102604.sql.gz`、`attendance_20261231_102718.sql.gz`、`attendance_20261231_102804.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-f377390`，上線角色與職級篩選。更新前備份 `attendance_20261230_171548.sql.gz`、`attendance_20261230_171640.sql.gz`、`attendance_20261230_171713.sql.gz`。
