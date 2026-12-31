@@ -9,6 +9,7 @@ import {
 import HelpBubble from '@/components/attendance/HelpBubble.vue'
 import ShiftTimeField from '@/components/attendance/shifts/ShiftTimeField.vue'
 import { useBranding } from '@/composables/useBranding'
+import { useAttendanceAuthStore } from '@/stores/useAttendanceAuthStore'
 import { formatApiError } from '@/utils/formatApiDetail'
 import { SHIFT_COLORS, hhmm, normalizeHhmm, timeToMinutes } from '@/utils/shiftDisplay'
 import { SHIFT_TEMPLATES_DIALOG_HINT } from '@/utils/shiftStaffCopy'
@@ -25,15 +26,21 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useBranding()
+const authStore = useAttendanceAuthStore()
 const saving = ref(false)
 const error = ref('')
 const editingId = ref<string | null>(null)
 const deleteTarget = ref<ShiftTemplate | null>(null)
 const deleting = ref(false)
 const deleteError = ref('')
+const allTeams = ref(false)
 
 const emptyForm = () => ({ name: '', start_time: '09:00', end_time: '13:00', color: SHIFT_COLORS[0] as string })
 const form = reactive(emptyForm())
+
+function canManage(template: ShiftTemplate) {
+  return Boolean(template.location_id) || authStore.isSuperAdmin
+}
 
 const startHhmm = computed(() => normalizeHhmm(form.start_time))
 const endHhmm = computed(() => normalizeHhmm(form.end_time))
@@ -41,7 +48,8 @@ const endHhmm = computed(() => normalizeHhmm(form.end_time))
 const canSave = computed(() =>
   form.name.trim().length > 0
   && Boolean(startHhmm.value && endHhmm.value)
-  && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!),
+  && timeToMinutes(endHhmm.value!) > timeToMinutes(startHhmm.value!)
+  && (Boolean(editingId.value) || Boolean(props.locationId) || allTeams.value),
 )
 
 watch(() => props.modelValue, open => {
@@ -52,12 +60,16 @@ watch(() => props.modelValue, open => {
 function resetForm() {
   editingId.value = null
   error.value = ''
+  allTeams.value = false
   Object.assign(form, emptyForm())
 }
 
 function edit(template: ShiftTemplate) {
+  if (!canManage(template))
+    return
   editingId.value = template.id
   error.value = ''
+  allTeams.value = !template.location_id
   Object.assign(form, { name: template.name, start_time: hhmm(template.start_time), end_time: hhmm(template.end_time), color: template.color })
 }
 
@@ -75,10 +87,16 @@ async function save() {
   }
 
   try {
-    if (editingId.value)
+    if (editingId.value) {
       await updateShiftTemplate(editingId.value, payload)
-    else
-      await createShiftTemplate({ ...payload, location_id: props.locationId ?? undefined, sort_order: props.templates.length })
+    }
+    else {
+      await createShiftTemplate({
+        ...payload,
+        location_id: allTeams.value ? null : props.locationId,
+        sort_order: props.templates.length,
+      })
+    }
     resetForm()
     emit('changed')
   }
@@ -124,7 +142,7 @@ async function confirmDelete() {
       </VCardTitle>
       <VCardText>
         <p
-          v-if="!locationId"
+          v-if="!locationId && !authStore.isSuperAdmin"
           class="text-body-2 text-medium-emphasis mb-4"
         >
           Select a {{ t('location') }} on the shift board first. Templates belong to that {{ t('location') }} only.
@@ -147,8 +165,16 @@ async function confirmDelete() {
               />
             </template>
             <VListItemTitle>{{ t.name }}</VListItemTitle>
-            <VListItemSubtitle>{{ hhmm(t.start_time) }}–{{ hhmm(t.end_time) }}</VListItemSubtitle>
-            <template #append>
+            <VListItemSubtitle>
+              {{ hhmm(t.start_time) }}–{{ hhmm(t.end_time) }}
+              <template v-if="!t.location_id">
+                · All teams
+              </template>
+            </VListItemSubtitle>
+            <template
+              v-if="canManage(t)"
+              #append
+            >
               <IconBtn
                 size="small"
                 aria-label="Edit template"
@@ -186,6 +212,17 @@ async function confirmDelete() {
           {{ error }}
         </VAlert>
         <VRow>
+          <VCol
+            v-if="authStore.isSuperAdmin && !editingId"
+            cols="12"
+          >
+            <VCheckbox
+              v-model="allTeams"
+              label="All teams"
+              density="compact"
+              hide-details
+            />
+          </VCol>
           <VCol cols="12">
             <VTextField
               v-model="form.name"

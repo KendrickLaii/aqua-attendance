@@ -95,7 +95,7 @@ async def staff_login(request: Request, response: Response, body: StaffShiftLogi
     ):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     if not unit.is_active or unit.status != UnitStatus.active.value:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff record is inactive")
 
     token = create_staff_shift_token(str(unit.id))
     set_staff_shift_cookie(response, token, request=request)
@@ -118,7 +118,7 @@ async def staff_me(staff: CurrentStaff, db: DB) -> StaffShiftMe:
 async def _staff_me(db: DB, staff: Unit, profile: StaffProfile | None) -> StaffShiftMe:
     linked = None
     if uses_employee_id() and settings.JOB_MANAGEMENT_ENABLED:
-        linked = await db.scalar(select(User.id).where(User.staff_unit_id == staff.id, User.is_active.is_(True)))
+        linked = await db.scalar(select(User.id).where(User.staff_unit_id == staff.id))
     return StaffShiftMe(
         id=staff.id,
         code=staff.code,
@@ -135,7 +135,8 @@ async def staff_templates(staff: CurrentStaff, db: DB) -> list[ShiftTemplate]:
 
     ids = await allowed_location_ids(db, staff)
     query = select(ShiftTemplate).order_by(ShiftTemplate.sort_order, ShiftTemplate.start_time, ShiftTemplate.name)
-    query = query.where(ShiftTemplate.location_id.in_(ids) if ids else false())
+    team_templates = ShiftTemplate.location_id.in_(ids) if ids else false()
+    query = query.where(or_(ShiftTemplate.location_id.is_(None), team_templates))
     result = await db.execute(query)
     return list(result.scalars().all())
 

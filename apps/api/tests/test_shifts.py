@@ -3,6 +3,8 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from tests.conftest import _insert_test_user
+
 pytestmark = pytest.mark.asyncio
 
 MONDAY = "2026-09-28"
@@ -269,6 +271,42 @@ async def test_shift_client_must_belong_to_the_team(
     )
     assert cleared.status_code == 200, cleared.text
     assert cleared.json()["client_unit_id"] is None
+
+
+async def test_shared_template_is_listed_for_every_team(
+    client: AsyncClient, admin_token: str, sample_location: dict, sample_location_b: dict,
+):
+    uname = f"gm_{uuid.uuid4().hex[:8]}"
+    await _insert_test_user(username=uname, email=f"{uname}@test.com", role="superadmin")
+    gm = (await client.post("/api/auth/login", json={"username": uname, "password": "admin123"})).json()["access_token"]
+
+    denied = await client.post(
+        "/api/shift-templates",
+        json={"name": "Annual Leave", "start_time": "09:00", "end_time": "18:00", "color": "#4CAF50"},
+        headers=_auth(admin_token),
+    )
+    assert denied.status_code == 403
+
+    created = await client.post(
+        "/api/shift-templates",
+        json={"name": "Annual Leave", "start_time": "09:00", "end_time": "18:00", "color": "#4CAF50"},
+        headers=_auth(gm),
+    )
+    assert created.status_code == 201, created.text
+    shared = created.json()
+    assert shared["location_id"] is None
+
+    for location_id in (sample_location["id"], sample_location_b["id"]):
+        listed = await client.get(
+            "/api/shift-templates", params={"location_id": location_id}, headers=_auth(gm),
+        )
+        assert listed.status_code == 200
+        assert shared["id"] in [row["id"] for row in listed.json()]
+
+    blocked = await client.patch(
+        f"/api/shift-templates/{shared['id']}", json={"color": "#9C27B0"}, headers=_auth(admin_token),
+    )
+    assert blocked.status_code == 403
 
 
 async def test_copy_week_requires_mondays(client: AsyncClient, admin_token: str):

@@ -2,7 +2,7 @@ import uuid
 from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.deps import AdminOnly, DB
 from app.services.team_access import assigned_team_ids, require_team, team_filter
@@ -71,11 +71,11 @@ async def list_shift_templates(
     query = select(ShiftTemplate).order_by(ShiftTemplate.sort_order, ShiftTemplate.start_time, ShiftTemplate.name)
     if location_id is not None:
         await require_team(db, _admin, location_id)
-        query = query.where(ShiftTemplate.location_id == location_id)
+        query = query.where(or_(ShiftTemplate.location_id == location_id, ShiftTemplate.location_id.is_(None)))
     else:
         limited = team_filter(ShiftTemplate.location_id, await assigned_team_ids(db, _admin))
         if limited is not None:
-            query = query.where(limited)
+            query = query.where(or_(limited, ShiftTemplate.location_id.is_(None)))
     result = await db.execute(query)
     return list(result.scalars().all())
 
