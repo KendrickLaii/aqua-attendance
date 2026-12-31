@@ -834,6 +834,7 @@ export function buildDebitNotePrintHtml(data: TuitionInvoicePrintData): string {
     .sheet.ecpa .letterhead-text {
       text-align: right;
       margin-left: auto;
+      font-size: 9pt;
     }
     .sheet.abc .letterhead-rule {
       height: 2.8mm;
