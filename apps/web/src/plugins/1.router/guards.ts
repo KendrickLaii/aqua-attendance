@@ -84,6 +84,21 @@ export const setupGuards = (router: _RouterTyped<RouteNamedMap & { [key: string]
           return { name: 'attendance-dashboard' }
       }
 
+      if (loggedIn && (
+        to.path.startsWith('/attendance/qr-codes')
+        || to.path.startsWith('/attendance/log')
+        || to.path.startsWith('/attendance/summaries')
+        || to.path.startsWith('/attendance/payroll')
+        || to.path.startsWith('/attendance/courses')
+        || to.path.startsWith('/attendance/invoices')
+        || to.path.startsWith('/attendance/credit-notes')
+        || to.path.startsWith('/attendance/receipts')
+      )) {
+        await loadFeatureFlags()
+        if (!featureFlags.value.officeScanBilling)
+          return { name: 'attendance-dashboard' }
+      }
+
       // Brand-hidden routes: blocked pages redirect to the dashboard
       if (loggedIn && routeName) {
         await loadBranding()

@@ -108,6 +108,10 @@ class Settings(BaseSettings):
     # CPA audit timesheets (Job Management sidebar group)
     JOB_MANAGEMENT_ENABLED: bool = False
 
+    # QR, attendance, summaries, payroll, services, invoices, credit notes, receipts.
+    # CCTH turns this off. CPA and the tuition centre leave it on.
+    OFFICE_SCAN_BILLING_ENABLED: bool = True
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",

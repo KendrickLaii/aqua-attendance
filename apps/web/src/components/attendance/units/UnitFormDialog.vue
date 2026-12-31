@@ -135,6 +135,17 @@ const contactPhoneLabel = computed(() => (isCpa.value ? 'Contact person phone' :
 const { featureFlags } = useFeatureFlags()
 const showJobFields = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'staff')
 const showClientListing = computed(() => isCpa.value && featureFlags.value.jobManagement && form.unit_type === 'student')
+const activeSwitchLabel = computed(() => {
+  if (form.unit_type === 'staff') {
+    return featureFlags.value.officeScanBilling
+      ? 'Active (can sign in with PIN, scan QR, and appear in attendance)'
+      : 'Active (can sign in with PIN)'
+  }
+
+  return featureFlags.value.officeScanBilling
+    ? 'Active (can scan QR and appear in attendance)'
+    : 'Active'
+})
 const savedEmployeeId = computed(() => props.editingUnit?.staff_profile?.employee_id?.trim() ?? '')
 const needsEmployeeId = computed(() => isCpa.value && !!props.editingUnit && !savedEmployeeId.value)
 
@@ -944,6 +955,7 @@ async function handleSave() {
             {{ pinHint }}
           </span>
           <VCheckbox
+            v-if="featureFlags.officeScanBilling"
             v-model="form.staff_profile.can_take_attendance"
             label="Can take attendance (mobile scanner)"
             hide-details
@@ -996,7 +1008,7 @@ async function handleSave() {
               v-model="form.staff_profile.employee_id"
               label="Employee ID"
               maxlength="100"
-              :hint="isCpa ? 'Staff sign in with this and their PIN' : undefined"
+              :hint="isCpa ? 'Staff PIN sign-in uses this Employee ID' : undefined"
               :persistent-hint="isCpa"
             />
           </VCol>
@@ -1189,7 +1201,7 @@ async function handleSave() {
 
       <VSwitch
         v-model="form.is_active"
-        label="Active (can scan QR and appear in attendance)"
+        :label="activeSwitchLabel"
         class="mt-1"
       />
     </VForm>

@@ -183,6 +183,7 @@ async def features() -> dict:
     return {
         "inventory": settings.INVENTORY_ENABLED,
         "job_management": settings.JOB_MANAGEMENT_ENABLED,
+        "office_scan_billing": settings.OFFICE_SCAN_BILLING_ENABLED,
     }
 
 

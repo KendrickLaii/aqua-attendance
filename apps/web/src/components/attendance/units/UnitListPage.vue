@@ -24,6 +24,7 @@ const showClientListing = computed(() => props.fixedType === 'student' && brand.
 
 const showEmployeeId = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa')
 const showLoginLinks = computed(() => props.fixedType === 'staff' && brand.value.key === 'cpa' && featureFlags.value.jobManagement)
+const showAttendanceUi = computed(() => featureFlags.value.officeScanBilling)
 const loginLinks = ref<Map<string, StaffLoginLink> | null>(null)
 
 async function loadLoginLinks() {
@@ -431,8 +432,11 @@ function rowStatusChip(p: Unit) {
           v-if="showLoginLinks"
           class="text-body-2 text-medium-emphasis"
         >
-          Staff records hold each person's details. To let them sign in, link a login account in
-          <RouterLink :to="{ name: 'attendance-users' }">User Management</RouterLink>.
+          Staff records hold each person's details and staff PIN. Link a login account in
+          <RouterLink :to="{ name: 'attendance-users' }">
+            User Management
+          </RouterLink>
+          for office sign-in, timesheets, and approvals.
         </div>
       </VCol>
       <VCol
@@ -441,6 +445,7 @@ function rowStatusChip(p: Unit) {
         class="d-flex flex-wrap justify-sm-end gap-2"
       >
         <VBtn
+          v-if="showAttendanceUi"
           variant="outlined"
           color="primary"
           prepend-icon="ri-qr-code-line"
@@ -536,6 +541,7 @@ function rowStatusChip(p: Unit) {
         />
       </VCol>
       <VCol
+        v-if="showAttendanceUi"
         cols="12"
         sm="4"
         md="3"
@@ -645,7 +651,10 @@ function rowStatusChip(p: Unit) {
               <th width="90">
                 Status
               </th>
-              <th width="180">
+              <th
+                v-if="showAttendanceUi"
+                width="180"
+              >
                 Last check-in / out
               </th>
               <th
@@ -694,7 +703,7 @@ function rowStatusChip(p: Unit) {
                     Not set
                   </div>
                   <div class="text-caption">
-                    Cannot sign in
+                    Cannot use staff PIN
                   </div>
                 </div>
                 <span
@@ -711,13 +720,13 @@ function rowStatusChip(p: Unit) {
                     {{ loginLinks.get(p.id)?.username }}
                   </div>
                   <div class="text-caption text-medium-emphasis">
-                    {{ loginLinks.get(p.id)?.role }}{{ loginLinks.get(p.id)?.is_hr_reviewer ? ' · HR' : '' }}{{ loginLinks.get(p.id)?.is_active ? '' : ' · disabled' }}
+                    {{ loginLinks.get(p.id)?.role }}{{ loginLinks.get(p.id)?.is_hr_reviewer ? ' · HR' : '' }}{{ loginLinks.get(p.id)?.is_active ? '' : ' · office login off' }}
                   </div>
                 </template>
                 <span
                   v-else
                   class="text-medium-emphasis"
-                >No login</span>
+                >No login account</span>
               </td>
               <td>
                 <VChip
@@ -749,7 +758,7 @@ function rowStatusChip(p: Unit) {
                   {{ rowStatusChip(p).label }}
                 </VChip>
               </td>
-              <td>
+              <td v-if="showAttendanceUi">
                 <div
                   class="text-caption"
                   :class="p.last_event_at && p.attendance_status === 'checked_in' ? 'text-success' : 'text-medium-emphasis'"
@@ -766,6 +775,7 @@ function rowStatusChip(p: Unit) {
               <td class="col-actions">
                 <div class="d-flex flex-nowrap align-center">
                   <VBtn
+                    v-if="showAttendanceUi"
                     icon
                     size="small"
                     variant="text"
@@ -778,6 +788,7 @@ function rowStatusChip(p: Unit) {
                     <VIcon icon="ri-qr-code-line" />
                   </VBtn>
                   <VBtn
+                    v-if="showAttendanceUi"
                     icon
                     size="small"
                     variant="text"
@@ -814,7 +825,7 @@ function rowStatusChip(p: Unit) {
             </tr>
             <tr v-if="units.length === 0 && !loading">
               <td
-                :colspan="(showLoginLinks ? 11 : 8) + (showEmployeeId ? 1 : 0)"
+                :colspan="(showLoginLinks ? 11 : 8) + (showEmployeeId ? 1 : 0) - (showAttendanceUi ? 0 : 1)"
                 class="text-center text-medium-emphasis py-6"
               >
                 <div class="mb-3">

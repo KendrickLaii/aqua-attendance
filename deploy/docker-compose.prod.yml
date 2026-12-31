@@ -43,6 +43,7 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       INVENTORY_ENABLED: ${INVENTORY_ENABLED:-false}
       JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}
+      OFFICE_SCAN_BILLING_ENABLED: ${OFFICE_SCAN_BILLING_ENABLED:-true}
       APP_BRAND: ${APP_BRAND:-aqua}
       UPLOAD_DIR: /data/uploads
       PYTHONPATH: /app

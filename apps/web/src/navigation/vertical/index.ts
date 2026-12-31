@@ -36,7 +36,19 @@ function collectRouteNames(
 export interface NavFeatureFlags {
   inventory: boolean
   jobManagement: boolean
+  officeScanBilling: boolean
 }
+
+const OFFICE_SCAN_BILLING_ROUTES = [
+  'attendance-qr-codes',
+  'attendance-log',
+  'attendance-summaries',
+  'attendance-payroll',
+  'attendance-courses',
+  'attendance-invoices',
+  'attendance-credit-notes',
+  'attendance-receipts',
+]
 
 function navTargetStartsWith(to: unknown, prefix: string): boolean {
   if (typeof to === 'string')
@@ -76,6 +88,12 @@ export function filterNavByFeatures(
 
   if (!flags.jobManagement)
     result = result.filter(item => !itemOrDescendantStartsWith(item as { to?: unknown; children?: unknown[] }, 'attendance-job-management'))
+
+  if (!flags.officeScanBilling) {
+    result = result.filter(item =>
+      !OFFICE_SCAN_BILLING_ROUTES.some(route =>
+        itemOrDescendantStartsWith(item as { to?: unknown; children?: unknown[] }, route)))
+  }
 
   if (hiddenRoutes.length) {
     result = result.filter(item =>
