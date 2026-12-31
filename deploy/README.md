@@ -76,12 +76,17 @@ cd deploy/
 - 開嘅方法：`.env` 設 `INVENTORY_ENABLED=true` + compose 檔有嗰行 env。**注意**：測試機和正式機的 `deploy/` 部署方式唔同——測試機（`Ubuntu-testing-deploy`）係 git clone（`~/juku-attendance`），用 `git pull` 更新 compose；CPA、CCTH、補習社係手工複製（`~/aqua-attendance/deploy`），`update.sh` 只 pull images，唔會更新 compose——舊版 compose 要手加 `INVENTORY_ENABLED: ${INVENTORY_ENABLED:-false}` 呢行先 work。
 - 現況（2026-12-03）：`Ubuntu-testing-deploy` 已改拉 `aqua-erp-suite` image。CPA、CCTH 同補習社拉本 repo `:main`，`INVENTORY_ENABLED` 預設 `false`。
 - 關嗰陣：`/api/inventory/*` 全部 404；web 側欄冇 Inventory 群組。
-- 驗證：`curl -s http://localhost/api/features` → `{"inventory":true|false,"job_management":true|false}`（或者瀏覽器開 `<site>/api/features`）。
+- 驗證：`curl -s http://localhost/api/features` → `{"inventory":true|false,"job_management":true|false,"office_scan_billing":true|false}`（或者瀏覽器開 `<site>/api/features`）。
 
 ### `JOB_MANAGEMENT_ENABLED`（Job Management，CPA 工時）
 
 - 在 CPA（`35.73.36.116`）和 CCTH（`18.177.165.166`）開。補習社不設，品牌 `aqua` 亦會隱藏側欄。
 - 開的方法：`.env` 設 `JOB_MANAGEMENT_ENABLED=true`，並在伺服器的 `docker-compose.prod.yml` 的 `api.environment` 手動加 `JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}`（手工複製的 compose 不會自動更新）。細節見手冊 §1.16。
+
+### `OFFICE_SCAN_BILLING_ENABLED`（出勤與帳單頁）
+
+- 預設開。CCTH 設 `false`，側欄隱藏 QR Codes、Attendance Log、Summaries、Payroll、Services、Invoices、Credit Notes、Receipts。
+- 關的方法：`.env` 設 `OFFICE_SCAN_BILLING_ENABLED=false`，並在伺服器的 `docker-compose.prod.yml` 的 `api.environment` 手動加 `OFFICE_SCAN_BILLING_ENABLED: ${OFFICE_SCAN_BILLING_ENABLED:-true}`。
 
 ## 檔案說明
 

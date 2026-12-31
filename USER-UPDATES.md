@@ -20,7 +20,115 @@
 - E.CPA 列印右上角的地址和電話，改跟左下角 Information for Remittance 同一字體大小。
 - ABC 和 DRJ 的列印不變。已儲存的發票資料還在。
 
-> 部署後把 30/12/2026 HR Review 的「可以按週、Team、Staff 和狀態篩選。」刪除，只留「Not submitted 列出該週未提交的人。」
+### Daily Timesheet
+
+**CPA** http://35.73.36.116/attendance/job-management/my-timesheet
+**CCTH** http://18.177.165.166/attendance/job-management/my-timesheet
+
+- AFRC Compliance Check 要等 Status 是 Approved，而且 HR 是 Verified，才會顯示 Pass。
+- 尚未完成審批或 HR 覆核時，顯示 Pending。
+- 有警示時，仍然顯示警示。
+
+### Approvals
+
+**CPA** http://35.73.36.116/attendance/job-management/review
+**CCTH** http://18.177.165.166/attendance/job-management/review
+
+- AFRC Compliance Check 要等 Status 是 Approved，而且 HR 是 Verified，才會顯示 Pass。
+- 尚未完成審批或 HR 覆核時，顯示 Pending。
+- 有警示時，仍然顯示警示。
+
+### All Timesheets
+
+**CPA** http://35.73.36.116/attendance/job-management/all-lines
+**CCTH** http://18.177.165.166/attendance/job-management/all-lines
+
+- AFRC Compliance Check 要等 Status 是 Approved，而且 HR 是 Verified，才會顯示 Pass。
+- 尚未完成審批或 HR 覆核時，顯示 Pending。
+- 有警示時，仍然顯示警示。
+- Export Excel 的 AFRC Compliance Check 用同一規則。
+- Superadmin 可以刪除一行工時。刪除前會先確認。刪除後該行不再出現在列表，歷史仍可查看。
+
+### Summary Dashboard
+
+**CPA** http://35.73.36.116/attendance/job-management/dashboard
+**CCTH** http://18.177.165.166/attendance/job-management/dashboard
+
+- 有警示的工時仍然列在 AFRC Alerts。
+
+### Shifts
+
+**CPA** http://35.73.36.116/attendance/shifts
+**CCTH** http://18.177.165.166/attendance/shifts
+**補習社** http://57.180.114.85/attendance/shifts
+
+- 可以建立每個 Team 都用得到的 Shift template。
+- 各 Team 原有的 template 仍然只屬於該 Team。
+
+### CCTH 側欄
+
+**CCTH** http://18.177.165.166/attendance/dashboard
+
+- 側欄不再顯示 QR Codes、Attendance Log、Summaries、Payroll、Services、Invoices、Credit Notes、Receipts。
+- 直接打開這些頁面會回到 Dashboard。
+- 已儲存的資料仍在。
+
+### 載入圖示
+
+**CPA** http://35.73.36.116
+**CCTH** http://18.177.165.166
+
+- 打開網站時，分頁圖示顯示 E。
+
+### User Management
+
+**CPA** http://35.73.36.116/attendance/users
+**CCTH** http://18.177.165.166/attendance/users
+**補習社** http://57.180.114.85/attendance/users
+
+- 關掉 Login access enabled 後，該帳號不能再用 Username 和 Password 登入辦公室頁面。
+- 已連結的員工仍可用 Employee ID 或 Staff code 加 PIN 登入員工頁，申請更表和填工時。
+- 要審批工時的人，仍須保持 Login access enabled 開啟。
+- 列表 Office login 欄顯示 On 或 Off。
+- 說明改為辦公室登入與員工 PIN 分開。
+
+### 登入說明
+
+**CPA** http://35.73.36.116/attendance/login
+**CCTH** http://18.177.165.166/attendance/login
+**補習社** http://57.180.114.85/attendance/login
+
+- 辦公室登入頁寫明這是 Username 和 Password。
+- 員工請用 Staff shift login，以 Employee ID 或 Staff code 加 PIN 登入。
+- 辦公室登入關掉後，該頁會提示改用員工 PIN 登入。
+
+### Staff shift login
+
+**CPA** http://35.73.36.116/staff/shifts
+**CCTH** http://18.177.165.166/staff/shifts
+**補習社** http://57.180.114.85/staff/shifts
+
+- 登入頁標題改為 Staff sign in。
+- 返回按鈕改為 Office sign in。
+- 說明改為員工 PIN 登入，辦公室登入關掉仍可使用。
+
+### Staff Management
+
+**CPA** http://35.73.36.116/attendance/staff
+**CCTH** http://18.177.165.166/attendance/staff
+**補習社** http://57.180.114.85/attendance/staff
+
+- 說明改為員工 PIN 在員工紀錄，辦公室登入在 User Management。
+- 辦公室登入關掉的帳號顯示 office login off。
+- Active 會寫明停用後不能用 PIN 登入。
+
+---
+
+# 已部署
+
+## 31/12/2026
+
+更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
 ### Approvals
 
@@ -60,6 +168,12 @@
 
 - 列表新增 Firm Grade 篩選。
 - 打開 Primary Approver 選單後，可以按 Team 和 Firm Grade 篩選。已選的審批人不受影響。
+- 要先填好並儲存 Employee ID，才可以 Generate shift PIN 或 Reset shift PIN。
+- 已有 PIN 但未填 Employee ID 的 Staff 暫時不能登入，補填並儲存後即可用原來的 PIN 登入。
+- 列表新增 Employee ID 欄，未填的人顯示 Not set。已有 PIN 但未填的人，列表和表單都會顯示警告。
+- 產生 PIN 時會一併顯示 Employee ID，方便交給 Staff。
+- 兩位 Staff 不能使用相同的 Employee ID，只差大小寫也不可以。
+- CCTH 未填 Employee ID 的 Staff，已補上電郵 @ 前面的部分。
 
 ### User Management
 
@@ -69,14 +183,6 @@
 
 - superadmin 可以按 superadmin、admin 或 user 篩選帳號。
 - CPA 和 CCTH 另可篩選 HR reviewer。
-
----
-
-# 已部署
-
-## 31/12/2026
-
-更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
 
 ### Staff shift login
 
@@ -92,18 +198,6 @@
 - 同一辦公室多位 Staff 同時登入，不會再互相影響。
 - 手機 App 的 Staff 登入同樣改用 Employee ID。
 
-### Staff Management
-
-**CPA** http://35.73.36.116/attendance/staff
-**CCTH** http://18.177.165.166/attendance/staff
-
-- 要先填好並儲存 Employee ID，才可以 Generate shift PIN 或 Reset shift PIN。
-- 已有 PIN 但未填 Employee ID 的 Staff 暫時不能登入，補填並儲存後即可用原來的 PIN 登入。
-- 列表新增 Employee ID 欄，未填的人顯示 Not set。已有 PIN 但未填的人，列表和表單都會顯示警告。
-- 產生 PIN 時會一併顯示 Employee ID，方便交給 Staff。
-- 兩位 Staff 不能使用相同的 Employee ID，只差大小寫也不可以。
-- CCTH 未填 Employee ID 的 Staff，已補上電郵 @ 前面的部分。
-
 ## 30/12/2026
 
 更新後請按 Ctrl+F5 強制重新整理一次，再繼續使用。頁面若仍是更新前的版本，儲存可能失敗。
@@ -114,7 +208,7 @@
 **CCTH** http://18.177.165.166/attendance/job-management/hr-review
 
 - Job Management 新增 HR Review，每位 Staff 每週一行，可以一次過 Verify 多位 Staff，也可以展開逐行處理。
-- 可以按週、Team、Staff 和狀態篩選。Not submitted 列出該週未提交的人。
+- Not submitted 列出該週未提交的人。
 - 只有已批准的工時可以覆核。同一週還有未批准的工時，畫面會顯示剩下多少行。
 - Query 要寫原因。該行會退回給 Staff 修改，修改後要重新審批。
 - 只有獲授權的 HR 和 superadmin 看得到這一頁。一般 Admin 不能再做 HR 覆核。

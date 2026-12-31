@@ -6,6 +6,9 @@
 
 ### 新增
 
+- **共用更表模板**（Migration **072**）：`shift_templates.location_id` 可空。空白模板每個 Team 都看得到。只有 superadmin 可以新增、修改或刪除共用模板。
+- **All Timesheets 刪除**：superadmin 可刪除一行工時。歷史仍保留。
+- **CCTH 隱藏出勤與帳單頁**：`OFFICE_SCAN_BILLING_ENABLED=false` 時，側欄不顯示 QR Codes、Attendance Log、Summaries、Payroll、Services、Invoices、Credit Notes、Receipts。直接開這些網址會回到 Dashboard。
 - **角色與職級篩選**：Approvals、All Timesheets、Summary Dashboard 可按 Role on Engagement 和 Firm Grade 篩選（`role_id`、`audit_grade_id`，匯出和列印一併套用）；N/A 角色包括沒有角色的行。HR Review 和 Staff Management 可按目前的 Firm Grade 篩選。User Management 可按角色或 HR reviewer 篩選（`GET /api/users?is_hr_reviewer=`）。Primary Approver 選單內可按 Team 和 Firm Grade 篩選。
 - **員工頁 Job Management 導覽**：CPA 品牌且開啟 Job Management 時，`/staff/shifts` 左側（窄螢幕在上方）有 Job Management 和 Shift。內嵌 Policy Guide、Daily Timesheet、Summary Dashboard（`?view=`）。`TimesheetActor` 接受 Bearer staff token，以已連結帳號的一般員工身分處理，只限自己的工時及登記 Team 的 Job；未連結帳號回 403。
 - **多位 Primary Approver，可跨 Team**（Migration **071**，§5 #M29）：Staff 可設多位審批人，任何一位批准即可。已停用或沒有有效登入的審批人在提交時略過；Job 的經理或合夥人不能審時改交 Primary Approver。跨 Team 審批人只看得到交給自己的行，不能代填。舊的單一審批人自動轉入。選人元件 `StaffPicker` 分 This team／Other teams，顯示 Team 和職級，Engagement 表單共用。
@@ -17,6 +20,10 @@
 
 ### 變更
 
+- **Login access enabled**：關掉後只停辦公室 Username + Password 登入。已連結的員工仍可用 PIN 登入、申請更表，以及在員工頁填工時。審批人仍要開著辦公室登入。
+- **登入與員工文案**：辦公室登入、員工 PIN 登入、User Management、Staff Management、StaffPicker、Daily Timesheet、Policy Guide 和手機登入，改寫成辦公室登入與員工 PIN 分開。員工紀錄停用時，PIN 登入改回 Staff record is inactive。
+- **AFRC Compliance Check**：沒有警示時，Status 是 Approved 而且 HR 是 Verified 才顯示 Pass，否則顯示 Pending。有警示時仍顯示警示。Daily Timesheet、Approvals、All Timesheets 和 Export Excel 都用這條規則。
+- **CPA／CCTH 載入圖示**：預設分頁圖示改為 E。補習社在品牌載入後仍換成盈達。
 - **員工 PIN 登入改用 Employee ID**：`APP_BRAND=cpa` 時 `POST /api/staff-shifts/login` 只接受 Employee ID（不分大小寫），Web 和手機 App 的欄位名稱同步更新。Employee ID 不分大小寫重複回 409，未填時不能產生 PIN（422）。Staff 列表加 Employee ID 欄，表單常駐提示並警告有 PIN 但未填的人，產生 PIN 時一併顯示 Employee ID。補習社仍用 Code。
 - **HR 覆核權限**：移除 `PATCH /api/timesheets/review/{id}/hr`。Approvals 的 HR 欄改為只讀。Admin 不能修改 HR reviewer 帳號。
 - **工時報表分頁**：`GET /api/timesheets/report` 每頁 100 行，合計涵蓋全部行，取代 1000 行上限。舊 `GET /review` 保留給未重新整理的分頁。
@@ -58,6 +65,7 @@
 
 ### 部署
 
+- CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-f377390`，上線角色與職級篩選。更新前備份 `attendance_20261230_171548.sql.gz`、`attendance_20261230_171640.sql.gz`、`attendance_20261230_171713.sql.gz`。
 - CPA（`35.73.36.116`）、CCTH（`18.177.165.166`）和補習社（`57.180.114.85`）更新到 `main-e2b3569`。CPA 和 CCTH 的員工登入改用 Employee ID，員工頁加入 Job Management；CCTH 81 位 Staff 的 Employee ID 補上電郵 @ 前面的部分。更新前備份 `attendance_20261230_163924.sql.gz`、`attendance_20261230_164028.sql.gz`、`attendance_20261230_164107.sql.gz`。
 - 補習社（`57.180.114.85`）更新到 `main-fa17f0e`，上線按帳號計算的登入限流。更新前備份 `attendance_20261230_154903.sql.gz`。
 - CCTH（`18.177.165.166`）匯入 HR 名單：14 個 Team、82 位 Staff、81 個 `user` 帳號及 6 個 Firm Grade，停用 11 個預設職級。匯入前備份 `attendance_20261230_154642.sql.gz`。

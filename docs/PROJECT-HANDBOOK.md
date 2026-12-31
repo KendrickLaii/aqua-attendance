@@ -61,7 +61,7 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 
 | 概念 | 說明 |
 | ------ | ------ |
-| **User** (`users`) | 登入帳號：`user`、`admin` 或 `superadmin`。`admin` 和 `user` 要在 `user_locations` 指派 Team，未指派看不到資料。`admin` 是該 Team 的負責人：可以建立和修改自己 Team 的 `user` 帳號，也可以刪自己 Team 的薪資紀錄。刪帳號、刪 Team、Audit Logs 只限 `superadmin` |
+| **User** (`users`) | 登入帳號：`user`、`admin` 或 `superadmin`。`admin` 和 `user` 要在 `user_locations` 指派 Team，未指派看不到資料。`admin` 是該 Team 的負責人：可以建立和修改自己 Team 的 `user` 帳號，也可以刪自己 Team 的薪資紀錄。刪帳號、刪 Team、Audit Logs 只限 `superadmin`。`is_active` 只控制辦公室登入；關掉後，已連結的員工仍可用 PIN 登入員工頁 |
 | **Unit** (`units`) | 可簽到的實體。目前可建立／出勤：`staff`、`student`。`device`、`goods` 為 schema／未來擴充，API 與 UI **尚未開放建立**；出勤端點有 `unit_type` 白名單 |
 | **Location** (`locations`) | 據點／分校；掃描必須帶 `location_id`，且 Unit 須在該據點的允許名單內 |
 | **Profile** (`student_profiles` / `staff_profiles`) | 類型專屬資料：學生（學校、監護人）／員工（雇用類型、薪資） |
@@ -136,7 +136,7 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 | 登入與權限依賴 | `app/deps.py`、`app/auth_cookies.py`、`app/services/auth.py`、`app/services/team_access.py` |
 | 限流 | `app/limiter.py` |
 | 香港時間 | `app/attendance_tz.py` |
-| Migration | `alembic.ini`、`alembic/versions/`。目前 head **071** |
+| Migration | `alembic.ini`、`alembic/versions/`。目前 head **072** |
 | 種子 | `seed.py`；Job 示範 `seed_job_demo.py`；Inventory `seed_inventory.py`；發票／收條 `seed_invoices.py`、`seed_receipts.py` |
 | 測試設定 | `pytest.ini`、`tests/conftest.py` |
 | 出勤寫入與掃描 | `app/routers/attendance.py`、`app/services/attendance.py`、`app/services/attendance_scan.py`、`app/models/attendance.py` |
@@ -163,7 +163,7 @@ AQUA Attendance 是一款**多據點 QR 簽到／簽退**系統：教職員與�
 | 路由與登入守衛 | `plugins/1.router/index.ts`、`plugins/1.router/guards.ts` |
 | 登入狀態 | `stores/useAttendanceAuthStore.ts` |
 | HTTP | `utils/api.ts`、`utils/attendanceApi.ts`、`utils/authApi.ts`、`api/attendance/auth.ts` |
-| 品牌與功能開關 | `config/brands.ts`、`composables/useBranding.ts`、`composables/useFeatureFlags.ts` |
+| 品牌與功能開關 | `config/brands.ts`、`composables/useBranding.ts`、`composables/useFeatureFlags.ts`、`apps/web/index.html`、`apps/web/public/favicon.ico`、`apps/web/public/brands/cpa-logo.png`、`apps/web/public/brands/yingda-logo.png` |
 | 頁面權限 | `composables/useAttendanceAdminGate.ts`、`utils/attendanceCasl.ts`、`plugins/casl/ability.ts` |
 | 錯誤訊息 | `utils/formatApiDetail.ts` |
 | 工時顯示 | `utils/timesheetDisplay.ts` |
@@ -224,10 +224,10 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | Endpoint | 所需權限 |
 | ---------- | ---------- |
 | `POST /api/auth/register` | 無（一律 **403** — 使用 User Management） |
-| `POST /api/auth/login`, `/refresh` | 無。HttpOnly `attendance_refresh` 只在真正的 HTTPS（或 `X-Forwarded-Proto: https`）先加 Secure。HTTP 正式機不會因為 30 分鐘 access token 過期而登出 |
+| `POST /api/auth/login`, `/refresh` | 無。`users.is_active` 為 false 時登入回 **403** Account disabled，refresh 和後續辦公室請求也拒絕。HttpOnly `attendance_refresh` 只在真正的 HTTPS（或 `X-Forwarded-Proto: https`）先加 Secure。HTTP 正式機不會因為 30 分鐘 access token 過期而登出 |
 | `GET /api/auth/me` | Bearer |
 | `POST /api/auth/change-password` | Bearer。改自己的密碼，要對現在的密碼。現在密碼不對回 400，畫面留在改密碼視窗，不會登出。任何登入角色都可以，不能改別人。新密碼 6–128 字、UTF-8 最多 72 bytes（bcrypt 上限），超過回 422；建立／修改帳號密碼同一規則 |
-| `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留；不能設定 `is_hr_reviewer`／`hr_can_review_own`，也不能修改 HR reviewer 帳號，**403**）；`superadmin` 管理全部帳號。列表可按 `role`、`is_hr_reviewer` 篩選 |
+| `GET/POST/PATCH /api/users` | `admin` 只可建立和修改自己 Team 的 `user` 帳號（不能改成 `admin`／`superadmin`，不能指派自己沒有的 Team，其他 Team 的指派會保留；不能設定 `is_hr_reviewer`／`hr_can_review_own`，也不能修改 HR reviewer 帳號，**403**）；`superadmin` 管理全部帳號。列表可按 `role`、`is_hr_reviewer` 篩選。`is_active` 只控制辦公室登入；關掉後員工 PIN、更表和員工頁工時仍可用 |
 | `DELETE /api/users/:id` | **Superadmin** |
 | `GET/POST/PATCH/DELETE /api/units` | Admin。列表可按 `audit_grade_id` 篩選 |
 | `POST /api/units/client-import/preview`、`POST /api/units/client-import` | 辦公室帳號；只限 `APP_BRAND=cpa`（否則 **404**）。上傳 DRJ 客戶名單 `.xlsx`（標題列要有 Customer ID、Customer Name、Contact、Telephone 1、Bill To Address 1、Bill To Address 2）。新客戶登記 Team 固定為名稱或 code 是 `DRJ` 的地點，掃描地點是 `DRJA` 和 `DRJ`；對不到、多過一個、或未啟用回 **422**。呼叫者必須有這兩個 Team。同一客戶編號已存在就更新名稱、電話、地址；聯絡人有字先覆寫備註。Type 和 Balance 不寫入。名稱剛好 39 字而且停在半個字，預覽標警告仍匯入。客戶編號不是一般編號、或電話是科學記號，標錯誤仍匯入。空白列略過。檔內重複編號、缺編號或名稱、超出欄位長度、編號屬於員工，該列不匯。檔案大於 10 MB 回 **422**。aqua 沒有這個按鈕 |
@@ -273,13 +273,13 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `POST /api/uploads` | Admin |
 | `GET /api/uploads/{key}` | 無（UUID 路徑；上傳仍要 admin） |
 | `GET /api/health` | 無。DB 連不上回 503 `Database unavailable`（細節只寫 log） |
-| `GET /api/features` | 無（feature flags；`{"inventory": bool, "job_management": bool}`） |
+| `GET /api/features` | 無（feature flags；`{"inventory": bool, "job_management": bool, "office_scan_billing": bool}`） |
 | `GET /api/branding` | 無（per-server 品牌；`{"brand": "aqua"}`，見 §1.15） |
 | `GET /api/job-lists` | 辦公室帳號（`user` 以上）或 Staff PIN（見下）。第一次讀而表是空時寫入預設清單。`JOB_MANAGEMENT_ENABLED=false` 時 **404** |
 | `POST/PATCH/DELETE /api/job-lists[/{id}]` | Admin。同一清單名稱重複（不分大小寫）或活動代號重複 **409**；內置項目刪除、停用、改收費或改類別 **409**；類別下仍有活動時刪除 **409**；有員工用的職級刪除 **409** |
 | `GET /api/jobs`、`GET /api/jobs/{id}` | 辦公室帳號（列表亦接受 Staff PIN，見下）；只限自己 Team（其他 Team 的單筆回 403）。`JOB_MANAGEMENT_ENABLED=false` 時 **404** |
 | `POST/PATCH/DELETE /api/jobs[/{id}]` | Admin；只限自己 Team（搬去其他 Team 亦要有權限）。同 Team 編號重複 **409** |
-| Staff PIN 可用的工時端點：`GET /api/job-lists`、`GET /api/jobs`、`GET /api/timesheets/access`、`GET /api/timesheets/settings`、`/api/timesheets/mine` 全部、兩個 history、`GET /api/timesheets/dashboard` | `TimesheetActor`：原有登入帳號，或 `APP_BRAND=cpa` 下以 Bearer 送出的 staff token。PIN 身分一律當 `user`，沒有 HR、管 Team 或審批權限，只限自己及登記 Team 的 Job。沒有已連結的有效帳號 **403**；其他工時端點 **401** |
+| Staff PIN 可用的工時端點：`GET /api/job-lists`、`GET /api/jobs`、`GET /api/timesheets/access`、`GET /api/timesheets/settings`、`/api/timesheets/mine` 全部、兩個 history、`GET /api/timesheets/dashboard` | `TimesheetActor`：原有登入帳號，或 `APP_BRAND=cpa` 下以 Bearer 送出的 staff token。PIN 身分一律當 `user`，沒有 HR、管 Team 或審批權限，只限自己及登記 Team 的 Job。沒有已連結的帳號 **403**。連結帳號即使 `is_active` 為 false，PIN 工時仍可用；其他工時端點 **401** |
 | `GET /api/timesheets/access` | 任何登入帳號。回自己的 Staff、`can_view_team`（Admin、HR、管 Team 職級或審批人）、`can_review_team`（Admin）、`can_hr_review`、Daily Timesheet 可選的 `staff`、報表可選的 `report_staff` 及 `teams` |
 | `GET /api/timesheets/directory` | Admin。全公司 Staff 的姓名、編號、Team、職級、是否在職及有沒有登入 |
 | `GET /api/timesheets/login-links` | Admin，只限自己 Team 的 Staff |
@@ -288,6 +288,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `GET /api/timesheets/entries/{id}/history` | 本人，或在報表範圍內看得到該行的人，否則 **404** |
 | `GET/POST /api/timesheets/mine`、`PATCH/DELETE /api/timesheets/mine/{id}`、`POST /api/timesheets/mine/submit` | 任何登入帳號。不帶 `staff_unit_id` 時是自己（未連 Staff **409**）；帶 `staff_unit_id` 時要是 Admin（自己 Team）或管 Team 職級（自己登記 Team 的員工），否則 **403**。Submitted／Approved 行修改或刪除 **409**；查詢期間最多 93 日。新增的行記 `entered_by_user_id`，代填、代改、代交另記姓名 |
 | `GET /api/timesheets/report`、`/report/export`、`/review` | `scope=mine`：已連 Staff 的帳號，只見交給自己的行；`scope=team`：Admin（自己 Team）；`scope=all`：HR 及 superadmin 全部，Admin 自己 Team，管 Team 職級自己登記 Team，並加上交給自己的行；其他審批人見自己的行及交給自己的行；其餘 **403**。`status` 可為 `any`。`/report` 及匯出可加 `role_id`、`audit_grade_id`。`/report` 分頁（每頁最多 500）；匯出上限 `CSV_EXPORT_MAX_ROWS`；`/review` 是舊端點，最多 1000 行 |
+| `DELETE /api/timesheets/report/{id}` | **Superadmin**。刪除該行，歷史仍保留。其他角色 **403** |
 | `POST /api/timesheets/review/approve`、`/query` | 該行審批人或管該 Team 的 Admin；不可審自己的行（**403**）；只可審 Submitted 行（**409**）；Query 必須寫備註（**422**） |
 | `POST /api/timesheets/review/reopen` | 同上；只可重開 Approved 行（**409**），必須寫原因（**422**） |
 | `GET /api/timesheets/hr/weeks`、`POST /api/timesheets/hr/review` | HR reviewer 及 superadmin，全公司。`/hr/weeks` 可加 `audit_grade_id`。只可覆核 Approved 行（**409**）；Query 必須寫原因（**422**）；覆核自己要開 `hr_can_review_own`（**403**） |
@@ -323,6 +324,7 @@ QR Codes 頁（`/attendance/qr-codes`）可按註冊地點篩選。`GET /api/uni
 | `INVENTORY_INVOICE_OVERDUE_DAYS` | `30` | Inventory 發票過期日數 |
 | `INVENTORY_ALERT_INTERVAL_HOURS` | `24` | 庫存提示 loop 間隔（小時） |
 | `JOB_MANAGEMENT_ENABLED` | `false` | Job Management runtime flag（§1.16）；`/api/features` 回 `job_management`。CPA 和 CCTH 開 |
+| `OFFICE_SCAN_BILLING_ENABLED` | `true` | QR、出勤、Summaries、Payroll、Services、Invoices、Credit Notes、Receipts。`/api/features` 回 `office_scan_billing`。CCTH 設 `false`，側欄隱藏這些頁，直接開網址回 Dashboard。CPA 和補習社保持開 |
 
 **Web** (`apps/web/.env`)：`VITE_ATTENDANCE_API_URL` = `http://localhost:8000/api`（生產 image 在 build 時烘焙）
 
@@ -450,7 +452,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 | 層級 | 資料表 | 說明 |
 | ------ | ------ | ------ |
-| 模板 | `shift_templates` | 名稱、開始／結束時間、顏色 `#RRGGBB`、`sort_order`。 |
+| 模板 | `shift_templates` | 名稱、開始／結束時間、顏色 `#RRGGBB`、`sort_order`。`location_id` 可空（072）：空白表示每個 Team 共用。 |
 | 更 | `shifts` | 一行 = 一個 staff unit 喺某日某分店嘅一更。`title`／`color`／時間喺儲存時由模板**複製**，改／刪模板唔會改舊更（`template_id` SET NULL）。記錄 `created_by_id`／`updated_by_id`。 |
 | 申請 | `shift_requests` | 員工提交、未入正式更表。`status`：`pending` / `approved` / `rejected` / `cancelled`。可選 `client_unit_id`（該 Team 已有的客戶）。批准後 `shift_id` 指向新建嘅 `shifts` 行，客戶一併複製。 |
 | PIN | `staff_profiles.shift_pin_hash` | 只存哈希。明文只喺管理員按 Generate / Reset 嗰一下顯示。 |
@@ -460,11 +462,12 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 - 只可以排俾 `unit_type=staff`；`end_time` 必須遲過 `start_time`（**過夜更未支援**，P2）。新增／修改更、模板、員工申請的 Start / End 用文字輸入 `HH:mm`。欄位只接受數字和一個冒號，字母會被拿掉。可打 `9:00` 或 `1600`，離開欄位補成 `09:00` 或 `16:00`。欄位右側時鐘打開 24 小時的 Hour / Minute 下拉，選完寫回 `HH:mm`，沒有 AM／PM。不再用瀏覽器原生時間框。Location 營業時間仍用原生時間框，見 §5 #L21。
 - Admin 直接開更：同人同日可以有多更；時間重疊只喺 UI 提示，後端唔擋。新增／修改視窗 Notes 下面、Cancel 同一行可以選客戶，規則同員工申請一樣：必須是這個 Team 已有的客戶，空白可以儲存。
 - 員工申請：可以係過去日期（忘記交可以補）。地點必須係註冊地點或可打卡地點；唔可以同自己已確認嘅更、或其他 pending 申請重疊（409）。`unit_id` 來自登入 token，唔接受客戶端傳入。已確認嘅更員工唔可以改或刪。客戶可選：`GET /api/staff-shifts/clients?location_id=&q=` 只列該 Team 已啟用客戶，可打編號或名稱。`client_unit_id` 不是這個 Team 的客戶、已停用、或根本不存在，回 **422**。空白可以提交。
-- 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
-- 登入編號：`APP_BRAND=cpa` 時 `code` 只比對 `staff_profiles.employee_id`（不分大小寫、去頭尾空白），`aqua` 比對 `units.code`。CPA 儲存 Employee ID 時不分大小寫重複回 **409**；未填 Employee ID 時 `POST /api/staff-profiles/{id}/shift-pin` 回 **422**。限流按登入編號用 `LOGIN_RATE_LIMIT`，同一來源用 `LOGIN_SHARED_RATE_LIMIT`。登入回應及 `/me` 帶 `employee_id` 和 `has_timesheet_access`。
+- 登入：`POST /api/staff-shifts/login`，body `{code, pin}`。只限 active staff。員工紀錄停用回 **403** Staff record is inactive。連結帳號的辦公室登入關掉不影響 PIN。Cookie 叫 `staff_shift_access`，同 admin 嘅 `attendance_access` 分開，約 12 小時，冇 refresh。呢個 token 唔可以呼叫 `/api/shifts` 寫入。
+- 登入編號：`APP_BRAND=cpa` 時 `code` 只比對 `staff_profiles.employee_id`（不分大小寫、去頭尾空白），`aqua` 比對 `units.code`。CPA 儲存 Employee ID 時不分大小寫重複回 **409**；未填 Employee ID 時 `POST /api/staff-profiles/{id}/shift-pin` 回 **422**。限流按登入編號用 `LOGIN_RATE_LIMIT`，同一來源用 `LOGIN_SHARED_RATE_LIMIT`。登入回應及 `/me` 帶 `employee_id` 和 `has_timesheet_access`。`has_timesheet_access` 只看有沒有連結帳號，不看該帳號的辦公室登入是否開啟。
 - **Mobile 員工掃碼**（Migration **050**）：同一個 staff token 可以登入 mobile app。`staff_profiles.can_take_attendance`（預設 true，舊員工 migration 後都係 true）決定員工可唔可以用 app 掃其他人嘅 QR 打卡；Admin 喺員工資料嘅「Can take attendance (mobile scanner)」checkbox 取消。被停權員工 `/api/staff-shifts/attendance/*` 全部 403。掃碼地點必須係**該員工**嘅註冊／可打卡地點（`allowed_location_ids`，403「Location not allowed for this staff」），之後仍過被掃 unit 自己嘅 scan_locations 檢查。員工掃嘅事件記 `attendance_events.recorded_by_unit_id`（`recorded_by_user_id` 為空），CSV export 多一欄。`GET /api/staff-shifts/attendance` 只回**今日（香港日）由該員工掃**嘅紀錄，冇手動更正／作廢權限。
 - 批准：`POST /api/shift-requests/{id}/approve` 複製一行入 `shifts`（連 `notes` 同客戶），`created_by_id` 係批核嘅 admin。申請日期已過仍然可以批准。拒絕可填原因，員工喺自己頁睇到。批核前申請清單顯示 Notes；批准後更表同員工頁都顯示 Notes。被拒的申請員工可以刪走，批核清單只保留 pending。補習社同 CPA 都是這樣。
 - 員工 `DELETE /api/staff-shifts/requests/{id}`：pending 取消，rejected 也可以刪走。其他狀態回 409。
+- 模板預設屬於一個 Team。Superadmin 可以建立沒有 Team 的共用模板，每個 Team 的更表和員工申請都看得到。Team Admin 可以改自己 Team 的模板，不能改共用模板。`GET /api/shift-templates?location_id=` 回該 Team 的模板加上共用模板。
 - `GET /api/shifts?start=&end=` 包頭包尾，最多 62 日；`location_id` 只篩更嘅分店。
 - `POST /api/shifts/copy-week`：`source_week_start`、`target_week_start` 必須係星期一；目標週已有「同人同分店同日同時間」嘅更、或員工已 inactive → 跳過；回 `{created, skipped}`，重複撳唔會抄多份。
 
@@ -478,7 +481,7 @@ Web 管理後台於 `/attendance/courses` 為**班次優先**：
 
 **員工**（`/staff/shifts`，唔入側欄；admin 登入頁有 Staff shift login）
 
-- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。登入卡有 Back to sign in，返回 ERP 登入頁。用員工編號（CPA 品牌用 Employee ID）+ PIN 登入，上面只睇到自己嘅週。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。忘記交可以補過去的日子，交了仍要等辦公室批准。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
+- 英文介面，粵語（繁體）只作提示，文案喺 `apps/web/src/utils/shiftStaffCopy.ts`。登入卡標題是 Staff sign in，有 Office sign in 返回辦公室登入頁。用員工編號（CPA 品牌用 Employee ID）+ PIN 登入，上面只睇到自己嘅週。辦公室 `is_active` 關掉不影響 PIN 登入。員工紀錄停用時 PIN 登入回 **403** Staff record is inactive。實心色塊 = Confirmed（已確認）；虛線 = Pending（待確認），可以 Cancel。忘記交可以補過去的日子，交了仍要等辦公室批准。申請視窗 Notes 下面、Close 同一行有 Client：先選 Team，再點名單或輸入編號／名稱。打了對不到的字不能提交。
 - 個人週曆下面有 **Shift Schedule**（`GET /api/staff-shifts/team-week`）：只讀，同一週，只顯示自己所屬 Team（登記地點或可打卡地點）的已確認更，包括同事。其他 Team 的更、待批申請、新增／匯出／複製都不在這頁。
 - PIN：員工編輯框 Generate shift PIN / Reset shift PIN。儲存員工之後先可以產生（CPA 品牌還要先儲存 Employee ID）。CPA 的 Staff 列表有 Employee ID 欄，表單欄位下常駐提示；有 PIN 但 Employee ID 空白時列表及表單顯示警告；顯示 PIN 的框同時列出 Employee ID。明文只顯示一次，要即場交俾員工。
 - CPA 品牌且 `jobManagement` 開啟時，左側（900px 以下在上方）有 Job Management 和 Shift 導覽，見 §1.16。
@@ -649,7 +652,7 @@ API（AdminOnly，仍受 `INVENTORY_ENABLED` 把關）：
 
 ### 1.15 品牌（Per-server Brand）
 
-同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，用字同版面嘅覆寫對 aqua 係 no-op；標誌係盈達。CPA 和 CCTH 設 `APP_BRAND=cpa`（用字仍然係 placeholder）。補習社（`aqua`）側欄、登入頁、載入畫面同瀏覽器圖示用盈達標誌（`apps/web/public/brands/yingda-logo.png`）。CPA 側欄同登入頁仍然用 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`）。`index.html` 載入畫面同未載入品牌前的圖示係盈達；CPA 要等 `GET /api/branding` 返回先換成 E。手機 app 的 icon、splash 同登入標誌跟 `EXPO_PUBLIC_APP_VARIANT`：`aqua` 用盈達（`apps/mobile/assets/logo-aqua.png`），`cpa` 用 E（`apps/mobile/assets/logo.png`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
+同一個 web image 可以按伺服器顯示唔同品牌。API env `APP_BRAND`（預設 `aqua`）經公開端點 `GET /api/branding` → `{"brand": "<key>"}` 話俾 web 知用邊個品牌（登入頁未登入都要讀，所以無 auth）。Web 端 `src/composables/useBranding.ts` fetch 一次（失敗／未知 key 一律落返 `aqua`），品牌定義喺 `src/config/brands.ts` registry：`title`（分頁標題／navbar）、`loginTitle`（登入頁）、`footerName`、`logo`、`primaryColor`（可選，覆寫 Vuetify `primary`，aqua／light／dark 全部 theme 一齊改）、`hiddenRoutes`（route name 前綴，側欄 `filterNavByFeatures` 過濾＋router guard 導去 `attendance-dashboard`；cpa 隱藏 `attendance-units`，側欄改為 Client Management `/attendance/clients` 同 Staff Management `/attendance/staff`，aqua 隱藏呢兩個新頁）、`terms`（label 覆寫，cpa 亦把 Student／學生顯示成 Client；`nav:<原標題>` 改側欄項目名；cpa 把 Courses／Course 顯示成 Services／Service，Class／Classes 顯示成 Line item／Line items；新增服務彈窗 Subject／Chinese name／English name 顯示成 Group／Name／Sub-name；新增 line item 彈窗 Chinese name／English name／Campus／Teacher / staff 顯示成 Name／Sub-name／Team／staff；名冊標題顯示成 Recurring Service；Join a student／Student／Find student 顯示成 Enrollment／Client／Find Client；名冊狀態顯示成 Active／Inactive。發票頁標題顯示成 Invoices，帳單表 Student 顯示成 Client，Location 選擇顯示成 Team，All locations 顯示成 All Teams；帳單表 Tutor 顯示成 Staff。手動發票 Student name／Tutor／Location (logo) 顯示成 Client／Staff／Team，Month／Bill month 顯示成 Period，Add a class 顯示成 Add Item；行價錢可以是 0。收據頁同新增收據 Location／Student／All locations／Month 顯示成 Team／Client／All Teams／Period；地點管理頁同側欄顯示成 Team Management）、`manualInvoiceDefaultLines`／`manualInvoiceMaxLines`（手動發票開單行數同上限）、`invoicePrintTemplate`（`aqua` 現有學費發票，或 `debit-note` DRJ 借項通知單）。地點編輯 Contact 分頁：cpa 的 Contact Person 係 5 行文字框（`locations.contact_person` 仍然 `String(255)`），aqua 仍然係單行。`aqua` 係生產外觀，用字同版面嘅覆寫對 aqua 係 no-op；標誌係盈達。CPA 和 CCTH 設 `APP_BRAND=cpa`（用字仍然係 placeholder）。補習社（`aqua`）側欄、登入頁、載入畫面同瀏覽器圖示用盈達標誌（`apps/web/public/brands/yingda-logo.png`）。CPA 側欄同登入頁仍然用 E 標誌（`apps/web/src/assets/images/logos/aqua-logo.png`）。預設分頁圖示 `favicon.ico` 是 E。`GET /api/branding` 返回 `aqua` 後，載入畫面和分頁圖示換成盈達；返回 `cpa` 時維持 E。手機 app 的 icon、splash 同登入標誌跟 `EXPO_PUBLIC_APP_VARIANT`：`aqua` 用盈達（`apps/mobile/assets/logo-aqua.png`），`cpa` 用 E（`apps/mobile/assets/logo.png`）。`index.html` 嘅 pre-JS 分頁標題仍然係 AQUA Attendance，品牌標題要 JS 跑咗先生效。
 
 ### 1.16 Job Management（CPA 工時）
 
@@ -661,17 +664,17 @@ CPA 核數工時與專案資源紀錄，取代老闆提供的 Excel `CCTH_AFRC_D
 
 - Guide（`/attendance/job-management/guide`）：靜態說明頁，所有登入角色可開，分成三個分頁。What to do 保留六步操作及 WY258-AA25 例子。Regulatory purpose 跟 Excel `1_AFRC_Policy_Guide` 第 1 節原文，包括欄名、標準名稱及英文句子。How to record 是按職級記錄，加上 Excel 第 3 節六步使用說明（每步附畫面示意）。中英並列，英文為主。
 - Lists（`/attendance/job-management/lists`，Admin；側欄用 CASL subject `JobAdmin`，`user` 角色看不到）：7 個分頁，全公司共用，存在 `job_list_items`（§10.4）。API 第一次讀而表是空時寫入 Excel 第 6 張及第 5 張非收費代號的預設值（`app/services/job_lists.py`），所以新 DB、測試、正式機都一樣。內置項目（有 `system_key`）：角色 7 個、類別 6 個（兩個收費）、階段 7 個、人事狀態 3 個、活動 13 個（NC-CPD、NC-SOQM、NC-ADMIN、NC-BD、LV-AL、LV-OTL、LV-SL、LV-STUDY、LV-EXAM、LV-BL、LV-NPL、LV-PH、LV-TYPHOON）；只可改名、改次序、改活動代號，不可刪、停用、改收費或搬類別。職級及工作地點沒有內置項，可自由增刪。職級有「Manages team」開關（068 `can_supervise`；預設 Partner、EQCR、Audit Director、Senior Audit Manager、Audit Manager 開）：該職級的員工登入後可看及代填自己登記 Team 員工的工時、All Timesheets 及 Summary Dashboard，但不會因此有 Admin 權限，亦不能 Approve 不是交給自己的行。活動必須有代號（自動轉大寫）及所屬類別。刪除只建議用在未被使用的項目；有員工用的職級刪除回 409（改為停用）；之後工時頁引用後其他清單亦會擋刪除。HR 狀態只用內置的三個，畫面不提供新增。頁頂 Firm name（`job_settings`）用於列印聲明，只有 superadmin 可改。
-- 員工連結（064）：`users.staff_unit_id` 一個登入帳號對一位 Staff（唯一），在 Users 頁「Linked staff」選；只可連自己 Team 的 Staff，已被其他帳號連上回 409。Staff 表單加 Firm Grade（Lists 的職級，下面提示能否管理 Team）、Primary Approver（可多位、可跨 Team，不可是自己；新加的人必須在職）及 Must submit a weekly timesheet（`requires_timesheet`，預設開）。審批人存在 `staff_approvers`，`default_approver_id` 保留第一位。Staff Management 多一欄 Login account，User Management 多一欄 Linked staff，兩頁各有一句說明；Staff 表單和列表用 Staff、Team 字眼。以上欄位只在 CPA 而且 `jobManagement` 開時顯示；現有 Position 不變。
+- 員工連結（064）：`users.staff_unit_id` 一個登入帳號對一位 Staff（唯一），在 Users 頁「Linked staff」選；只可連自己 Team 的 Staff，已被其他帳號連上回 409。Staff 表單加 Firm Grade（Lists 的職級，下面提示能否管理 Team）、Primary Approver（可多位、可跨 Team，不可是自己；新加的人必須在職）及 Must submit a weekly timesheet（`requires_timesheet`，預設開）。審批人存在 `staff_approvers`，`default_approver_id` 保留第一位。Staff Management 多一欄 Login account，User Management 多一欄 Linked staff，兩頁各有一句說明；Staff 表單和列表用 Staff、Team 字眼。以上欄位只在 CPA 而且 `jobManagement` 開時顯示；現有 Position 不變。User Management 的 Login access enabled 關掉後，辦公室登入停止；已連結的員工仍可用 PIN 填工時。審批人要審批，仍須開著辦公室登入。
 - Jobs（`/attendance/job-management/jobs`，065）：畫面照 Client Management（標題、Refresh／Add Engagement、搜尋＋Team＋Status 篩選、表格、分頁、900px 表單）。欄位：Team、Client（`unit_type = student`）、Engagement / Activity ID（同 Team 內不分大小寫唯一，409）、Engagement Type & Period、Entity Category（PIE／Non-PIE）、HKEX Stock Code、FYE（文字，如 31-Dec）、Engagement Partner／EQR／Engagement Manager（Staff，可空，可跨 Team）、Budgeted Hours、Audit Report Date、Status（Active／Closed）、Notes。選 Client 時，Entity Category 及 HKEX Stock Code 從該 Client 抄下（067，存在 `student_profiles.entity_category`／`stock_code`），這個專案仍可改，例如附屬公司。Client 表單在 Job Management 開啟時同時顯示這兩欄和 School & guardian。Archive by = 報告日 + 60 日，API 計算不儲存；已過期而 Job 仍 Active 時紅字。辦公室帳號可看自己 Team 的 Job，新增／修改／刪除限 Admin。有 Job 的 Client 及 Team 不可刪除（409）。工時表單及 Staff 的 Firm Grade 可搜尋 Reference Lists，Admin 可在表單裡直接新增項目，不必先去 Lists。
 - My Timesheet（`/attendance/job-management/my-timesheet`，066，側欄名 Daily Timesheet）：頁頂選 Staff / Partner Name（顯示「姓名 · 編號」），員工編號、Firm Grade、Primary Approver 及標準工時從 Staff Management 自動帶出，唯讀；只有 Admin 在 Staff Management 改職級及審批人。一般員工只有自己；Admin 及管 Team 職級可選自己 Team 的員工代填（API 帶 `staff_unit_id`），頁面顯示代填提示，新增的行記 `entered_by_user_id`，各頁顯示 Entered by、Edited by、Submitted by。代填只作紀錄，不擋審批。表格有 Approver 及 HR Review 欄；其他週有 Queried 行時頁頂提示並可跳過去。姓名顯示為「全名 (英文名)」。沒有連 Staff 而又不能看 Team 的帳號顯示提示。按週顯示，另有 This week／Last week 快捷（星期一開始），頂部 6 張卡：總時數、收費、PIE、OT、使用率、警示數。每行存在 `timesheet_entries`：日期、類別、Job 或活動、角色、階段、工作地點、正常及 OT 時數（0.1 小時）、工作內容，另抄下存檔時的審計職級。收費類別必須選自己 Team 的 Active Job、角色及階段（不可 N/A）及工作內容，活動清空；非收費類別必須選屬於該類別的活動，Job 清空。每行合計大於 0 且不超過 24。Draft 及 Queried 可改可刪；Submit week 一次提交該週所有 Draft／Queried 行，提交時按規則定審批人並清除上次的審批及 HR 結果；`first_submitted_at` 保留。
 - Approvals（`/attendance/job-management/review`，側欄名 Approvals）：審批人在提交時決定並寫入 `timesheet_entry_approvers`（`services/timesheets.py` `pick_approvers`）：角色 assistant／senior／specialist → 該 Job 經理；manager → 該 Job 負責合夥人；其他（合夥人、EQR、非收費）或該人不能審 → 本人全部 Primary Approver。本人、已停用或沒有有效登入的人略過；一個都沒有時留空，由 Admin 處理。多位審批人任何一位批准即可。之後改審批人不影響已提交的行。同時處理同一行時只有先到的生效（`claim`），後到的收 409，畫面重新載入。Approvals 對 Admin 預設列出自己 Team 的全部行（My teams），可改看審批人是自己的行（Assigned to me），不用手填審批人。Admin 的 My teams 包括找不到審批人的行。沒有連 Staff 的 Admin 不會被送去 Assigned to me。表格欄位同 All Timesheets（Status 加 Excel 22 欄），最前多一欄勾選。HR / Admin Verified 欄只讀。每頁 100 行。有狀態（包括 All statuses）及日期篩選；勾選後 Approve（備註可空）或 Query（必須寫備註，員工在 Daily Timesheet 看到並可修改後再提交）。Status 選 Approved 時可 Reopen（必須寫原因）：行變 Queried 退回員工，清除 HR 覆核。
 - HR Review（`/attendance/job-management/hr-review`）：只限 `users.is_hr_reviewer` 及 superadmin，開關只由 superadmin 在 User Management 設定，Admin 不能修改 HR reviewer 帳號。HR 在 Job Management 報表看全公司，其他頁面及代填範圍不變。每人每週一行，預設上週，可看最多 12 週，按 Team、Staff、狀態篩選。狀態依次為 Not submitted、Ready for HR、Returned to staff、Awaiting approval、Verified。Not submitted 只列在職、`requires_timesheet` 開、在職期間內且已開始的週。只覆核 Approved 行；批次 Verify 會顯示剩下未覆核的行數。Query 必須寫原因，行變 Queried，員工修改後重新審批。Undo 把 Verified 改回 Pending。記錄覆核人及時間。預設不能覆核自己，`hr_can_review_own` 可按帳號開放，歷史標 Self-review。
 - 歷史（`timesheet_events`）：記錄新增、修改（前後值）、刪除、提交、再提交、批准、退回、重開及 HR 覆核。每行有歷史按鈕；Daily Timesheet 的 Week history 包括已刪除的行。操作人姓名另存，刪帳號後仍在。071 之前的操作沒有歷史。畫面日期時間一律香港時間。
-- All Timesheets（`/attendance/job-management/all-lines`）：只是報表，沒有 Approve／Query／HR 操作。HR 看全公司，Admin 及管 Team 職級看自己 Team 加交給自己的行，其他審批人看自己的行加交給自己的行，其餘顯示提示。每頁 100 行，合計及 Export Excel 涵蓋全部符合的行。提交日是第一次提交日。篩選：狀態（預設全部）、Staff、期間（預設本月）。8 張卡：EP、EQR、Manager、Senior & Staff 時數、Leadership %、OT、PIE、警示行數。表格第一欄是 Status，其後照 Excel 多角色紀錄的 22 欄（姓名、職級、日期、星期、類別、Job／活動、Client Code、公司名、PIE、Engagement、角色、階段、工作內容、工作地點、正常／OT／合計時數、提交日、Approved By、批核日、HR / Admin Verified、合規檢查）。Approved By 已批時顯示批核人，未批時顯示審批人並註 pending。
+- All Timesheets（`/attendance/job-management/all-lines`）：只是報表，沒有 Approve／Query／HR 操作。HR 看全公司，Admin 及管 Team 職級看自己 Team 加交給自己的行，其他審批人看自己的行加交給自己的行，其餘顯示提示。每頁 100 行，合計及 Export Excel 涵蓋全部符合的行。提交日是第一次提交日。篩選：狀態（預設全部）、Staff、期間（預設本月）。8 張卡：EP、EQR、Manager、Senior & Staff 時數、Leadership %、OT、PIE、警示行數。表格第一欄是 Status，其後照 Excel 多角色紀錄的 22 欄（姓名、職級、日期、星期、類別、Job／活動、Client Code、公司名、PIE、Engagement、角色、階段、工作內容、工作地點、正常／OT／合計時數、提交日、Approved By、批核日、HR / Admin Verified、合規檢查）。Approved By 已批時顯示批核人，未批時顯示審批人並註 pending。Superadmin 每行有 Delete，確認後刪除該行，歷史仍在。
 - Dashboard（`/attendance/job-management/dashboard`，側欄名 Summary Dashboard）：篩選期間（預設本月，有日期快捷）、Team（Admin 及 HR）、Staff（可看報表的人）、Job，及是否包括 Draft（預設不包括）。Team 按員工的登記 Team 篩選，所以非收費行亦計入。頂部 6 張卡同 My Timesheet。之後照 Excel Summary Dashboard：A 類別（正常、OT、合計、佔比、行數，連 TOTAL）；B OT／OTL／淨 OT、CPD（活動 `nc_cpd`，目標每年 20 小時）、年假（`lv_al`）、進修考試假（`lv_study`／`lv_exam`）、病假及其他假（`lv_sl`／`lv_bl`／`lv_npl`）；C 審計階段 PIE／Non-PIE，收費行；D 角色 PIE／Non-PIE 及 Leadership ratio（EP + EQR + Manager ÷ 合計）；E 每個 Job 的預算、期間時數、期間 OT、To date、Budget Used %（超過 100% 紅字）及各階段時數。By staff：總時數、收費、使用率、OT、OTL taken（活動 `lv_otl`）、OTL balance（期間 OT 減 OTL taken）、Training（類別 `nc_cpd`）、警示數；補假及培訓只按人計。E 的 To date 及 Budget Used % 用該 Job 所有行，不受期間及員工篩選。另列最多 200 行有警示的行（Status 第一欄）。範圍同 All Timesheets，其他帳號只看自己。Print / PDF 印出畫面上的表格，最後加 Excel F 部分聲明及四個簽署欄。
-- 合規檢查（My Timesheet、Review 及 Dashboard 都顯示，API 計算不儲存）：過了歸檔截止日、EQR 在報告日後、報告日後非第 6 階段、第一次提交（香港日期）比工作日遲超過 10 日或超過 10 日仍未提交、當日正常工時合計超過 8 小時。所有問題一次列出，只作提示，不擋提交。缺 Job、角色、階段、工作內容或 0 小時在存檔時已擋。
+- 合規檢查（Daily Timesheet、Approvals、All Timesheets、Summary Dashboard 及 Export Excel 都顯示，API 計算不儲存）：過了歸檔截止日、EQR 在報告日後、報告日後非第 6 階段、第一次提交（香港日期）比工作日遲超過 10 日或超過 10 日仍未提交、當日正常工時合計超過 8 小時。所有問題一次列出，只作提示，不擋提交。有警示時顯示警示。沒有警示時，Status 是 Approved 而且 HR 是 Verified 才顯示 Pass，否則顯示 Pending。缺 Job、角色、階段、工作內容或 0 小時在存檔時已擋。
 - 角色與職級篩選（選項來自 `composables/useJobFilterOptions.ts`，已停用的項目排在後面）：Approvals、All Timesheets（含匯出）及 Summary Dashboard 用 `role_id` 和 `audit_grade_id`。`role_id` 選內置 N/A 時包括沒有角色的行；`audit_grade_id` 比對該行存檔時的職級。Summary Dashboard 的 Firm Grade 只給可看他人資料的人，列印會註明篩選。HR Review 及 Staff Management 的 `audit_grade_id` 比對員工目前的職級。User Management 可按 `role`（superadmin）或 `is_hr_reviewer` 篩選。Primary Approver 選單頂部可按 Team 及 Firm Grade 篩選，關閉選單即清除。
-- 員工頁（`/staff/shifts?view=guide|timesheet|dashboard`）：用 PIN 登入後內嵌 Policy Guide、Daily Timesheet 和 Summary Dashboard。`app/deps.py` 的 `get_timesheet_actor` 取已連結的有效帳號，在該次請求內降為 `user` 並關閉 HR 及管 Team 權限，所以即使 superadmin 也只看到自己的工時。Job 範圍是員工的登記 Team。歷史記在連結帳號名下。Web 在這頁只用 `staffShiftToken` 呼叫工時 API，不帶 cookie，401 時回到員工登入，不影響同一瀏覽器的辦公室登入。未連結帳號顯示提示。審批、HR 覆核及代填只在辦公室登入提供。
+- 員工頁（`/staff/shifts?view=guide|timesheet|dashboard`）：用 PIN 登入後內嵌 Policy Guide、Daily Timesheet 和 Summary Dashboard。`app/deps.py` 的 `get_timesheet_actor` 取已連結的帳號，即使該帳號 `is_active` 為 false 仍可用；在該次請求內降為 `user` 並關閉 HR 及管 Team 權限，所以即使 superadmin 也只看到自己的工時。Job 範圍是員工的登記 Team。歷史記在連結帳號名下。Web 在這頁只用 `staffShiftToken` 呼叫工時 API，不帶 cookie，401 時回到員工登入，不影響同一瀏覽器的辦公室登入。未連結帳號顯示提示。審批、HR 覆核及代填只在辦公室登入提供。
 
 **資料關係**：Client（沿用 Client Management）→ Job（屬於一位 Client 及一個 Team）→ 工時（一位 Staff 在某日為某 Job 或非收費活動記的時數）。登入帳號 `users` 可連一位 Staff（一對一），連了才可以填工時及審批。
 
@@ -858,6 +861,7 @@ Windows 無 OpenSSL：使用 WSL/Git Bash，或 PowerShell：
 | `CORS_ORIGINS` | `https://app.yourdomain.com` |
 | `INVENTORY_ENABLED` | （可選，預設 `false`）Inventory 已在測試機同本地關掉，之後會移除（§5 #L13）。生產維持唔設 |
 | `JOB_MANAGEMENT_ENABLED` | （可選，預設 `false`）CPA 和 CCTH 設 `true`。手工複製的 compose 要先在 `api.environment` 加 `JOB_MANAGEMENT_ENABLED: ${JOB_MANAGEMENT_ENABLED:-false}`（§1.16） |
+| `OFFICE_SCAN_BILLING_ENABLED` | （可選，預設 `true`）CCTH 設 `false`。手工複製的 compose 要先在 `api.environment` 加 `OFFICE_SCAN_BILLING_ENABLED: ${OFFICE_SCAN_BILLING_ENABLED:-true}` |
 
 API 會把上傳圖片寫進 Docker volume `uploads`（container 內 `/data/uploads`）。重新套用 `docker-compose.prod.yml` 後才會掛上；未掛 volume 則下次佈署圖會消失。
 
@@ -1545,7 +1549,7 @@ docker compose -f docker-compose.prod.yml logs -n 100 db
 # 目前 DB 版本
 docker compose -f docker-compose.prod.yml exec api alembic current
 
-# 最新可用版本（目前最新為 071）
+# 最新可用版本（目前最新為 072）
 docker compose -f docker-compose.prod.yml exec api alembic heads
 
 # 手動升級到最新
@@ -1561,7 +1565,7 @@ docker compose -f docker-compose.prod.yml exec api alembic upgrade head --sql
 | 升級中途失敗 | 先看錯誤；**升級前務必有備份**（§6.5）。必要時 `alembic downgrade -1` 回退一步後修正 |
 | 很舊的 DB（含 003 之前 `user_id` attendance 列） | 可能需手動遷移 |
 
-> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 071**（071 多位審批人、HR 覆核、工時歷史及 `job_settings`；070 Credit note `source_invoice_id`；069 發票 `annual_return_deadline`；068 職級 `can_supervise`（管 Team）及工時行 `entered_by_user_id`（代填人）；067 Client 的 Entity Category 及 HKEX Stock Code 存在 `student_profiles`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 登入帳號連 Staff、員工審計職級及預設審批人；063 Job Management 下拉選項 `job_list_items`；062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
+> 註：Migration 編號從 013 跳到 025（中間為分支開發合併）。`032_rename_products_to_units.py` 完成 product → unit 重新命名。目前 Alembic **head 為 072**（072 更表模板 `location_id` 可空；071 多位審批人、HR 覆核、工時歷史及 `job_settings`；070 Credit note `source_invoice_id`；069 發票 `annual_return_deadline`；068 職級 `can_supervise`（管 Team）及工時行 `entered_by_user_id`（代填人）；067 Client 的 Entity Category 及 HKEX Stock Code 存在 `student_profiles`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 登入帳號連 Staff、員工審計職級及預設審批人；063 Job Management 下拉選項 `job_list_items`；062 學費草稿唯一鍵加上 `location_id`，CPA 同一學生同一月份可按服務 Team 各有一張草稿；061 申請更和正式更可記客戶；060 line item 編號改回每個 Team 各自唯一；059 上課日 `{}` 改回 `[]`；058 Team 指派、服務／Job／更表模板按 Team 分開；057 `invoice_job_options`；056 發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫同中心脫鉤；051 為 item `barcode`＋`other_cost`；050 為 staff 掃碼權限＋`recorded_by_unit_id`；049 加商品副圖；前序為 g2a5b8c1d3e4，tuition 發票 `uq_tuition_invoices_unit_period` 收窄至 `kind='tuition' AND status='draft'`——每學生每期最多一張未出草稿，補單可與已出單並存）。在大表上建索引可能花數秒~數分鐘；期間查詢仍可用。
 >
 > 本機開發請用 `python -m alembic upgrade head`（從 `apps/api`）。生產 container 內 `alembic` 已在 PATH，可用 `docker compose ... exec api alembic upgrade head`。
 
@@ -1942,7 +1946,7 @@ Superadmin 在 Location Management → **Attachments** 上傳圖片，按 `YYYY-
 
 #### Migration 狀態
 
-目前 Alembic head：**071**（071 `staff_approvers`、`timesheet_entry_approvers`、`timesheet_events`、`job_settings` 及 HR 欄位；070 `tuition_invoices.source_invoice_id`；069 `tuition_invoices.annual_return_deadline`；068 `job_list_items.can_supervise`、`timesheet_entries.entered_by_user_id`；067 `student_profiles.entity_category`／`stock_code`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 `users.staff_unit_id`、`staff_profiles.audit_grade_id`／`default_approver_id`；063 Job Management 下拉選項 `job_list_items`，見 §10.4；062 學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）→ Job Management（063–066）。
+目前 Alembic head：**072**（072 `shift_templates.location_id` 可空，空白表示每個 Team 共用；071 `staff_approvers`、`timesheet_entry_approvers`、`timesheet_events`、`job_settings` 及 HR 欄位；070 `tuition_invoices.source_invoice_id`；069 `tuition_invoices.annual_return_deadline`；068 `job_list_items.can_supervise`、`timesheet_entries.entered_by_user_id`；067 `student_profiles.entity_category`／`stock_code`；066 Job Management 工時 `timesheet_entries`；065 Job Management `jobs`；064 `users.staff_unit_id`、`staff_profiles.audit_grade_id`／`default_approver_id`；063 Job Management 下拉選項 `job_list_items`，見 §10.4；062 學費草稿唯一鍵加上 Team，CPA 可按服務 Team 分開；061 申請更和正式更可記一個已存在的客戶；060 line item 編號改回每個 Team 各自唯一，並去掉複製時加上的 Team 字尾；059 為上課日 `{}` 改回 `[]`；058 為 Team 指派、服務／Job／更表模板按 Team 分開；057 為 `invoice_job_options`；056 為發票／收條 `currency`、發票 `top_notes`、薪資 `commission_other`；055 為 inventory 庫存異動 `effective_date`；054 為 inventory 品牌＋兩層分類；053 為 inventory 產品 SPU；052 為 inventory 倉庫脫鉤；051 為 item `barcode`＋`other_cost`；050 為 `can_take_attendance`＋`recorded_by_unit_id`）。Migration 編號從 013 跳到 025（分支開發合併）；032 做咗 `products` → `units` 重新命名（部分 legacy constraint/index 名未清理，見 §5 #M21）；`f8e65b7cf82b`/`033` 對齊 profile 欄位；042–049 為 Inventory 模組（049 加商品副圖；042 前序 `g2a5b8c1d3e4`＝每生每期一張未出草稿發票）。完整鏈見 `apps/api/alembic/versions/`；milestone：users/tokens 強化 → units 欄位 → `business_hours` JSON → 多型重構 → 核心三表 → `voided_at` → `audit_logs` → slot 薪資（026）→ product→unit（032–033）→ 課程（034–035）→ 學費發票（036–039）→ 每中心編號／堂費購買（f5d44789754d／7d340d0ce7de）→ 堂數單一來源（c3e7a95b2d10）→ 收條／credit note 抬頭（a7f3c1e8d4b2–d4b8e2a1c7f0）→ 更表／自助報更（f2a6c8d0b4e1／b7c1e9a4d2f6）→ 在讀唯一（a4e8c1d9b6f2）→ 分成快照（b9e4d2a7c1f5／d1f6b3e8a9c2）→ 補單索引（g2a5b8c1d3e4）→ Inventory（042–048）→ 商品副圖（049）→ staff 掃碼權限（050）→ 商品 barcode／other_cost（051）→ 倉庫脫鉤（052）→ 產品 SPU（053）→ 品牌／子分類（054）→ 庫存異動 effective_date（055）→ 發票幣種／Remark 1／分成多幣種（056）→ 發票 JOB 清單（057）→ Team 指派與按 Team 分開（058）→ 上課日 `[]`（059）→ line item 編號每 Team 唯一（060）→ 更表客戶（061）→ 學費草稿按 Team（062）→ Job Management（063–066）。
 
 ### 10.2 核心 ER 圖
 
@@ -2755,7 +2759,7 @@ erDiagram
     inventory_items ||--o{ inventory_credit_note_lines : "credited"
 ```
 
-> **備註**：`device_profiles` 與 `goods_profiles` 為未來擴充表，此處省略。Inventory 相關表見 §10.3，Job Management 見 §10.4。完整 migration 歷史見 `apps/api/alembic/versions/` 同 §10.1（目前 head **071**）。
+> **備註**：`device_profiles` 與 `goods_profiles` 為未來擴充表，此處省略。Inventory 相關表見 §10.3，Job Management 見 §10.4。完整 migration 歷史見 `apps/api/alembic/versions/` 同 §10.1（目前 head **072**）。
 
 ### 10.4 Job Management ER 圖（063–）
 
