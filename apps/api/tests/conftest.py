@@ -96,6 +96,7 @@ async def _insert_test_user(
     password: str = "admin123",
     role: str = "admin",
     full_name: str = "Test Admin",
+    is_active: bool = True,
 ) -> None:
     async with TestSessionLocal() as session:
         session.add(
@@ -105,6 +106,7 @@ async def _insert_test_user(
                 hashed_password=hash_password(password),
                 full_name=full_name,
                 role=role,
+                is_active=is_active,
             )
         )
         await session.commit()

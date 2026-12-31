@@ -60,6 +60,21 @@ async def test_refresh_accepts_http_only_cookie(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+async def test_disabled_account_cannot_use_office_login(client: AsyncClient):
+    uname = f"user_{uuid.uuid4().hex[:8]}"
+    await _insert_test_user(
+        username=uname,
+        email=f"{uname}@test.com",
+        password="testpass123",
+        is_active=False,
+    )
+
+    resp = await client.post("/api/auth/login", json={"username": uname, "password": "testpass123"})
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Account disabled"
+
+
+@pytest.mark.asyncio
 async def test_login_username_case_insensitive(client: AsyncClient):
     uname = f"user_{uuid.uuid4().hex[:8]}"
     await _insert_test_user(username=uname, email=f"{uname}@test.com", password="testpass123")

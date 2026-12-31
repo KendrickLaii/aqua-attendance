@@ -116,7 +116,8 @@ async def get_timesheet_actor(
     profile = await db.get(StaffProfile, staff.id)
     if profile is None or not profile.shift_pin_hash:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Staff not found or inactive")
-    user = await db.scalar(select(User).where(User.staff_unit_id == staff.id, User.is_active.is_(True)))
+    # Office login can be off. A linked account is still enough for PIN timesheets.
+    user = await db.scalar(select(User).where(User.staff_unit_id == staff.id))
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
